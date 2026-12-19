@@ -34,8 +34,8 @@
     <button class="tab" data-view="perennial">Perennial Shelf</button>
     <div class="actions">
       <button class="btn" id="settingsBtn" title="Settings">⚙ Settings</button>
-      <button class="btn" id="connectBtn" title="Connect to your library.json file for auto-save">🔗 Connect file</button>
-      <button class="btn" id="reloadBtn" title="Load the latest library.json">↻ Load latest</button>
+      <button class="btn" id="connectBtn" title="Choose your library.json so changes save to it automatically">🔗 Connect file</button>
+      <button class="btn" id="reloadBtn" title="Load your latest saved library">↻ Load latest</button>
       <button class="btn primary" id="addBtn">＋ Add book</button>
     </div>
   </div>
@@ -80,10 +80,10 @@
         <button class="btn" id="dashEditBtn">Edit layout</button>
       </div>
     </div>
-    <p class="dash-edithint" id="dashEditHint" hidden><span class="hint-kbd">Click a tile to preview and edit it. Drag tiles to move them and drag a corner to resize. Or select a tile, then use
-      <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move it, <kbd>Shift</kbd> + arrows to resize, <kbd>Enter</kbd> to edit,
-      <kbd>Delete</kbd> to remove, <kbd>Esc</kbd> to deselect.</span><span class="hint-touch">Tap a tile to preview and edit it. Drag a tile by its title to move it<span class="hint-grip">, or drag its corner to resize it</span>.
-      Tap ⚙ to change what a tile shows or its size, ⧉ to duplicate it, ✕ to remove it.</span></p>
+    <p class="dash-edithint" id="dashEditHint" hidden><span class="hint-kbd">Click a tile to edit it. Drag to move it, or drag a corner to resize. Keyboard: select a tile, then
+      <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> move, <kbd>Shift</kbd> + arrows resize, <kbd>Enter</kbd> edits,
+      <kbd>Delete</kbd> removes, <kbd>Esc</kbd> deselects.</span><span class="hint-touch">Tap a tile to edit it. Drag its title to move it<span class="hint-grip">, or its corner to resize</span>.
+      ⚙ edits, ⧉ duplicates, ✕ removes.</span></p>
     <div class="charts" id="dashCharts"></div>
     <p class="dashnote" id="dashNote"></p>
     </div>
@@ -96,8 +96,8 @@
     <div class="toolbar">
       <input type="search" id="hlSearch" placeholder="Search highlights or titles…">
       <label class="chk" style="white-space:nowrap"><input type="checkbox" id="hlFavOnly"> ★ Favorites only</label>
-      <button class="btn" id="hlDedupeBtn" title="Merge overlapping highlights of the same passage (keeps the longest)">⚑ Clean up duplicates</button>
-      <button class="btn" id="kindleBtn" style="display:none" title="Pick your Kindle's My Clippings.txt">⬆ Import from Kindle</button>
+      <button class="btn" id="hlDedupeBtn" title="Merge repeated highlights of the same passage, keeping the longest">⚑ Clean up duplicates</button>
+      <button class="btn" id="kindleBtn" style="display:none" title="Choose My Clippings.txt from your Kindle">⬆ Import from Kindle</button>
       <span class="count" id="hlViewCount"></span>
     </div>
     <p class="dashnote" id="hlUpdated" style="margin:-4px 0 12px"></p>
@@ -111,10 +111,10 @@
   <section id="vocab" style="display:none">
     <div class="toolbar">
       <input type="search" id="vocabSearch" placeholder="Search words or titles…">
-      <button class="btn" id="vocabLookupBtn" title="Fetch definitions for words that don't have one yet">📖 Look up definitions</button>
+      <button class="btn" id="vocabLookupBtn" title="Look up words that don't have a definition yet">📖 Look up definitions</button>
       <span class="count" id="vocabCount"></span>
     </div>
-    <p class="dashnote" style="margin:-4px 0 12px">Single-word highlights, treated as vocabulary. Definitions from the free Dictionary API (cached once fetched).</p>
+    <p class="dashnote" style="margin:-4px 0 12px">Words you highlighted on their own, with their definitions.</p>
     <div class="hl-layout">
       <div id="vocabNav" class="hl-nav"></div>
       <div id="vocabMain"><div id="vocabGroups"></div></div>
@@ -141,8 +141,8 @@
       <div class="fillmsg" id="fillMsg"></div>
       <div class="split-suggest" id="splitSuggest" style="display:none"></div>
       <div class="grid">
-        <div class="field full"><label>Subtitle</label><input id="fSubtitle" placeholder="optional — not shown in the library list">
-          <span class="hint">Tracked separately from the title</span></div>
+        <div class="field full"><label>Subtitle</label><input id="fSubtitle" placeholder="Optional">
+          <span class="hint">Not shown in the Library list</span></div>
         <div class="field"><label>Author first</label><input id="fFirst"></div>
         <div class="field"><label>Author last</label><input id="fLast"></div>
         <div class="field"><label>Genre</label>
@@ -161,7 +161,7 @@
         <div class="field"><label>Date started</label><input id="fStart" type="date"></div>
         <div class="field"><label>Date finished</label><input id="fFinish" type="date"></div>
         <div class="field"><label>Estimated words</label><input id="fWordsEst" readonly>
-          <span class="hint" id="estHint">Auto-estimated from pages &amp; genre</span></div>
+          <span class="hint" id="estHint">Estimated from pages and genre</span></div>
         <div class="field full"><label>Status</label>
           <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
             <label class="chk"><input type="checkbox" id="fPerennial"> ★ Perennial <span class="muted">(favorite to reread)</span></label>
@@ -175,7 +175,7 @@
               <button class="btn ghost" type="button" id="hlAddToggle" style="padding:2px 8px;text-transform:none">＋ Add</button>
             </span></label>
           <div id="hlPaste" style="display:none;margin-bottom:8px">
-            <textarea id="hlText" rows="4" placeholder="Paste highlights, or type passages from a hardcopy book. Separate multiple with a blank line."></textarea>
+            <textarea id="hlText" rows="4" placeholder="Paste or type passages. Leave a blank line between them."></textarea>
             <div style="display:flex;gap:6px;margin-top:6px">
               <button class="btn primary" type="button" id="hlSaveBtn">Add</button>
               <button class="btn" type="button" id="hlCancelBtn">Cancel</button></div>
@@ -227,7 +227,7 @@
 
       <div class="set-pane" data-spane="layout" hidden>
         <label class="setlabel">Dashboard tiles</label>
-        <p class="hint" style="margin:0 0 12px">Add tiles with <b>＋ Add or remove tiles</b> on the Dashboard or the Model tab. Click <b>Edit layout</b> there to drag tiles into a new order, resize them from the corner, or use ⚙ to change what a tile shows. The layout is saved in <code>library.json</code>, so it syncs and is backed up with your library.</p>
+        <p class="hint" style="margin:0 0 12px">Change tiles with <b>＋ Add or remove tiles</b> and <b>Edit layout</b> on the Dashboard and Model tabs. Your layout is saved with your library, so it follows you to other devices.</p>
         <button class="btn" id="dashResetBtn">Reset the Dashboard</button> <button class="btn" id="modelResetBtn">Reset the Model tab</button>
       </div>
 
@@ -239,14 +239,14 @@
         </div>
 
         <label class="setlabel">Save as a new library</label>
-        <p class="hint" style="margin:2px 0 6px">Saves a copy of the current library under a new name, and switches to it.</p>
+        <p class="hint" style="margin:2px 0 6px">Saves a copy under a new name and switches to it.</p>
         <div class="hexrow" style="margin:0 0 16px">
           <input type="text" id="libName" placeholder="New library name…" style="flex:1">
           <button class="btn" id="libSaveBtn">Save as</button>
         </div>
 
         <label class="setlabel">Switch library</label>
-        <p class="hint" style="margin:2px 0 6px">Loading swaps the active library — your current one is saved to <b>Previous library</b> first, so you can always switch back.</p>
+        <p class="hint" style="margin:2px 0 6px">Your current library is kept as <b>Previous library</b>, so you can switch back.</p>
         <div class="hexrow">
           <select id="libSelect" class="setselect" style="flex:1"></select>
           <button class="btn" id="libLoadBtn">Load</button>
@@ -254,7 +254,7 @@
         <p class="hint" id="libMsg" style="margin:10px 0 0"></p>
 
         <label class="setlabel" style="margin-top:16px">Import / Export</label>
-        <p class="hint" style="margin:2px 0 6px">Load a <code>library.json</code> file, or save the current library out to one.</p>
+        <p class="hint" style="margin:2px 0 6px">Open a library file, or save this library to one.</p>
         <div class="hexrow">
           <button class="btn" id="importBtn">⬆ Import</button>
           <button class="btn" id="exportBtn">⬇ Export</button>
@@ -266,7 +266,7 @@
           <label class="setlabel" style="margin:0">Category colors</label>
           <button class="btn ghost" id="catColorReset" style="margin-left:auto;padding:4px 8px">Reset all</button>
         </div>
-        <p class="hint" style="margin:0 0 10px">Pick a color for any genre or subgenre — it updates everywhere in the app. Click a category, then choose a swatch or type a hex code.</p>
+        <p class="hint" style="margin:0 0 10px">Click a category, then pick a color. It’s used in every chart and the Library.</p>
         <div id="catColorList" class="catcolor-list"></div>
         <div id="catPalette" class="catpalette" style="display:none"></div>
       </div>
@@ -280,7 +280,7 @@
 <!-- Dashboard widget picker / options -->
 <div class="overlay" id="widgetOverlay">
   <div class="modal" style="max-width:780px" role="dialog" aria-modal="true">
-    <header><h2 id="wpTitle">Add a widget</h2><button class="xbtn" id="wpClose" aria-label="Close" style="margin-left:auto">×</button></header>
+    <header><h2 id="wpTitle">Add a tile</h2><button class="xbtn" id="wpClose" aria-label="Close" style="margin-left:auto">×</button></header>
     <div class="body" id="wpBody"></div>
     <footer id="wpFoot"><button class="btn" id="wpCancel">Cancel</button><button class="btn primary" id="wpOk">Add to dashboard</button></footer>
   </div>
@@ -292,11 +292,11 @@
     <header><h2>Save library</h2><button class="xbtn" id="exportClose" aria-label="Close">×</button></header>
     <div class="body">
       <p id="exportMsg" style="margin:.2em 0 .9em;color:var(--subtext1)"></p>
-      <label class="chk"><input type="checkbox" id="archiveChk"> Archive a timestamped copy to <code>archive/</code></label>
+      <label class="chk"><input type="checkbox" id="archiveChk"> Also keep a dated backup copy</label>
     </div>
     <footer>
       <button class="btn" id="exportCancel">Cancel</button>
-      <button class="btn primary" id="exportConfirm">Overwrite library.json</button>
+      <button class="btn primary" id="exportConfirm">Save</button>
     </footer>
   </div>
 </div>

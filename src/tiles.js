@@ -113,7 +113,7 @@ const WIDGETS={
     render:renderWaffle},
   yearVsAvg:{name:"This year vs. your average",desc:"Running total this year next to your typical year and last year",
     size:[4,3],defOpts:{metric:"books",color:""},opts:[METRIC_OPT,COLOR_OPT],
-    title:o=>`${METRIC_NAME[o.metric]} this year vs. your average <span class="cardsub">· running total of finished books</span>`,
+    title:o=>`${METRIC_NAME[o.metric]} this year vs. your average <span class="cardsub">· running total</span>`,
     render:renderYearVsAvg},
   hlBooks:{name:"Highlights per book",desc:"Books ranked by how many passages you highlighted",
     size:[2,3],defOpts:{top:"10",count:"all",color:""},
@@ -250,8 +250,8 @@ function renderDashboard(){
   if(!dashOverview()&&matchMedia("(max-width:760px)").matches)fitPhoneTiles(host);
   const scoped=ws.some(x=>x.type&&WIDGETS[x.type].scoped);
   document.getElementById("dashScope").hidden=!scoped;const sl=document.querySelector('label[for="dashScope"]');if(sl)sl.hidden=!scoped;
-  document.getElementById("dashNote").textContent=(typeof Chart==="undefined"?"Charts need an internet connection (Chart.js) — the grid tiles, summary and table work offline. ":"")+
-    (scoped?`“Show” applies to the genre, gender, region and per-year charts and the year table: ${SCOPE_LABEL[ctx.scope]||"all books"} · ${ctx.all.length} books.`:"");
+  document.getElementById("dashNote").textContent=(typeof Chart==="undefined"?"Charts need an internet connection; tables and the activity grid still work offline. ":"")+
+    (scoped?`“Show” filters the genre, gender, region and yearly charts and the year table (${ctx.all.length} books).`:"");
 }
 let dashResizeT=null;   // tiles that lay themselves out (waffle) re-fit when the window size changes
 // Phones show one column, so a stat ribbon wraps onto several lines: grow its tile to fit (the saved size is unchanged).
@@ -399,7 +399,7 @@ function renderModelSummary(el,inst){
       `<div class="wstats">${stat("Median error","±"+wm.medape+"%")}${stat("Mean error","±"+wm.mape+"%","MAPE")}${stat("R²",wm.r2.toFixed(2))}${stat("Trained on",wm.n+" books")}</div></div>`;
   }else{
     const m=modelPts(o);
-    el.innerHTML=`<div class="wmodel"><p>Your stored counts are estimates, so only the <b>page-count check</b> is meaningful here.</p>`+
+    el.innerHTML=`<div class="wmodel"><p>Your word counts come from this model, so the <b>page-count check</b> is the real test here.</p>`+
       `<div class="wstats">${stat("Books with pages",fmt(m.pts.length))}${stat("Stored word counts",fmt(m.withW.length))}</div></div>`;
   }
   return null;
@@ -846,9 +846,9 @@ function wpForm(){
     opts.filter(f=>f.choices).map(f=>{const ch=typeof f.choices==="function"?f.choices(d.opts):f.choices;
       return sel("o."+f.k,f.label,ch,ch.some(c=>c[0]===d.opts[f.k])?d.opts[f.k]:ch[0][0]);}).join("")+
     (!wpState.isNew&&dashRoot().pages.length>1?sel("page","Page",dashRoot().pages.map(p=>[p.id,p.name]),wpState.page||getDash().id):"")+`</div>`+
-    opts.filter(f=>f.multi).map(f=>`<div class="field wp-multi"><label>${f.label} <span class="wp-note">tick to show · drag ⋮⋮ or use ↑ ↓ to reorder</span></label>${wpMultiHtml(f)}</div>`).join("")+
+    opts.filter(f=>f.multi).map(f=>`<div class="field wp-multi"><label>${f.label} <span class="wp-note">check to show · drag ⋮⋮ or use ↑ ↓ to reorder</span></label>${wpMultiHtml(f)}</div>`).join("")+
     opts.filter(f=>f.color).map(f=>`<div class="field wp-multi"><label>${f.label}</label>${wpColorHtml(f)}</div>`).join("")+
-    (def&&def.catColors&&catsFor(d.type,d.opts).length?`<div class="field wp-multi"><label>Colors <span class="wp-note">one per category, shared by every chart and the Library</span></label>${wpCatColorsHtml(d.type,d.opts)}</div>`:"")+
+    (def&&def.catColors&&catsFor(d.type,d.opts).length?`<div class="field wp-multi"><label>Colors <span class="wp-note">used in every chart and the Library</span></label>${wpCatColorsHtml(d.type,d.opts)}</div>`:"")+
     `<div class="wp-sec">Size and place</div><div class="wp-form">`+
     sel("preset","Size",[...TILE_PRESETS.map(p=>[p[0],`${p[1]} (${p[2]}×${p[3]})`]),...(preset==="custom"?[["custom",`Custom (${d.w}×${d.h})`]]:[])],preset)+
     sel("w","Width",[[1,"1 column"],[2,"2 columns"],[3,"3 columns"],[4,"4 columns (full)"]],d.w)+

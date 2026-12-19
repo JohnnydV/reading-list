@@ -114,7 +114,7 @@ async function init(){
     try{t=await tauriInvoke("read_library");}
     catch(e){showLoadError("Couldn’t read library.json: "+e);return;}
     if(!t||!t.trim()){showLoadError("library.json is missing or empty in your iCloud “Reading List App” folder.");return;}
-    try{loadData(t);}catch(e){showLoadError("library.json couldn’t be parsed: "+e);return;}
+    try{loadData(t);}catch(e){showLoadError("library.json is damaged and couldn’t be opened ("+e+")");return;}
     setStatus("native");return;
   }
   // 1) Try a previously connected file handle (desktop)
@@ -149,8 +149,8 @@ function shiftDemo(text){
 }
 function showLoadError(msg){
   BOOKS=[];HL=[];
-  setStatus("error",msg.replace(/[.\s]*$/,".")+" Nothing will be saved until it loads. Click ↻ Load latest to try again"+
-    " (backups are in the archive folder).");
+  setStatus("error",msg.replace(/[.\s]*$/,".")+" Nothing will be saved until it opens. Use ↻ Load latest to try again;"+
+    " backups are in the archive folder.");
   toast("⚠ Couldn’t load your library — saving is paused");
 }
 async function loadFromFile(){
@@ -182,20 +182,20 @@ async function persist(){
   if(isNative){
     if(!DATA_LOADED)return;   // load failed: save nothing and keep the load error on screen
     try{await tauriInvoke("write_library",{contents:data});setStatus("native");}
-    catch(e){setStatus("error","Your last change was NOT saved to iCloud: "+e+". It will retry on your next change.");
+    catch(e){setStatus("error","Your last change wasn’t saved to iCloud ("+e+"). It will try again with your next change.");
       toast("⚠ Not saved to iCloud");}
     return;
   }
   if(fileHandle){
     try{const w=await fileHandle.createWritable();await w.write(data);await w.close();
       setStatus("live");toast("Saved to library.json");return;}
-    catch(e){setStatus("local");toast("Couldn't write file — saved local copy");return;}
+    catch(e){setStatus("local");toast("Couldn’t save to your file. Changes are kept in this browser.");return;}
   }
   setStatus("local");
 }
 
 async function connectFile(){
-  if(!supportsFS){toast("This browser can't auto-save files. Use Import/Export to sync.");return;}
+  if(!supportsFS){toast("This browser can’t save to a file. Use Export to save your library.");return;}
   try{
     const [h]=await window.showOpenFilePicker({types:[{description:"JSON",accept:{"application/json":[".json"]}}]});
     fileHandle=h;await idbSet("fileHandle",h);
@@ -204,10 +204,10 @@ async function connectFile(){
     let fileObj=null,fileBooks=[];try{fileObj=txt?JSON.parse(txt):null;fileBooks=Array.isArray(fileObj)?fileObj:(fileObj&&fileObj.books)||[];}catch(e){}
     const useFile=()=>{BOOKS=fileBooks;HL=(fileObj&&!Array.isArray(fileObj)&&Array.isArray(fileObj.highlights))?fileObj.highlights:[];};
     if(fileBooks.length && BOOKS.length && fileBooks.length!==BOOKS.length){
-      if(confirm(`The file has ${fileBooks.length} books; the app currently shows ${BOOKS.length}.\n\nOK = use the file's books.\nCancel = keep current and overwrite the file.`)){useFile();}
+      if(confirm(`This file has ${fileBooks.length} books, but ${BOOKS.length} are open now.\n\nOK: open the file’s books.\nCancel: keep what’s open and save it to the file.`)){useFile();}
     }else if(fileBooks.length){useFile();}
     await persist();render();
-    toast("Connected — changes now auto-save");
+    toast("Connected. Changes now save automatically.");
   }catch(e){if(e.name!=="AbortError")toast("Connect cancelled");}
 }
 
@@ -217,29 +217,29 @@ function setStatus(mode,detail){
   dot.className="dot";
   if(mode==="error"){dot.classList.add("error");txt.textContent="⚠ Not saving";
     help.style.display="block";help.textContent=detail||"";return;}
-  if(mode==="native"){dot.classList.add("live");txt.textContent="Mac app · auto-saving";help.style.display="none";
+  if(mode==="native"){dot.classList.add("live");txt.textContent="Saving to iCloud";help.style.display="none";
     document.getElementById("connectBtn").style.display="none";return;}
-  if(mode==="live"){dot.classList.add("live");txt.textContent="Connected · auto-saving";help.style.display="none";
+  if(mode==="live"){dot.classList.add("live");txt.textContent="Saving to file";help.style.display="none";
     document.getElementById("connectBtn").style.display="none";}
   else if(mode==="local"){
     // Once a real library is loaded (e.g. Imported on iPad), show WHEN it was last updated
     // instead of "Local copy"/"Starter library" — clearer that your data is in.
     if(DATA_UPDATED){txt.textContent="Updated "+fmtUpdated(DATA_UPDATED);}
-    else txt.textContent="Local copy (this browser)";
+    else txt.textContent="Saved in this browser";
     help.style.display="block";
     help.innerHTML = supportsFS
-      ? "<b>Local copy.</b> Click <b>🔗 Connect file</b> → <code>library.json</code> to auto-save & sync."
-      : "<b>Local copy</b> — this browser can't auto-save. Use <b>Export</b> here, <b>Import</b> on your Mac to sync.";}
+      ? "Changes are saved in this browser only. Click <b>🔗 Connect file</b> and choose your <code>library.json</code> to save there instead."
+      : "Changes are saved in this browser only. To move them to your Mac, use <b>Export</b> here and <b>Import</b> there.";}
   else{dot.classList.add("local");
     if(DATA_UPDATED){txt.textContent="Updated "+fmtUpdated(DATA_UPDATED);}
-    else txt.textContent="Starter library";
+    else txt.textContent="Sample library";
     help.style.display="block";
     help.innerHTML=supportsFS
-      ? "<b>Starter library.</b> Click <b>🔗 Connect file</b> → <code>library.json</code> to auto-save."
-      : "<b>Starter library.</b> Use <b>Import</b> / <b>Export</b> to load & save <code>library.json</code>.";}
+      ? "This is a sample library. Click <b>🔗 Connect file</b> to open your own <code>library.json</code>."
+      : "This is a sample library. Use <b>Import</b> to open your own <code>library.json</code>.";}
   if(/\(demo\)\s*$/i.test(LIB_NAME||"")){txt.textContent="Demo data";help.style.display="block";
-    help.innerHTML=`<b>You’re looking at demo data:</b> ${BOOKS.length} public-domain books from Project Gutenberg, with sample reading dates and a passage highlighted from each, so you can try things out. `+
-      (supportsFS?"Click <b>🔗 Connect file</b> or <b>Import</b>":"Use <b>Import</b>")+" to load your own <code>library.json</code> instead.";}
+    help.innerHTML=`<b>You’re looking at demo data:</b> ${BOOKS.length} public-domain books from Project Gutenberg, with sample reading dates and highlights. `+
+      (supportsFS?"Click <b>🔗 Connect file</b> or <b>Import</b>":"Use <b>Import</b>")+" to open your own <code>library.json</code>.";}
 }
 
 /* ============ IMPORT / EXPORT ============ */
@@ -262,19 +262,19 @@ async function doExport(){
   if(isNative){ // Mac app already auto-saves; this prompt is mainly for archiving a copy
     pendingDir="native";
     document.getElementById("exportMsg").innerHTML=
-      `Your library auto-saves to <code>library.json</code> in iCloud. Save now`+
-      ` (<b>${BOOKS.length}</b> books, <b>${HL.length}</b> highlights) and optionally archive a copy?`;
+      `Your library already saves to iCloud automatically. Save it now`+
+      ` (<b>${BOOKS.length}</b> books, <b>${HL.length}</b> highlights)?`;
     document.getElementById("archiveChk").checked=false;
     document.getElementById("exportOverlay").classList.add("open");return;}
   if(!supportsDir){ // Firefox/Safari: download to Downloads (then copy into the folder)
     downloadJson(serialize(),"library.json");
-    toast("Downloaded library.json — copy it into the app folder, replacing the old one");return;}
+    toast("Downloaded library.json. Replace the one in your Reading List folder with it.");return;}
   const dir=await getProjectDir();
-  if(!dir){toast("Folder access is needed to save here");return;}
+  if(!dir){toast("Allow folder access to save here");return;}
   pendingDir=dir;
   document.getElementById("exportMsg").innerHTML=
-    `Save the current library (<b>${BOOKS.length}</b> books, <b>${HL.length}</b> highlights) to `+
-    `<code>library.json</code> in <b>${escapeHtml(dir.name)}</b>? This overwrites the existing file.`;
+    `Save this library (<b>${BOOKS.length}</b> books, <b>${HL.length}</b> highlights) to `+
+    `<code>library.json</code> in <b>${escapeHtml(dir.name)}</b>? This replaces the file there.`;
   document.getElementById("archiveChk").checked=false;
   document.getElementById("exportOverlay").classList.add("open");
 }
@@ -282,7 +282,7 @@ async function confirmExport(){
   const dir=pendingDir;if(!dir)return;
   const data=serialize(), archive=document.getElementById("archiveChk").checked;
   if(dir==="native"){
-    if(!DATA_LOADED){toast("No library is loaded — nothing to save");return;}
+    if(!DATA_LOADED){toast("No library is open, so there’s nothing to save");return;}
     try{await tauriInvoke("write_library",{contents:data});
       if(archive)await tauriInvoke("archive_library",{name:`library-${nowStamp()}.json`});
       document.getElementById("exportOverlay").classList.remove("open");
@@ -301,7 +301,7 @@ async function confirmExport(){
     fileHandle=libfh;await idbSet("fileHandle",libfh);localStorage.setItem(LS_KEY,data);setStatus("live");
     document.getElementById("exportOverlay").classList.remove("open");
     toast(archive?"Saved · previous copy archived":"Saved to library.json");
-  }catch(e){toast("Couldn't write to the folder");}
+  }catch(e){toast("Couldn’t save to the folder");}
 }
 function doImport(){document.getElementById("fileInput").click();}
 async function loadLatest(){
@@ -419,7 +419,7 @@ async function saveLibraryAs(name){
     if(isNative){await tauriInvoke("save_named_library",{name,contents:data});}
     else if(supportsDir){const d=await libsDir(true); if(!d)return;
       const fh=await d.getFileHandle(name+".json",{create:true});const w=await fh.createWritable();await w.write(data);await w.close();}
-    else{downloadJson(data,name+".json");toast(`Downloaded ${name}.json — move it into the Libraries folder`);return;}
+    else{downloadJson(data,name+".json");toast(`Downloaded ${name}.json. Move it into your Libraries folder to switch to it later.`);return;}
   }catch(e){toast("Couldn't save");return;}
   LIB_NAME=name; await persist(); updateBrand();
   toast(`Saved “${name}”`); document.getElementById("libName").value=""; renderLibraries();
@@ -434,16 +434,16 @@ async function renderLibraries(){
   const setSwitch=(enabled,note)=>{sel.disabled=!enabled;if(loadBtn)loadBtn.disabled=!enabled;if(msg)msg.innerHTML=note||"";};
   if(names===null){                       // Safari/Firefox: no folder browsing
     sel.innerHTML=""; setSwitch(false,
-      `This browser can't list saved libraries. Use <b>⬆ Import</b> to load one; <b>Save as</b> downloads a file to drop into <code>Libraries/</code>.`);
+      `This browser can’t show saved libraries. Use <b>⬆ Import</b> to open one; <b>Save as</b> downloads a copy.`);
     return;
   }
   if(names==="noaccess"){                  // Chrome: folder not yet granted
-    sel.innerHTML=""; setSwitch(false,`<button class="btn" id="libEnable" style="padding:4px 10px">Enable library browsing…</button>`);
+    sel.innerHTML=""; setSwitch(false,`<button class="btn" id="libEnable" style="padding:4px 10px">Show saved libraries…</button>`);
     const b=document.getElementById("libEnable"); if(b)b.onclick=async()=>{await libsDir(true);renderLibraries();};
     return;
   }
   if(!names.length){
-    sel.innerHTML=""; setSwitch(false,`No saved libraries yet — use “Save as” above to create one.`);
+    sel.innerHTML=""; setSwitch(false,`No saved libraries yet. Use <b>Save as</b> above to make one.`);
     return;
   }
   sel.innerHTML=names.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
@@ -573,17 +573,17 @@ function cleanupDuplicates(){
   const btn=document.getElementById("hlDedupeBtn");
   if(!dedupeArmed){
     dedupePlan=findDupFragments();
-    if(!dedupePlan.length){dedupeStatus("Scanned — no overlapping highlights found.");toast("No overlapping highlights found");return;}
+    if(!dedupePlan.length){dedupeStatus("No duplicates found.");toast("No duplicates found");return;}
     const books=new Set(dedupePlan.map(h=>h.key)).size;
     dedupeArmed=true; btn.textContent=`Remove ${dedupePlan.length} duplicate${dedupePlan.length!==1?"s":""}?`;
-    dedupeStatus(`Found ${dedupePlan.length} overlapping highlight${dedupePlan.length!==1?"s":""} across ${books} book${books!==1?"s":""}. Click “Remove…” again to clean up — a backup is saved first.`);
+    dedupeStatus(`Found ${dedupePlan.length} duplicate highlight${dedupePlan.length!==1?"s":""} in ${books} book${books!==1?"s":""}. Click the button again to remove them; a backup is saved first.`);
     clearTimeout(dedupeTimer); dedupeTimer=setTimeout(()=>{dedupeArmed=false;dedupePlan=null;btn.textContent="⚑ Clean up duplicates";dedupeStatus("",false);},10000);
     return;
   }
   clearTimeout(dedupeTimer); dedupeArmed=false;
   const remove=dedupePlan||[]; dedupePlan=null;
   if(!remove.length){btn.textContent="⚑ Clean up duplicates";return;}
-  btn.disabled=true; btn.textContent="Cleaning up…"; dedupeStatus("Cleaning up… saving a backup and removing duplicates.");
+  btn.disabled=true; btn.textContent="Cleaning up…"; dedupeStatus("Saving a backup, then removing duplicates…");
   setTimeout(async()=>{                               // yield so the "Cleaning up…" state paints first
     await archiveCurrent();                            // back up the pre-cleanup library BEFORE changing it
     const removeSet=new Set(remove);
@@ -593,8 +593,8 @@ function cleanupDuplicates(){
     HL_UPDATED=new Date().toISOString(); touchData(); persist();
     btn.disabled=false; btn.textContent="⚑ Clean up duplicates";
     renderHighlightsView();
-    dedupeStatus(`✓ Done — removed ${remove.length} overlapping highlight${remove.length!==1?"s":""}. A backup was saved to the archive.`);
-    toast(`Removed ${remove.length} overlapping highlight${remove.length!==1?"s":""}`);
+    dedupeStatus(`✓ Removed ${remove.length} duplicate${remove.length!==1?"s":""}. A backup is in the archive folder.`);
+    toast(`Removed ${remove.length} duplicate${remove.length!==1?"s":""}`);
   },30);
 }
 // content signature for de-dup — MUST match import_kindle_highlights.py sig()
@@ -654,9 +654,9 @@ function ingestClippings(text){
   archiveClippings(text);                 // stash a raw copy first, as a safety net
   const r=mergeKindleHighlights(parsed); render();
   if(r.added && !isNative && !fileHandle)
-    toast(`Imported ${r.added} — click ⬇ Export to save them into your library file`);
+    toast(`Imported ${r.added} new highlight${r.added!==1?"s":""}. Use ⬇ Export to save them to your file.`);
   else
-    toast(r.added?`Imported ${r.added} new highlight${r.added!==1?"s":""}`:"No new highlights — already up to date");
+    toast(r.added?`Imported ${r.added} new highlight${r.added!==1?"s":""}`:"No new highlights");
 }
 // Pick My Clippings.txt via a normal file input — works in every browser (incl. Firefox/Safari).
 function importKindle(){document.getElementById("kindleInput").click();}
@@ -948,7 +948,7 @@ function updateEst(){
   const pages=+document.getElementById("fPages").value,genre=document.getElementById("fGenreSel").value;
   const est=WORD_MODEL.est(pages,genre);
   document.getElementById("fWordsEst").value=est?est.toLocaleString():"";
-  document.getElementById("estHint").textContent="Model estimate from page count";
+  document.getElementById("estHint").textContent="Estimated from pages and genre";
 }
 ["fPages","fGenreSel"].forEach(id=>document.getElementById(id).addEventListener("input",updateEst));
 document.getElementById("fCountry").addEventListener("change",e=>{
@@ -969,7 +969,7 @@ function saveBook(){
   const k=bookKey(rec); let synced=0;
   BOOKS.forEach(b=>{if(b!==editing && bookKey(b)===k && b.perennial!==rec.perennial){b.perennial=rec.perennial;synced++;}});
   touchData();persist();render();closeModal();
-  toast(editing?(synced?`Updated · perennial synced to ${synced+1} copies`:"Updated"):"Added");
+  toast(editing?(synced?`Updated · ★ Perennial set on all ${synced+1} readings`:"Updated"):"Added");
 }
 // Two-step inline confirm (window.confirm is a no-op in the Tauri webview)
 let delArmed=false, delTimer=null;
@@ -1026,7 +1026,7 @@ function renderAutocomplete(){
   list.innerHTML=matches.slice(0,8).map(b=>`<div class="ac-item" data-key="${encodeURIComponent(bookKey(b))}">
      <span class="ac-t">${escapeHtml(b.title)}</span>
      <span class="ac-a">${escapeHtml([b.authorFirst,b.authorLast].filter(Boolean).join(" "))}</span></div>`).join("")
-     +`<div class="ac-hint">Pick a match to copy its details (for a re-read)</div>`;
+     +`<div class="ac-hint">Reading it again? Pick it to copy its details.</div>`;
   list.style.display="block";
 }
 function fillFromBook(src){
@@ -1050,7 +1050,7 @@ async function autofill(){
     const res=await fetch("https://openlibrary.org/search.json?"+params.toString());
     const data=await res.json();
     const doc=(data.docs||[]).find(d=>d.number_of_pages_median)|| (data.docs||[])[0];
-    if(!doc){msg.className="fillmsg err";msg.textContent="No match found — fill in manually.";return;}
+    if(!doc){msg.className="fillmsg err";msg.textContent="No match found. Fill in the details yourself.";return;}
     // names
     const an=(doc.author_name&&doc.author_name[0])||author;
     if(an){const parts=an.split(" ");document.getElementById("fLast").value=parts.slice(-1)[0];
@@ -1075,10 +1075,10 @@ async function autofill(){
     if(country){document.getElementById("fCountry").value=country;
       const reg=COUNTRY_REGION[country];if(reg)document.getElementById("fRegionSel").value=reg;}
     updateEst();
-    const bits=[`${doc.number_of_pages_median||"?"} pages`, genre||"genre?", country?country:"origin?"];
+    const bits=[`${doc.number_of_pages_median||"?"} pages`, genre||"genre unknown", country?country:"country unknown"];
     msg.className="fillmsg ok";
-    msg.textContent=`Filled from “${doc.title}”${doc.first_publish_year?" ("+doc.first_publish_year+")":""}: ${bits.join(" · ")}. Review & adjust, then Save.`;
-  }catch(e){msg.className="fillmsg err";msg.textContent="Lookup failed (offline?). Enter details manually.";}
+    msg.textContent=`Filled from “${doc.title}”${doc.first_publish_year?" ("+doc.first_publish_year+")":""}: ${bits.join(" · ")}. Check the details, then save.`;
+  }catch(e){msg.className="fillmsg err";msg.textContent="Couldn’t look it up. Check your connection, or fill in the details yourself.";}
 }
 function guessSub(subj,genre){
   const t=subj.join(" ");
@@ -1115,8 +1115,8 @@ async function lookupPublished(){
     const p=new URLSearchParams({title,limit:"1",fields:"first_publish_year"});if(author)p.set("author",author);
     const d=await(await fetch("https://openlibrary.org/search.json?"+p)).json();
     const y=d.docs&&d.docs[0]&&d.docs[0].first_publish_year;
-    if(y){document.getElementById("fPublished").value=y;toast("Published "+y);}else toast("No year found — enter manually");
-  }catch(e){toast("Lookup failed (offline?)");}
+    if(y){document.getElementById("fPublished").value=y;toast("Published "+y);}else toast("No year found");
+  }catch(e){toast("Couldn’t look it up. Check your connection.");}
   btn.textContent=old;
 }
 
@@ -1540,7 +1540,7 @@ function renderVocab(){
       <h3 style="text-transform:none;color:var(--ink)">${escapeHtml(arr[0].title||k)}<span class="cardsub">${arr.length} word${arr.length!==1?"s":""}</span></h3>
       <div class="vocab-list">${arr.map(it=>`<div class="vocab-item"><span class="vword">${escapeHtml(it.word)}</span><span class="vdef">${defText(it.word)}</span></div>`).join("")}</div></div>`;
   }).join(""):(all.length?`<div class="empty">No words match.</div>`
-    :`<div class="empty">No vocabulary yet. Single-word Kindle highlights show up here automatically.</div>`);
+    :`<div class="empty">No vocabulary yet. Highlight a single word on your Kindle and it shows up here.</div>`);
   // auto-fetch any missing definitions for what's shown
   fetchMissingDefs(items.map(it=>it.word));
 }
@@ -1583,7 +1583,7 @@ function renderHighlightsView(){
       <div class="hl-list" style="max-height:none">${arr.map(h=>`<div class="hl-item">
         <div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}<button class="hl-fav ${h.fav?"on":""}" data-fav="${h.id}" title="Favorite">${h.fav?"★":"☆"}</button></div></div>`).join("")}</div></div>`;
   }).join(""):(HL.length?`<div class="empty">No highlights match.</div>`
-    :`<div class="empty">No highlights yet. Plug in your Kindle and run <b>Import Kindle Highlights</b>, or add hardcopy ones from a book's editor.</div>`);
+    :`<div class="empty">No highlights yet. Import them from your Kindle, or add your own from a book’s editor.</div>`);
 }
 
 /* ============ TOAST ============ */
@@ -1642,13 +1642,13 @@ async function renameLibrary(v){
       if(!DATA_LOADED)throw new Error("no library loaded");
       await tauriInvoke("write_library",{contents:data});
       setStatus("native");await renameSnapshot(cur,v);
-      toast(`Library renamed to “${v}” — saved`);
+      toast(`Renamed to “${v}”`);
     }else if(fileHandle){
       const w=await fileHandle.createWritable();await w.write(data);await w.close();
       setStatus("live");await renameSnapshot(cur,v);
-      toast(`Library renamed to “${v}” — saved`);
+      toast(`Renamed to “${v}”`);
     }else{
-      toast(`Renamed to “${v}” — export to save it to your library file`);doExport();
+      toast(`Renamed to “${v}”. Export to save the change to your file.`);doExport();
     }
     renderLibraries();
     return true;
