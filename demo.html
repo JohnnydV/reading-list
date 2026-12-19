@@ -967,7 +967,8 @@ async function init(){
   }
   // 2) localStorage copy from this browser
   const ls=localStorage.getItem(LS_KEY);
-  if(ls){try{loadData(ls);setStatus("local");return;}catch(e){}}
+  if(ls){try{const o=JSON.parse(ls),bs=Array.isArray(o)?o:o.books,hs=Array.isArray(o)?[]:o.highlights;
+    if((bs&&bs.length)||(hs&&hs.length)){loadData(ls);setStatus("local");return;}}catch(e){}}
   // 3) embedded starter library
   try{loadData(document.getElementById("seed").textContent);}catch(e){BOOKS=[];HL=[];}
   setStatus("seed");
@@ -1049,6 +1050,9 @@ function setStatus(mode,detail){
     help.innerHTML=supportsFS
       ? "<b>Starter library.</b> Click <b>🔗 Connect file</b> → <code>library.json</code> to auto-save."
       : "<b>Starter library.</b> Use <b>Import</b> / <b>Export</b> to load & save <code>library.json</code>.";}
+  if(/\(demo\)\s*$/i.test(LIB_NAME||"")){txt.textContent="Demo data";help.style.display="block";
+    help.innerHTML=`<b>You’re looking at demo data:</b> ${BOOKS.length} public-domain books from Project Gutenberg, with sample reading dates, so you can try things out. `+
+      (supportsFS?"Click <b>🔗 Connect file</b> or <b>Import</b>":"Use <b>Import</b>")+" to load your own <code>library.json</code> instead.";}
 }
 
 /* ============ IMPORT / EXPORT ============ */
