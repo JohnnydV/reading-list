@@ -108,9 +108,7 @@ header.app{position:sticky;top:0;z-index:30;background:var(--panel);border-botto
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--crust);font-weight:600}
 .btn.primary:hover{background:var(--accent-d);border-color:var(--accent-d)}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--accent)}
-.selbtn{-webkit-appearance:none;appearance:none;padding-right:26px;
-  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
-  background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+
 .status{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);
   background:var(--chip);padding:5px 10px;border-radius:20px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
@@ -125,7 +123,7 @@ main{max-width:1180px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-le
 .tab:active{cursor:grabbing}
 .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
 .tab.tab-dragging{opacity:.4}
-.tab.tab-over{background:var(--surface0);border-radius:7px 7px 0 0}
+
 /* action buttons live on the tab row, right-aligned & compact — never wrap below */
 .tabs .actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex:none;padding-bottom:4px}
 .tabs .actions .btn{padding:5px 10px;font-size:12.5px;border-radius:8px;gap:5px}
@@ -178,8 +176,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .card h3{font-size:14px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .card h3 .cardsub{text-transform:none;font-weight:400;color:var(--muted);font-size:11.5px}
 .card.wide{grid-column:span 2}
-.cwrap{position:relative;height:260px}
-.cwrap.h-s{height:180px} .cwrap.h-m{height:260px} .cwrap.h-l{height:380px} .cwrap.auto{height:auto}
+
+
 /* dashboard widgets */
 .dash-toolbar .dash-actions{margin-left:auto;display:flex;gap:8px}
 .wcard{position:relative;min-width:0}
@@ -283,7 +281,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dpage-act:disabled{opacity:.4;cursor:default} .dpage-act[data-pact=remove]:hover{color:var(--red);border-color:var(--red)}
 .dpage-input{font:inherit;font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px;border:1px solid var(--accent);background:var(--surface0);color:var(--ink);width:160px}
 .wp-multi{margin-bottom:12px}
-.wp-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;background:var(--surface0);border-radius:8px;padding:8px 10px}
+
 #wpBody .wp-check input[type=checkbox]{width:16px;height:16px;flex:none;margin:0;padding:0;accent-color:var(--accent)}
 #wpBody .wp-check{justify-content:flex-start;text-align:left;line-height:1.3}
 .wp-check{display:flex;align-items:center;gap:8px;font-size:13px;text-transform:none;letter-spacing:0;color:var(--ink);font-weight:400;cursor:pointer}
@@ -355,8 +353,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .wp-stage{background:var(--surface0);border-radius:12px;padding:12px;overflow:auto}
 .wp-preview{display:flex;flex-direction:column;box-shadow:none;max-width:100%;min-width:220px;overflow:hidden}
-.card.tablecard{margin-bottom:14px}
-.ytwrap{overflow-x:auto}
+
+
 .ytable{width:100%;border-collapse:collapse;font-size:13px}
 .ytable th,.ytable td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 .ytable th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em;text-align:right;position:sticky;top:0;background:var(--panel)}
@@ -370,19 +368,18 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .set-tab{border:none;background:none;padding:8px 13px;color:var(--muted);border-bottom:2px solid transparent;font-weight:600;font-size:13px;cursor:pointer}
 .set-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
 .set-pane[hidden]{display:none}
-.setblock{margin-bottom:20px}
+
 .setlabel{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em;display:block;margin-bottom:8px}
 .setselect{border:1px solid var(--surface1);border-radius:8px;padding:9px 10px;background:var(--base);color:var(--ink);width:100%}
-.layout-editor{display:flex;flex-direction:column;gap:7px}
-.lrow{display:flex;align-items:center;gap:8px;background:var(--surface0);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
-.lrow.hidden-card{opacity:.5}
-.lrow .lname{flex:1;font-weight:600;font-size:13.5px}
-.lrow .move{display:flex;flex-direction:column;gap:1px}
-.lrow .move button,.lrow .vis{border:1px solid var(--surface1);background:var(--base);color:var(--ink);border-radius:6px;
-  width:24px;height:18px;line-height:1;padding:0;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.lrow .vis{width:30px;height:28px;font-size:15px}
-.lrow .move button:disabled{opacity:.3;cursor:default}
-.lrow .wsel{border:1px solid var(--surface1);background:var(--base);color:var(--ink);border-radius:6px;padding:5px 6px;font-size:12px}
+
+
+
+
+
+
+
+
+
 /* category colors */
 .catcolor-list{display:flex;flex-direction:column;gap:10px}
 .catgroup-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}

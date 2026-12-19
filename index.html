@@ -123,9 +123,7 @@ header.app{position:sticky;top:0;z-index:30;background:var(--panel);border-botto
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--crust);font-weight:600}
 .btn.primary:hover{background:var(--accent-d);border-color:var(--accent-d)}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--accent)}
-.selbtn{-webkit-appearance:none;appearance:none;padding-right:26px;
-  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
-  background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+
 .status{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);
   background:var(--chip);padding:5px 10px;border-radius:20px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
@@ -140,7 +138,7 @@ main{max-width:1180px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-le
 .tab:active{cursor:grabbing}
 .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
 .tab.tab-dragging{opacity:.4}
-.tab.tab-over{background:var(--surface0);border-radius:7px 7px 0 0}
+
 /* action buttons live on the tab row, right-aligned & compact — never wrap below */
 .tabs .actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex:none;padding-bottom:4px}
 .tabs .actions .btn{padding:5px 10px;font-size:12.5px;border-radius:8px;gap:5px}
@@ -193,8 +191,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .card h3{font-size:14px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .card h3 .cardsub{text-transform:none;font-weight:400;color:var(--muted);font-size:11.5px}
 .card.wide{grid-column:span 2}
-.cwrap{position:relative;height:260px}
-.cwrap.h-s{height:180px} .cwrap.h-m{height:260px} .cwrap.h-l{height:380px} .cwrap.auto{height:auto}
+
+
 /* dashboard widgets */
 .dash-toolbar .dash-actions{margin-left:auto;display:flex;gap:8px}
 .wcard{position:relative;min-width:0}
@@ -298,7 +296,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dpage-act:disabled{opacity:.4;cursor:default} .dpage-act[data-pact=remove]:hover{color:var(--red);border-color:var(--red)}
 .dpage-input{font:inherit;font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px;border:1px solid var(--accent);background:var(--surface0);color:var(--ink);width:160px}
 .wp-multi{margin-bottom:12px}
-.wp-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;background:var(--surface0);border-radius:8px;padding:8px 10px}
+
 #wpBody .wp-check input[type=checkbox]{width:16px;height:16px;flex:none;margin:0;padding:0;accent-color:var(--accent)}
 #wpBody .wp-check{justify-content:flex-start;text-align:left;line-height:1.3}
 .wp-check{display:flex;align-items:center;gap:8px;font-size:13px;text-transform:none;letter-spacing:0;color:var(--ink);font-weight:400;cursor:pointer}
@@ -370,8 +368,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .wp-stage{background:var(--surface0);border-radius:12px;padding:12px;overflow:auto}
 .wp-preview{display:flex;flex-direction:column;box-shadow:none;max-width:100%;min-width:220px;overflow:hidden}
-.card.tablecard{margin-bottom:14px}
-.ytwrap{overflow-x:auto}
+
+
 .ytable{width:100%;border-collapse:collapse;font-size:13px}
 .ytable th,.ytable td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 .ytable th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em;text-align:right;position:sticky;top:0;background:var(--panel)}
@@ -385,19 +383,18 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .set-tab{border:none;background:none;padding:8px 13px;color:var(--muted);border-bottom:2px solid transparent;font-weight:600;font-size:13px;cursor:pointer}
 .set-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
 .set-pane[hidden]{display:none}
-.setblock{margin-bottom:20px}
+
 .setlabel{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em;display:block;margin-bottom:8px}
 .setselect{border:1px solid var(--surface1);border-radius:8px;padding:9px 10px;background:var(--base);color:var(--ink);width:100%}
-.layout-editor{display:flex;flex-direction:column;gap:7px}
-.lrow{display:flex;align-items:center;gap:8px;background:var(--surface0);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
-.lrow.hidden-card{opacity:.5}
-.lrow .lname{flex:1;font-weight:600;font-size:13.5px}
-.lrow .move{display:flex;flex-direction:column;gap:1px}
-.lrow .move button,.lrow .vis{border:1px solid var(--surface1);background:var(--base);color:var(--ink);border-radius:6px;
-  width:24px;height:18px;line-height:1;padding:0;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.lrow .vis{width:30px;height:28px;font-size:15px}
-.lrow .move button:disabled{opacity:.3;cursor:default}
-.lrow .wsel{border:1px solid var(--surface1);background:var(--base);color:var(--ink);border-radius:6px;padding:5px 6px;font-size:12px}
+
+
+
+
+
+
+
+
+
 /* category colors */
 .catcolor-list{display:flex;flex-direction:column;gap:10px}
 .catgroup-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}
@@ -1009,6 +1006,7 @@ function serialize(){return JSON.stringify({schemaVersion:1,name:LIB_NAME||undef
   dashboard:boardRoot("dashboard")||undefined,modelBoard:boardRoot("model")||undefined},null,2);}
 
 async function persist(){
+  if(DASH_SAVE_T){clearTimeout(DASH_SAVE_T);DASH_SAVE_T=null;}   // this save includes any pending layout change
   const data=serialize();
   try{localStorage.setItem(LS_KEY,data);}catch(e){}  // mirror locally; never let a storage error block the save/status
   if(isNative){
@@ -1313,6 +1311,9 @@ function hlKey(b){return normTitle(b.title);}
 function bareTitle(s){return normTitle(s).split(":")[0].trim();}
 // Match highlights to a book even if the book's subtitle was split off
 // (Kindle stores the full "Title: Subtitle", our title may be just "Title").
+// The small source / page / location line under a highlight (Highlights tab and the book dialog).
+const hlMeta=h=>`<span class="hl-src ${h.source}">${h.source==="kindle"?"Kindle":h.source==="gutenberg"?"Gutenberg":"Manual"}</span>`+
+    (h.location?` · loc ${escapeHtml(h.location)}`:h.page?` · p ${escapeHtml(h.page)}`:"")+(h.type==="note"?" · note":"");
 function highlightsFor(b){
   const full=normTitle(b.title);
   const withSub=b.subtitle?normTitle(b.title+": "+b.subtitle):null;
@@ -1320,7 +1321,22 @@ function highlightsFor(b){
   return HL.filter(h=>{const k=h.key||normTitle(h.title);
     return k===full || (withSub&&k===withSub) || bareTitle(h.title||k)===bare;});
 }
-function countHighlights(b){return highlightsFor(b).length;}
+// Highlight counts for a whole table at once: scanning every highlight for every row grows with
+// books × highlights (seconds at a few thousand books), so render() indexes them once and looks counts up.
+// Same matching rules as highlightsFor().
+let HL_IDX=null;
+function buildHlIndex(){
+  const byKey=new Map(),byBare=new Map(),add=(m,k,i)=>{const a=m.get(k);if(a)a.push(i);else m.set(k,[i]);};
+  HL.forEach((h,i)=>{const k=h.key||normTitle(h.title);add(byKey,k,i);add(byBare,bareTitle(h.title||k),i);});
+  return {byKey,byBare};
+}
+function countHighlights(b){
+  if(!HL_IDX)return highlightsFor(b).length;
+  const full=normTitle(b.title),withSub=b.subtitle?normTitle(b.title+": "+b.subtitle):null;
+  const lists=[HL_IDX.byKey.get(full),withSub&&HL_IDX.byKey.get(withSub),HL_IDX.byBare.get(bareTitle(b.title))].filter(Boolean);
+  if(lists.length===1)return lists[0].length;
+  return new Set(lists.flat()).size;
+}
 function genId(){return "m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function addManualHighlights(book,texts){
   const today=new Date().toISOString().slice(0,10);
@@ -1549,12 +1565,16 @@ function render(){
     th.innerHTML=c.label+(sortKey===c.k?` <span class="ar">${sortDir>0?"▲":"▼"}</span>`:"");
     th.onclick=()=>{if(sortKey===c.k)sortDir*=-1;else{sortKey=c.k;sortDir=1;}render();};hr.appendChild(th);});
 
+  HL_IDX=buildHlIndex();
+  try{renderRows(v);}finally{HL_IDX=null;}
+}
+function renderRows(v){
   let list=applyFilters(BOOKS);
-  list.sort((a,b)=>{
-    if(sortKey==="id"){return ((a.id||0)-(b.id||0))*sortDir;}
-    const c=COLUMNS.find(x=>x.k===sortKey)||COLUMNS[0];
-    let x=val(a,c),y=val(b,c);if(typeof x==="string")x=x.toLowerCase();if(typeof y==="string")y=y.toLowerCase();
-    return (x>y?1:x<y?-1:0)*sortDir;});
+  if(sortKey==="id")list.sort((a,b)=>((a.id||0)-(b.id||0))*sortDir);
+  else{   // work out each book's sort value once, not on every comparison
+    const c=COLUMNS.find(x=>x.k===sortKey)||COLUMNS[0],key=new Map();
+    list.forEach(b=>{let x=val(b,c);if(typeof x==="string")x=x.toLowerCase();key.set(b,x);});
+    list.sort((a,b)=>{const x=key.get(a),y=key.get(b);return (x>y?1:x<y?-1:0)*sortDir;});}
 
   // summary: Current year + All years rows (always full library, not filtered)
   if(v==="library")document.getElementById("stats").innerHTML=ribbonsHtml();  // ribbons on Library only
@@ -1665,8 +1685,7 @@ function openModal(book){
 function renderHlList(book){
   const items=book?highlightsFor(book):[];
   document.getElementById("hlCount").textContent=items.length;
-  const meta=h=>`<span class="hl-src ${h.source}">${h.source==="kindle"?"Kindle":h.source==="gutenberg"?"Gutenberg":"Manual"}</span>`+
-    (h.location?` · loc ${escapeHtml(h.location)}`:h.page?` · p ${escapeHtml(h.page)}`:"")+(h.type==="note"?" · note":"");
+  const meta=hlMeta;
   document.getElementById("hlList").innerHTML=items.length?items.map(h=>`
     <div class="hl-item"><div class="hl-text">${escapeHtml(h.text)}</div>
       <div class="hl-meta">${meta(h)}<button class="hl-fav ${h.fav?"on":""}" data-fav="${h.id}" title="Favorite">${h.fav?"★":"☆"}</button><button class="hl-del" data-id="${h.id}" title="Delete">×</button></div></div>`).join("")
@@ -1706,8 +1725,7 @@ function makeResizable(panel,grip){
 }
 // Build the highlight list HTML for a book (shared by the float window and the native pop-out)
 function hlItemsHtml(items){
-  const meta=h=>`<span class="hl-src ${h.source}">${h.source==="kindle"?"Kindle":h.source==="gutenberg"?"Gutenberg":"Manual"}</span>`+
-    (h.location?` · loc ${escapeHtml(h.location)}`:h.page?` · p ${escapeHtml(h.page)}`:"")+(h.type==="note"?" · note":"");
+  const meta=hlMeta;
   return items.length?items.map(h=>
     `<div class="hl-item"><div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}</div></div>`).join("")
     :`<div class="muted" style="font-size:12.5px">No highlights for this book yet.</div>`;
@@ -1966,10 +1984,6 @@ function destroyCharts(){Object.values(charts).forEach(c=>{try{c.destroy();}catc
 function finishedBooks(){return BOOKS.filter(b=>b.completed!==false && b.dateFinished && !b.abandoned);}
 function median(arr){if(!arr.length)return 0;const s=[...arr].sort((a,b)=>a-b);const m=s.length>>1;
   return s.length%2?s[m]:Math.round((s[m-1]+s[m])/2);}
-function hexShade(hex,amt){ // amt>0 lighten toward white, amt<0 darken toward black
-  const h=hex.replace("#","");const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);
-  const f=c=>{const n=amt>=0?c+(255-c)*amt:c*(1+amt);return Math.max(0,Math.min(255,Math.round(n)));};
-  return `#${[f(r),f(g),f(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}`;}
 function hexToRgba(hex,a){
   if(typeof hex!=="string"||hex[0]!=="#"||hex.length<7)return hex;
   const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
@@ -2210,7 +2224,7 @@ function boardRoot(n){return n===BOARD?DASH:BOARD_STORE[n];}
 function setBoardRoot(n,v){if(n===BOARD){DASH=v;DASH_CHECKED=null;}else BOARD_STORE[n]=v;}
 function useBoard(n){if(n===BOARD||!BOARD_INFO[n])return;
   BOARD_STORE[BOARD]=DASH;DASH=BOARD_STORE[n];BOARD_STORE[n]=null;BOARD=n;DASH_CHECKED=null;DASH_EDIT=false;DASH_SEL=null;}
-function isBoardView(){return isBoardView()||currentView==="model";}
+function isBoardView(){return currentView==="dashboard"||currentView==="model";}
 let DASH_ZOOM=localStorage.getItem("rlDashZoom")||"overview";   // while editing: "overview" (zoomed-out map) or "full"
 function dashOverview(){return DASH_EDIT&&DASH_ZOOM==="overview";}
 const TILE_ROW=120, TILE_GAP=14, TILE_MIN_H=1, TILE_MAX_H=8;
@@ -2395,7 +2409,14 @@ function curPageIdx(){const r=dashRoot();let id=null;try{id=localStorage.getItem
   const i=r.pages.findIndex(p=>p.id===id);return i<0?0:i;}
 function setPage(id){try{localStorage.setItem(BOARD_INFO[BOARD].pageKey,id);}catch(e){}DASH_SEL=null;}
 function getDash(){const r=dashRoot();return r.pages[curPageIdx()];}   // the current page: {id,name,widgets}
-function saveDash(){persist();}   // layout isn't reading data, so it doesn't bump "last updated"
+// Layout changes (moving, resizing, editing tiles) come in bursts, and every save writes all of library.json,
+// so they're saved together 0.8 s after the last one. Any other save writes them too (persist clears the
+// timer), and hiding or leaving the window saves straight away. Layout isn't reading data: no "last updated" bump.
+var DASH_SAVE_T=null;   // var, not let: persist() (earlier in the file) may check it before this line runs
+function saveDash(){clearTimeout(DASH_SAVE_T);DASH_SAVE_T=setTimeout(()=>{DASH_SAVE_T=null;persist();},800);}
+function flushDashSave(){if(DASH_SAVE_T){clearTimeout(DASH_SAVE_T);DASH_SAVE_T=null;persist();}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushDashSave();});
+window.addEventListener("pagehide",flushDashSave);
 function findWidget(id){return getDash().widgets.find(x=>x.id===id);}
 function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p?p[0]:"custom";}
 
@@ -3197,25 +3218,6 @@ function clearCatColor(){
   const m=getCatColors(); delete m[catSel]; saveCatColors(m);
   renderCatColorList(); renderCatPalette(); render();
 }
-function renderYearTable(all){
-  const years=[...new Set(all.map(b=>b.year).filter(Boolean))].sort((a,b)=>b-a);
-  const cols=["Year","Books","Words","Pages","Words/pg","Fiction","Nonfic","Men","Women","Median pp"];
-  let html="<thead><tr>"+cols.map(c=>`<th>${c}</th>`).join("")+"</tr></thead><tbody>";
-  function rowFor(label,books){
-    const w=books.reduce((s,b)=>s+wordsOf(b),0),p=books.reduce((s,b)=>s+(b.pages||0),0);
-    return `<td>${label}</td><td>${fmt(books.length)}</td><td>${fmt(w)}</td><td>${fmt(p)}</td>
-      <td>${p?Math.round(w/p):"—"}</td>
-      <td>${books.filter(b=>b.genre==="Fiction").length}</td>
-      <td>${books.filter(b=>b.genre==="Nonfiction").length}</td>
-      <td>${books.filter(b=>b.gender==="Men").length}</td>
-      <td>${books.filter(b=>b.gender==="Women").length}</td>
-      <td>${books.length?fmt(median(books.map(b=>b.pages||0))):"—"}</td>`;
-  }
-  years.forEach(y=>{html+=`<tr>${rowFor(y,all.filter(b=>b.year===y))}</tr>`;});
-  html+=`<tr class="total">${rowFor("All",all)}</tr>`;
-  html+="</tbody>";
-  document.getElementById("yearTable").innerHTML=html;
-}
 
 /* ============ MODEL TAB ============ */
 let TRAIN_DATA=[];
@@ -3362,8 +3364,7 @@ function renderHighlightsView(){
   if(HL_UPDATED){const d=new Date(HL_UPDATED);
     upd=isNaN(d)?"":"Highlights last updated "+d.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});}
   document.getElementById("hlUpdated").textContent=upd;
-  const meta=h=>`<span class="hl-src ${h.source}">${h.source==="kindle"?"Kindle":h.source==="gutenberg"?"Gutenberg":"Manual"}</span>`+
-    (h.location?` · loc ${escapeHtml(h.location)}`:h.page?` · p ${escapeHtml(h.page)}`:"")+(h.type==="note"?" · note":"");
+  const meta=hlMeta;
   document.getElementById("hlGroups").innerHTML=keys.length?keys.map(k=>{
     const arr=groups[k],g0=arr[0];
     return `<div class="card" style="margin-bottom:12px">

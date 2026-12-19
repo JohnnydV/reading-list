@@ -14,7 +14,7 @@ function boardRoot(n){return n===BOARD?DASH:BOARD_STORE[n];}
 function setBoardRoot(n,v){if(n===BOARD){DASH=v;DASH_CHECKED=null;}else BOARD_STORE[n]=v;}
 function useBoard(n){if(n===BOARD||!BOARD_INFO[n])return;
   BOARD_STORE[BOARD]=DASH;DASH=BOARD_STORE[n];BOARD_STORE[n]=null;BOARD=n;DASH_CHECKED=null;DASH_EDIT=false;DASH_SEL=null;}
-function isBoardView(){return isBoardView()||currentView==="model";}
+function isBoardView(){return currentView==="dashboard"||currentView==="model";}
 let DASH_ZOOM=localStorage.getItem("rlDashZoom")||"overview";   // while editing: "overview" (zoomed-out map) or "full"
 function dashOverview(){return DASH_EDIT&&DASH_ZOOM==="overview";}
 const TILE_ROW=120, TILE_GAP=14, TILE_MIN_H=1, TILE_MAX_H=8;
@@ -199,7 +199,14 @@ function curPageIdx(){const r=dashRoot();let id=null;try{id=localStorage.getItem
   const i=r.pages.findIndex(p=>p.id===id);return i<0?0:i;}
 function setPage(id){try{localStorage.setItem(BOARD_INFO[BOARD].pageKey,id);}catch(e){}DASH_SEL=null;}
 function getDash(){const r=dashRoot();return r.pages[curPageIdx()];}   // the current page: {id,name,widgets}
-function saveDash(){persist();}   // layout isn't reading data, so it doesn't bump "last updated"
+// Layout changes (moving, resizing, editing tiles) come in bursts, and every save writes all of library.json,
+// so they're saved together 0.8 s after the last one. Any other save writes them too (persist clears the
+// timer), and hiding or leaving the window saves straight away. Layout isn't reading data: no "last updated" bump.
+var DASH_SAVE_T=null;   // var, not let: persist() (earlier in the file) may check it before this line runs
+function saveDash(){clearTimeout(DASH_SAVE_T);DASH_SAVE_T=setTimeout(()=>{DASH_SAVE_T=null;persist();},800);}
+function flushDashSave(){if(DASH_SAVE_T){clearTimeout(DASH_SAVE_T);DASH_SAVE_T=null;persist();}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushDashSave();});
+window.addEventListener("pagehide",flushDashSave);
 function findWidget(id){return getDash().widgets.find(x=>x.id===id);}
 function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p?p[0]:"custom";}
 

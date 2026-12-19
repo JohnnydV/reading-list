@@ -163,6 +163,7 @@ function serialize(){return JSON.stringify({schemaVersion:1,name:LIB_NAME||undef
   dashboard:boardRoot("dashboard")||undefined,modelBoard:boardRoot("model")||undefined},null,2);}
 
 async function persist(){
+  if(DASH_SAVE_T){clearTimeout(DASH_SAVE_T);DASH_SAVE_T=null;}   // this save includes any pending layout change
   const data=serialize();
   try{localStorage.setItem(LS_KEY,data);}catch(e){}  // mirror locally; never let a storage error block the save/status
   if(isNative){
@@ -467,6 +468,9 @@ function hlKey(b){return normTitle(b.title);}
 function bareTitle(s){return normTitle(s).split(":")[0].trim();}
 // Match highlights to a book even if the book's subtitle was split off
 // (Kindle stores the full "Title: Subtitle", our title may be just "Title").
+// The small source / page / location line under a highlight (Highlights tab and the book dialog).
+const hlMeta=h=>`<span class="hl-src ${h.source}">${h.source==="kindle"?"Kindle":h.source==="gutenberg"?"Gutenberg":"Manual"}</span>`+
+    (h.location?` · loc ${escapeHtml(h.location)}`:h.page?` · p ${escapeHtml(h.page)}`:"")+(h.type==="note"?" · note":"");
 function highlightsFor(b){
   const full=normTitle(b.title);
   const withSub=b.subtitle?normTitle(b.title+": "+b.subtitle):null;
@@ -474,7 +478,22 @@ function highlightsFor(b){
   return HL.filter(h=>{const k=h.key||normTitle(h.title);
     return k===full || (withSub&&k===withSub) || bareTitle(h.title||k)===bare;});
 }
-function countHighlights(b){return highlightsFor(b).length;}
+// Highlight counts for a whole table at once: scanning every highlight for every row grows with
+// books × highlights (seconds at a few thousand books), so render() indexes them once and looks counts up.
+// Same matching rules as highlightsFor().
+let HL_IDX=null;
+function buildHlIndex(){
+  const byKey=new Map(),byBare=new Map(),add=(m,k,i)=>{const a=m.get(k);if(a)a.push(i);else m.set(k,[i]);};
+  HL.forEach((h,i)=>{const k=h.key||normTitle(h.title);add(byKey,k,i);add(byBare,bareTitle(h.title||k),i);});
+  return {byKey,byBare};
+}
+function countHighlights(b){
+  if(!HL_IDX)return highlightsFor(b).length;
+  const full=normTitle(b.title),withSub=b.subtitle?normTitle(b.title+": "+b.subtitle):null;
+  const lists=[HL_IDX.byKey.get(full),withSub&&HL_IDX.byKey.get(withSub),HL_IDX.byBare.get(bareTitle(b.title))].filter(Boolean);
+  if(lists.length===1)return lists[0].length;
+  return new Set(lists.flat()).size;
+}
 function genId(){return "m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function addManualHighlights(book,texts){
   const today=new Date().toISOString().slice(0,10);
@@ -703,12 +722,16 @@ function render(){
     th.innerHTML=c.label+(sortKey===c.k?` <span class="ar">${sortDir>0?"▲":"▼"}</span>`:"");
     th.onclick=()=>{if(sortKey===c.k)sortDir*=-1;else{sortKey=c.k;sortDir=1;}render();};hr.appendChild(th);});
 
+  HL_IDX=buildHlIndex();
+  try{renderRows(v);}finally{HL_IDX=null;}
+}
+function renderRows(v){
   let list=applyFilters(BOOKS);
-  list.sort((a,b)=>{
-    if(sortKey==="id"){return ((a.id||0)-(b.id||0))*sortDir;}
-    const c=COLUMNS.find(x=>x.k===sortKey)||COLUMNS[0];
-    let x=val(a,c),y=val(b,c);if(typeof x==="string")x=x.toLowerCase();if(typeof y==="string")y=y.toLowerCase();
-    return (x>y?1:x<y?-1:0)*sortDir;});
+  if(sortKey==="id")list.sort((a,b)=>((a.id||0)-(b.id||0))*sortDir);
+  else{   // work out each book's sort value once, not on every comparison
+    const c=COLUMNS.find(x=>x.k===sortKey)||COLUMNS[0],key=new Map();
+    list.forEach(b=>{let x=val(b,c);if(typeof x==="string")x=x.toLowerCase();key.set(b,x);});
+    list.sort((a,b)=>{const x=key.get(a),y=key.get(b);return (x>y?1:x<y?-1:0)*sortDir;});}
 
   // summary: Current year + All years rows (always full library, not filtered)
   if(v==="library")document.getElementById("stats").innerHTML=ribbonsHtml();  // ribbons on Library only
@@ -819,8 +842,7 @@ function openModal(book){
 function renderHlList(book){
   const items=book?highlightsFor(book):[];
   document.getElementById("hlCount").textContent=items.length;
-  const meta=h=>`<span class="hl-src ${h.source}">${h.source==="kindle"?"Kindle":h.source==="gutenberg"?"Gutenberg":"Manual"}</span>`+
-    (h.location?` · loc ${escapeHtml(h.location)}`:h.page?` · p ${escapeHtml(h.page)}`:"")+(h.type==="note"?" · note":"");
+  const meta=hlMeta;
   document.getElementById("hlList").innerHTML=items.length?items.map(h=>`
     <div class="hl-item"><div class="hl-text">${escapeHtml(h.text)}</div>
       <div class="hl-meta">${meta(h)}<button class="hl-fav ${h.fav?"on":""}" data-fav="${h.id}" title="Favorite">${h.fav?"★":"☆"}</button><button class="hl-del" data-id="${h.id}" title="Delete">×</button></div></div>`).join("")
@@ -860,8 +882,7 @@ function makeResizable(panel,grip){
 }
 // Build the highlight list HTML for a book (shared by the float window and the native pop-out)
 function hlItemsHtml(items){
-  const meta=h=>`<span class="hl-src ${h.source}">${h.source==="kindle"?"Kindle":h.source==="gutenberg"?"Gutenberg":"Manual"}</span>`+
-    (h.location?` · loc ${escapeHtml(h.location)}`:h.page?` · p ${escapeHtml(h.page)}`:"")+(h.type==="note"?" · note":"");
+  const meta=hlMeta;
   return items.length?items.map(h=>
     `<div class="hl-item"><div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}</div></div>`).join("")
     :`<div class="muted" style="font-size:12.5px">No highlights for this book yet.</div>`;
@@ -1120,10 +1141,6 @@ function destroyCharts(){Object.values(charts).forEach(c=>{try{c.destroy();}catc
 function finishedBooks(){return BOOKS.filter(b=>b.completed!==false && b.dateFinished && !b.abandoned);}
 function median(arr){if(!arr.length)return 0;const s=[...arr].sort((a,b)=>a-b);const m=s.length>>1;
   return s.length%2?s[m]:Math.round((s[m-1]+s[m])/2);}
-function hexShade(hex,amt){ // amt>0 lighten toward white, amt<0 darken toward black
-  const h=hex.replace("#","");const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);
-  const f=c=>{const n=amt>=0?c+(255-c)*amt:c*(1+amt);return Math.max(0,Math.min(255,Math.round(n)));};
-  return `#${[f(r),f(g),f(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}`;}
 function hexToRgba(hex,a){
   if(typeof hex!=="string"||hex[0]!=="#"||hex.length<7)return hex;
   const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
@@ -1398,25 +1415,6 @@ function clearCatColor(){
   const m=getCatColors(); delete m[catSel]; saveCatColors(m);
   renderCatColorList(); renderCatPalette(); render();
 }
-function renderYearTable(all){
-  const years=[...new Set(all.map(b=>b.year).filter(Boolean))].sort((a,b)=>b-a);
-  const cols=["Year","Books","Words","Pages","Words/pg","Fiction","Nonfic","Men","Women","Median pp"];
-  let html="<thead><tr>"+cols.map(c=>`<th>${c}</th>`).join("")+"</tr></thead><tbody>";
-  function rowFor(label,books){
-    const w=books.reduce((s,b)=>s+wordsOf(b),0),p=books.reduce((s,b)=>s+(b.pages||0),0);
-    return `<td>${label}</td><td>${fmt(books.length)}</td><td>${fmt(w)}</td><td>${fmt(p)}</td>
-      <td>${p?Math.round(w/p):"—"}</td>
-      <td>${books.filter(b=>b.genre==="Fiction").length}</td>
-      <td>${books.filter(b=>b.genre==="Nonfiction").length}</td>
-      <td>${books.filter(b=>b.gender==="Men").length}</td>
-      <td>${books.filter(b=>b.gender==="Women").length}</td>
-      <td>${books.length?fmt(median(books.map(b=>b.pages||0))):"—"}</td>`;
-  }
-  years.forEach(y=>{html+=`<tr>${rowFor(y,all.filter(b=>b.year===y))}</tr>`;});
-  html+=`<tr class="total">${rowFor("All",all)}</tr>`;
-  html+="</tbody>";
-  document.getElementById("yearTable").innerHTML=html;
-}
 
 /* ============ MODEL TAB ============ */
 let TRAIN_DATA=[];
@@ -1563,8 +1561,7 @@ function renderHighlightsView(){
   if(HL_UPDATED){const d=new Date(HL_UPDATED);
     upd=isNaN(d)?"":"Highlights last updated "+d.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});}
   document.getElementById("hlUpdated").textContent=upd;
-  const meta=h=>`<span class="hl-src ${h.source}">${h.source==="kindle"?"Kindle":h.source==="gutenberg"?"Gutenberg":"Manual"}</span>`+
-    (h.location?` · loc ${escapeHtml(h.location)}`:h.page?` · p ${escapeHtml(h.page)}`:"")+(h.type==="note"?" · note":"");
+  const meta=hlMeta;
   document.getElementById("hlGroups").innerHTML=keys.length?keys.map(k=>{
     const arr=groups[k],g0=arr[0];
     return `<div class="card" style="margin-bottom:12px">
