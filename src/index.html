@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reading List</title>
+<!-- Home-screen / installed-app appearance (iOS + Android) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Reading List">
+<meta name="theme-color" content="#1e1e2e">
+<link rel="apple-touch-icon" href="@@ICON@@">
+<link rel="icon" type="image/png" href="@@ICON@@">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<style>@@CSS@@</style>
+</head>
+<body>
+<header class="app">
+  <div class="bar">
+    <div class="brand"><h1 id="brandName">Reading List</h1><span class="sub" id="yearsub"></span></div>
+    <div class="status" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Loading…</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" data-view="library">Library</button>
+    <button class="tab" data-view="reading">Currently Reading</button>
+    <button class="tab" data-view="dashboard">Dashboard</button>
+    <button class="tab" data-view="model">Model</button>
+    <button class="tab" data-view="highlights">Highlights</button>
+    <button class="tab" data-view="vocab">Vocabulary</button>
+    <button class="tab" data-view="perennial">Perennial Shelf</button>
+    <div class="actions">
+      <button class="btn" id="settingsBtn" title="Settings">⚙ Settings</button>
+      <button class="btn" id="connectBtn" title="Connect to your library.json file for auto-save">🔗 Connect file</button>
+      <button class="btn" id="reloadBtn" title="Load the latest library.json">↻ Load latest</button>
+      <button class="btn primary" id="addBtn">＋ Add book</button>
+    </div>
+  </div>
+
+  <div id="syncHelp" class="help" style="display:none"></div>
+
+  <div id="stats" class="statwrap"></div>
+
+  <div class="toolbar">
+    <input type="search" id="search" placeholder="Search title or author…">
+    <select id="fYear"><option value="">All years</option></select>
+    <select id="fGenre"><option value="">All genres</option><option>Fiction</option><option>Nonfiction</option></select>
+    <select id="fRegion"><option value="">All regions</option></select>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="tablewrap" id="tablewrap">
+    <table>
+      <thead><tr id="headrow"></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" style="display:none">No books match.</div>
+  </div>
+
+  <div id="perennialShelf" style="display:none"></div>
+
+  <section id="dashboard" style="display:none">
+    <div id="boardHost">
+    <nav class="dash-pages" id="dashPages" hidden aria-label="Pages"></nav>
+    <div class="dash-toolbar">
+      <label for="dashScope" style="text-transform:none;font-weight:600;color:var(--ink)">Show</label>
+      <select id="dashScope">
+        <option value="all">All books</option>
+        <option value="current">Current year</option>
+        <option value="reading">Currently Reading</option>
+        <option value="perennial">Perennial</option>
+        <option value="abandoned">Abandoned</option>
+      </select>
+      <div class="dash-actions">
+        <button class="btn" id="dashAddBtn">＋ Add or remove tiles</button>
+        <button class="btn" id="dashZoomBtn" hidden>Show charts</button>
+        <button class="btn" id="dashEditBtn">Edit layout</button>
+      </div>
+    </div>
+    <p class="dash-edithint" id="dashEditHint" hidden><span class="hint-kbd">Click a tile to preview and edit it. Drag tiles to move them and drag a corner to resize. Or select a tile, then use
+      <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move it, <kbd>Shift</kbd> + arrows to resize, <kbd>Enter</kbd> to edit,
+      <kbd>Delete</kbd> to remove, <kbd>Esc</kbd> to deselect.</span><span class="hint-touch">Tap a tile to preview and edit it. Drag a tile by its title to move it<span class="hint-grip">, or drag its corner to resize it</span>.
+      Tap ⚙ to change what a tile shows or its size, ⧉ to duplicate it, ✕ to remove it.</span></p>
+    <div class="charts" id="dashCharts"></div>
+    <p class="dashnote" id="dashNote"></p>
+    </div>
+  </section>
+
+  <section id="model" style="display:none">
+  </section>
+
+  <section id="highlights" style="display:none">
+    <div class="toolbar">
+      <input type="search" id="hlSearch" placeholder="Search highlights or titles…">
+      <label class="chk" style="white-space:nowrap"><input type="checkbox" id="hlFavOnly"> ★ Favorites only</label>
+      <button class="btn" id="hlDedupeBtn" title="Merge overlapping highlights of the same passage (keeps the longest)">⚑ Clean up duplicates</button>
+      <button class="btn" id="kindleBtn" style="display:none" title="Pick your Kindle's My Clippings.txt">⬆ Import from Kindle</button>
+      <span class="count" id="hlViewCount"></span>
+    </div>
+    <p class="dashnote" id="hlUpdated" style="margin:-4px 0 12px"></p>
+    <p id="hlDedupeStatus" style="margin:-4px 0 12px;color:var(--accent);font-size:13px;display:none"></p>
+    <div class="hl-layout">
+      <div id="hlNav" class="hl-nav"></div>
+      <div id="hlMain"><div id="hlGroups"></div></div>
+    </div>
+  </section>
+
+  <section id="vocab" style="display:none">
+    <div class="toolbar">
+      <input type="search" id="vocabSearch" placeholder="Search words or titles…">
+      <button class="btn" id="vocabLookupBtn" title="Fetch definitions for words that don't have one yet">📖 Look up definitions</button>
+      <span class="count" id="vocabCount"></span>
+    </div>
+    <p class="dashnote" style="margin:-4px 0 12px">Single-word highlights, treated as vocabulary. Definitions from the free Dictionary API (cached once fetched).</p>
+    <div class="hl-layout">
+      <div id="vocabNav" class="hl-nav"></div>
+      <div id="vocabMain"><div id="vocabGroups"></div></div>
+    </div>
+  </section>
+  <div id="buildStamp" style="text-align:center;color:var(--muted);font-size:11px;padding:14px 0 4px"></div>
+</main>
+
+<!-- Edit modal -->
+<div class="overlay" id="overlay">
+  <div class="modal" id="editModal" role="dialog" aria-modal="true">
+    <header id="editHead">
+      <h2 id="modalTitle">Add book</h2>
+      <button class="xbtn" id="closeBtn" aria-label="Close">×</button>
+    </header>
+    <div class="body">
+      <div class="autofill">
+        <div class="field grow" style="position:relative"><label>Title</label>
+          <input id="afTitle" placeholder="e.g. The Overstory" autocomplete="off">
+          <div id="acList" class="ac-list" style="display:none"></div></div>
+        <div class="field grow"><label>Author</label><input id="afAuthor" placeholder="e.g. Richard Powers"></div>
+        <button class="btn primary" id="fillBtn" type="button">Auto-fill</button>
+      </div>
+      <div class="fillmsg" id="fillMsg"></div>
+      <div class="split-suggest" id="splitSuggest" style="display:none"></div>
+      <div class="grid">
+        <div class="field full"><label>Subtitle</label><input id="fSubtitle" placeholder="optional — not shown in the library list">
+          <span class="hint">Tracked separately from the title</span></div>
+        <div class="field"><label>Author first</label><input id="fFirst"></div>
+        <div class="field"><label>Author last</label><input id="fLast"></div>
+        <div class="field"><label>Genre</label>
+          <select id="fGenreSel"><option value="">—</option><option>Fiction</option><option>Nonfiction</option></select></div>
+        <div class="field"><label>Subgenre</label><input id="fSub" list="subList"><datalist id="subList"></datalist></div>
+        <div class="field"><label>Gender</label>
+          <select id="fGender"><option value="">—</option><option>Men</option><option>Women</option><option>Non-binary</option></select></div>
+        <div class="field"><label>Country</label><input id="fCountry" list="countryList"><datalist id="countryList"></datalist></div>
+        <div class="field"><label>Region</label>
+          <select id="fRegionSel"><option value="">—</option></select></div>
+        <div class="field"><label>Pages</label><input id="fPages" type="number" inputmode="numeric"></div>
+        <div class="field"><label>Published (year)</label>
+          <div style="display:flex;gap:6px">
+            <input id="fPublished" type="number" inputmode="numeric" placeholder="year" style="flex:1">
+            <button class="btn" type="button" id="pubLookup" title="Look up publication year">🔎</button></div></div>
+        <div class="field"><label>Date started</label><input id="fStart" type="date"></div>
+        <div class="field"><label>Date finished</label><input id="fFinish" type="date"></div>
+        <div class="field"><label>Estimated words</label><input id="fWordsEst" readonly>
+          <span class="hint" id="estHint">Auto-estimated from pages &amp; genre</span></div>
+        <div class="field full"><label>Status</label>
+          <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+            <label class="chk"><input type="checkbox" id="fPerennial"> ★ Perennial <span class="muted">(favorite to reread)</span></label>
+            <label class="chk"><input type="checkbox" id="fAbandoned"> Abandoned <span class="muted">(didn't finish)</span></label>
+          </div></div>
+        <div class="field full"><label>Notes</label><textarea id="fNotes" rows="2"></textarea></div>
+        <div class="field full" id="hlSection">
+          <label>Highlights (<span id="hlCount">0</span>)
+            <span style="float:right;display:inline-flex;gap:4px">
+              <button class="btn ghost" type="button" id="hlWinBtn" style="padding:2px 8px;text-transform:none">⤢ Window</button>
+              <button class="btn ghost" type="button" id="hlAddToggle" style="padding:2px 8px;text-transform:none">＋ Add</button>
+            </span></label>
+          <div id="hlPaste" style="display:none;margin-bottom:8px">
+            <textarea id="hlText" rows="4" placeholder="Paste highlights, or type passages from a hardcopy book. Separate multiple with a blank line."></textarea>
+            <div style="display:flex;gap:6px;margin-top:6px">
+              <button class="btn primary" type="button" id="hlSaveBtn">Add</button>
+              <button class="btn" type="button" id="hlCancelBtn">Cancel</button></div>
+          </div>
+          <div id="hlList" class="hl-list"></div>
+        </div>
+      </div>
+    </div>
+    <footer>
+      <button class="btn" id="deleteBtn" style="margin-right:auto;color:var(--red);display:none">Delete</button>
+      <button class="btn" id="cancelBtn">Cancel</button>
+      <button class="btn primary" id="saveBtn">Save book</button>
+    </footer>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div class="overlay" id="settingsOverlay">
+  <div class="modal" role="dialog" aria-modal="true">
+    <header>
+      <h2>Settings</h2>
+      <button class="xbtn" id="settingsClose" aria-label="Close">×</button>
+    </header>
+    <div class="body">
+      <div class="set-tabs">
+        <button class="set-tab active" data-spane="theme">Theme</button>
+        <button class="set-tab" data-spane="layout">Dashboard</button>
+        <button class="set-tab" data-spane="libraries">Library</button>
+        <button class="set-tab" data-spane="colors">Colors</button>
+      </div>
+
+      <div class="set-pane" data-spane="theme">
+        <label class="setlabel">Display theme</label>
+        <select id="themeSel" class="setselect">
+          <optgroup label="Catppuccin">
+            <option value="mocha">🌿 Mocha</option>
+            <option value="macchiato">🌙 Macchiato</option>
+            <option value="frappe">🪻 Frappé</option>
+            <option value="latte">☕ Latte</option>
+          </optgroup>
+          <optgroup label="More">
+            <option value="nord">❄️ Nord</option>
+            <option value="gruvbox">🍂 Gruvbox</option>
+            <option value="dracula">🧛 Dracula</option>
+            <option value="solarized-light">🌅 Solarized Light</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div class="set-pane" data-spane="layout" hidden>
+        <label class="setlabel">Dashboard tiles</label>
+        <p class="hint" style="margin:0 0 12px">Add tiles with <b>＋ Add or remove tiles</b> on the Dashboard or the Model tab. Click <b>Edit layout</b> there to drag tiles into a new order, resize them from the corner, or use ⚙ to change what a tile shows. The layout is saved in <code>library.json</code>, so it syncs and is backed up with your library.</p>
+        <button class="btn" id="dashResetBtn">Reset the Dashboard</button> <button class="btn" id="modelResetBtn">Reset the Model tab</button>
+      </div>
+
+      <div class="set-pane" data-spane="libraries" hidden>
+        <label class="setlabel">Rename current library</label>
+        <div class="hexrow" style="margin:2px 0 16px">
+          <input type="text" id="libRenameInput" style="flex:1" placeholder="Library name">
+          <button class="btn" id="libRenameBtn">Rename</button>
+        </div>
+
+        <label class="setlabel">Save as a new library</label>
+        <p class="hint" style="margin:2px 0 6px">Saves a copy of the current library under a new name, and switches to it.</p>
+        <div class="hexrow" style="margin:0 0 16px">
+          <input type="text" id="libName" placeholder="New library name…" style="flex:1">
+          <button class="btn" id="libSaveBtn">Save as</button>
+        </div>
+
+        <label class="setlabel">Switch library</label>
+        <p class="hint" style="margin:2px 0 6px">Loading swaps the active library — your current one is saved to <b>Previous library</b> first, so you can always switch back.</p>
+        <div class="hexrow">
+          <select id="libSelect" class="setselect" style="flex:1"></select>
+          <button class="btn" id="libLoadBtn">Load</button>
+        </div>
+        <p class="hint" id="libMsg" style="margin:10px 0 0"></p>
+
+        <label class="setlabel" style="margin-top:16px">Import / Export</label>
+        <p class="hint" style="margin:2px 0 6px">Load a <code>library.json</code> file, or save the current library out to one.</p>
+        <div class="hexrow">
+          <button class="btn" id="importBtn">⬆ Import</button>
+          <button class="btn" id="exportBtn">⬇ Export</button>
+        </div>
+      </div>
+
+      <div class="set-pane" data-spane="colors" hidden>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <label class="setlabel" style="margin:0">Category colors</label>
+          <button class="btn ghost" id="catColorReset" style="margin-left:auto;padding:4px 8px">Reset all</button>
+        </div>
+        <p class="hint" style="margin:0 0 10px">Pick a color for any genre or subgenre — it updates everywhere in the app. Click a category, then choose a swatch or type a hex code.</p>
+        <div id="catColorList" class="catcolor-list"></div>
+        <div id="catPalette" class="catpalette" style="display:none"></div>
+      </div>
+    </div>
+    <footer>
+      <button class="btn primary" id="settingsDone">Done</button>
+    </footer>
+  </div>
+</div>
+
+<!-- Dashboard widget picker / options -->
+<div class="overlay" id="widgetOverlay">
+  <div class="modal" style="max-width:780px" role="dialog" aria-modal="true">
+    <header><h2 id="wpTitle">Add a widget</h2><button class="xbtn" id="wpClose" aria-label="Close" style="margin-left:auto">×</button></header>
+    <div class="body" id="wpBody"></div>
+    <footer id="wpFoot"><button class="btn" id="wpCancel">Cancel</button><button class="btn primary" id="wpOk">Add to dashboard</button></footer>
+  </div>
+</div>
+
+<!-- Export / save modal (Chrome/Edge folder save) -->
+<div class="overlay" id="exportOverlay">
+  <div class="modal" style="max-width:440px" role="dialog" aria-modal="true">
+    <header><h2>Save library</h2><button class="xbtn" id="exportClose" aria-label="Close">×</button></header>
+    <div class="body">
+      <p id="exportMsg" style="margin:.2em 0 .9em;color:var(--subtext1)"></p>
+      <label class="chk"><input type="checkbox" id="archiveChk"> Archive a timestamped copy to <code>archive/</code></label>
+    </div>
+    <footer>
+      <button class="btn" id="exportCancel">Cancel</button>
+      <button class="btn primary" id="exportConfirm">Overwrite library.json</button>
+    </footer>
+  </div>
+</div>
+
+<!-- Floating Highlights window (draggable + resizable) -->
+<div id="hlWindow" class="floatwin" style="display:none">
+  <header class="floatwin-head" id="hlWinHead">
+    <h3 id="hlWinTitle">Highlights</h3>
+    <button class="xbtn" id="hlWinClose" aria-label="Close">×</button>
+  </header>
+  <div class="floatwin-body hl-list" id="hlWinBody" style="max-height:none"></div>
+  <div class="floatwin-grip" id="hlWinGrip" title="Drag to resize"></div>
+</div>
+
+<!-- Floating list of books behind a clicked dashboard bar -->
+<div id="barBooksWin" class="floatwin" style="display:none">
+  <header class="floatwin-head" id="barBooksHead">
+    <h3 id="barBooksTitle">Books</h3>
+    <button class="xbtn" id="barBooksClose" aria-label="Close">×</button>
+  </header>
+  <div class="floatwin-body" id="barBooksBody"></div>
+  <div class="floatwin-grip" id="barBooksGrip" title="Drag to resize"></div>
+</div>
+
+<!-- Native pop-out (Mac app) renders only this; hidden otherwise -->
+<div id="popoutRoot" style="display:none">
+  <h2 id="poTitle">Highlights</h2>
+  <div class="hl-list" id="poBody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="fileInput" accept="application/json,.json" style="display:none">
+<input type="file" id="kindleInput" accept=".txt,text/plain" style="display:none">
+<script type="application/json" id="seed">@@SEED@@</script>
+<script type="application/json" id="traindata">@@TRAINDATA@@</script>
+<script>@@JS@@</script>
+</body>
+</html>
