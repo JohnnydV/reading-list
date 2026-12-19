@@ -47,6 +47,8 @@ def b36(n):
     while n: n, r = divmod(n, 36); s = "0123456789abcdefghijklmnopqrstuvwxyz"[r] + s
     return s
 
+FEATURED = {136: 40}   # The Odyssey (Butler's prose translation): the most-highlighted demo book
+
 hl, missing = [], []
 for b in lib["books"]:
     rng = random.Random(1000 + b["id"])
@@ -54,6 +56,7 @@ for b in lib["books"]:
     except FileNotFoundError: missing.append(b["title"]); continue
     n = len(t)
     want = max(1, min(30, round(rng.lognormvariate(0.9, 0.85) * min(2.0, max(0.5, (b.get("pages") or 300) / 300)))))
+    want = FEATURED.get(b["id"], want)
     picks = []
     for strict in (True, False):
         cands = [(i, p) for i, p, avg in paragraphs(t) if 0.05 * n <= i <= 0.95 * n and good(p, avg, strict)]
