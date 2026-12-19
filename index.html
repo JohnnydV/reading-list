@@ -930,6 +930,7 @@ function loadData(text){const o=JSON.parse(text);
   DEFS=(o&&!Array.isArray(o)&&o.definitions&&typeof o.definitions==="object")?o.definitions:{};
   if(o&&!Array.isArray(o)&&o.dashboard&&(Array.isArray(o.dashboard.pages)||Array.isArray(o.dashboard.widgets)))setBoardRoot("dashboard",o.dashboard);
   if(o&&!Array.isArray(o)&&o.modelBoard&&Array.isArray(o.modelBoard.pages))setBoardRoot("model",o.modelBoard); // else keep the current layout
+  if(o&&!Array.isArray(o)&&o.settings&&typeof o.settings==="object")applyFileSettings(o.settings); // else keep this device's
   DATA_LOADED=true;
   // re-apply the ★ flag to any current highlight whose content matches an archived favorite
   // (so favorites survive Kindle re-imports that create fresh highlight objects with the same text)
@@ -1003,7 +1004,19 @@ function serialize(){return JSON.stringify({schemaVersion:1,name:LIB_NAME||undef
   updatedAt:LIB_UPDATED||new Date().toISOString(),    // when data last changed (round-trips; not bumped by save/import alone)
   exportedAt:new Date().toISOString(),                // when this file was written (save/export time)
   books:BOOKS,highlights:HL,highlightsUpdated:HL_UPDATED,favorites:FAV,suppressed:SUPPRESSED,definitions:DEFS,
-  dashboard:boardRoot("dashboard")||undefined,modelBoard:boardRoot("model")||undefined},null,2);}
+  dashboard:boardRoot("dashboard")||undefined,modelBoard:boardRoot("model")||undefined,
+  settings:fileSettings()},null,2);}
+// Tab order and category colors travel with library.json (so the iPad gets the Mac's), and are cached
+// in localStorage, where the rest of the app reads them. Color theme stays per device.
+function fileSettings(){const s={};
+  try{const t=JSON.parse(localStorage.getItem(TABS_ORDER_KEY));if(Array.isArray(t))s.tabOrder=t;}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem(CAT_KEY));if(c&&typeof c==="object"&&!Array.isArray(c))s.catColors=c;}catch(e){}
+  return Object.keys(s).length?s:undefined;}
+function applyFileSettings(s){
+  try{
+    if(Array.isArray(s.tabOrder)){localStorage.setItem(TABS_ORDER_KEY,JSON.stringify(s.tabOrder));applyTabOrder();}
+    if(s.catColors&&typeof s.catColors==="object"&&!Array.isArray(s.catColors))localStorage.setItem(CAT_KEY,JSON.stringify(s.catColors));
+  }catch(e){}}   // a settings problem must never block loading the library
 
 async function persist(){
   if(DASH_SAVE_T){clearTimeout(DASH_SAVE_T);DASH_SAVE_T=null;}   // this save includes any pending layout change
@@ -2004,7 +2017,7 @@ const CPP_SWATCHES=["blue","sapphire","sky","teal","green","yellow","peach","mar
 const EXTENDED_SWATCHES=["#e74c3c","#e67e22","#f39c12","#f1c40f","#2ecc71","#16a085","#1abc9c","#3498db",
   "#2980b9","#9b59b6","#8e44ad","#e84393","#fd79a8","#636e72","#b2bec3","#dfe6e9"];
 function getCatColors(){try{return JSON.parse(localStorage.getItem(CAT_KEY))||{};}catch(e){return {};}}
-function saveCatColors(m){localStorage.setItem(CAT_KEY,JSON.stringify(m));}
+function saveCatColors(m){localStorage.setItem(CAT_KEY,JSON.stringify(m));saveDash();}   // saveDash: batched save to library.json
 function resolveCatValue(v){return v&&v.startsWith("cat:")?cssVar("--"+v.slice(4)):v;}
 function catColor(name){
   const ov=getCatColors()[name];
@@ -3478,7 +3491,7 @@ makeResizable(document.getElementById("barBooksWin"),document.getElementById("ba
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
   document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));t.classList.add("active");
   currentView=t.dataset.view;render();});
-// ---- drag-to-reorder tabs (saved globally in localStorage; applies to every library, persists across sessions) ----
+// ---- drag-to-reorder tabs (cached in localStorage and saved in library.json, so it syncs across devices) ----
 const TABS_ORDER_KEY="readingListTabOrder";
 const DEFAULT_TAB_ORDER=["library","reading","dashboard","model","highlights","vocab","perennial"];
 function getTabOrder(){
@@ -3497,7 +3510,7 @@ function applyTabOrder(){
 }
 // Pointer-based dragging (HTML5 drag-and-drop is unreliable in the Tauri/WKWebView Mac app).
 function saveTabOrder(){localStorage.setItem(TABS_ORDER_KEY,
-  JSON.stringify([...document.querySelectorAll(".tabs .tab")].map(x=>x.dataset.view)));}
+  JSON.stringify([...document.querySelectorAll(".tabs .tab")].map(x=>x.dataset.view)));saveDash();}
 let tabDragMoved=false;   // set true when a real drag happened, to suppress the click that follows
 function initTabDrag(){
   const tabsEl=document.querySelector(".tabs");if(!tabsEl)return;
@@ -3613,7 +3626,7 @@ document.getElementById("catPalette").addEventListener("click",e=>{
   if(e.target.id==="catHexApply"){const v=document.getElementById("catHex").value.trim();
     if(/^#?[0-9a-fA-F]{6}$/.test(v))setCatColor(v[0]==="#"?v:"#"+v);else toast("Enter a 6-digit hex, e.g. #a6e3a1");}});
 document.getElementById("catPalette").addEventListener("input",e=>{if(e.target.id==="catNative")setCatColor(e.target.value);});
-document.getElementById("catColorReset").onclick=()=>{localStorage.removeItem(CAT_KEY);catSel=null;
+document.getElementById("catColorReset").onclick=()=>{saveCatColors({});catSel=null;
   renderCatColorList();renderCatPalette();render();toast("Category colors reset");};
 // settings tabs
 document.querySelectorAll(".set-tab").forEach(t=>t.onclick=()=>{
