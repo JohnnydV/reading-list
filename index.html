@@ -225,7 +225,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wleg i{display:inline-block;width:14px;height:3px;border-radius:2px} .wleg i.band{height:10px;width:12px}
 .wleg i.dash{height:0;border-top:2px dashed;background:none!important}
 .wplot{position:relative;flex:1;min-height:0}
-.waffle-wrap{overflow:hidden;padding:4px 4px 6px}
+.waffle-wrap{overflow:hidden;padding:4px 4px 6px;flex:1;min-height:0;display:flex;flex-direction:column;box-sizing:border-box}
 .wcard.w1 .cardsub{display:none}
 .wcard[data-type=stats]{container-type:inline-size}
 @container (max-width:880px){.wstats .stat .v small{display:none}}
@@ -322,7 +322,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .waffle .mh{text-align:center} .waffle .tot{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
 .waffle .wf{aspect-ratio:3/1;border-radius:2px;cursor:pointer}
 .waffle .wf:hover{outline:1.5px solid var(--ink);outline-offset:1px}
-.waffle.cur{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:12px}
+.waffle.cur{font-size:12px;flex:none} .waffle.cur .mh{font-size:11px}
+.waffle-past{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;margin:12px -4px 0;padding:12px 4px 4px;border-top:1px solid var(--line);scrollbar-width:thin}
+.waffle-wrap.scrollall{overflow-y:auto;scrollbar-width:thin} .waffle-wrap.scrollall .waffle-past{flex:none;overflow:visible}
+.waffle-wrap.scrollall .waffle.cur{position:sticky;top:-4px;z-index:1;background:var(--panel);margin:-4px -4px 0;padding:4px 4px 6px;box-shadow:0 1px 0 var(--line)}
+.waffle-wrap.scrollall .waffle-past{margin-top:0;border-top:0;padding-top:8px}
+.waffle-wrap.more,.waffle-past.more{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent)}
 .waffle.cur .ylab{color:var(--ink);font-weight:600} .waffle.cur .tot{font-weight:700}
 .waffle.cur .wf{aspect-ratio:1;border-radius:4px}
 .waffle .wf.live{outline:1.5px dashed var(--muted);outline-offset:2px}
@@ -330,7 +335,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wf-l0{background:var(--surface0)} .wf-l1{background:color-mix(in srgb,var(--wf,var(--blue)) 28%,var(--surface0))}
 .wf-l2{background:color-mix(in srgb,var(--wf,var(--blue)) 48%,var(--surface0))} .wf-l3{background:color-mix(in srgb,var(--wf,var(--blue)) 68%,var(--surface0))}
 .wf-l4{background:color-mix(in srgb,var(--wf,var(--blue)) 86%,var(--surface0))} .wf-l5{background:var(--wf,var(--blue))}
-.wlegend{display:flex;align-items:center;gap:4px;margin-top:12px;font-size:11.5px;color:var(--muted)}
+.wlegend{display:flex;align-items:center;gap:4px;margin-top:10px;flex:none;font-size:11.5px;color:var(--muted)}
 .wlegend .sw{width:11px;height:11px;border-radius:2px;display:inline-block}
 /* widget picker */
 .wp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -361,7 +366,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wp-tile .wp-prev{height:120px;flex:none;margin-top:6px;pointer-events:none;overflow:hidden}
 .wp-blank{margin:auto;font-size:34px;color:var(--muted);font-weight:300}
 .wp-empty .wp-prev{border:1.5px dashed var(--surface1);border-radius:8px}
-.wp-tile .waffle{gap:2px} .wp-tile .waffle.cur{margin-top:4px;padding-top:4px} .wp-tile .wlegend,.wp-tile .wleg{display:none}
+.wp-tile .waffle{gap:2px} .wp-tile .waffle-past{margin-top:4px;padding-top:4px} .wp-tile .wlegend,.wp-tile .wleg{display:none}
 .wp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .wp-stage{background:var(--surface0);border-radius:12px;padding:12px;overflow:auto}
 .wp-preview{display:flex;flex-direction:column;box-shadow:none;max-width:100%;min-width:220px;overflow:hidden}
@@ -2649,20 +2654,36 @@ function renderWaffle(el,inst){
     const tot=o.metric==="words"?fmtK(t):fmt(t);
     if(mini)return `<span class="ylab" title="${cur?"Current year":y}: ${tot}">${cur?"Now":"’"+String(y).slice(2)}</span>${tiles}`;
     return `<span class="ylab">${cur?(compact?"This year":"Current year"):y}</span>${tiles}<span class="tot">${tot}</span>`;};
-  const draw=(n,c)=>{
+  // Current year on top (with the month header), then past years newest → oldest in an area that scrolls,
+  // so a short tile cuts off the oldest years, never the newest.
+  const draw=(c,noHead)=>{
     const cols=`grid-template-columns:${labW}px repeat(12,${c.toFixed(1)}px)${mini?"":` ${totW}px`};gap:${gap}px`;
-    let past="";for(let y=CY-n;y<CY;y++)past+=row(y,false);
-    const hidden=pastAll-n;
-    el.innerHTML=`<div class="waffle-wrap${mini?" mini":""}"${tileColor(o)?` style="--wf:${tileColor(o)}"`:""}><div class="waffle" style="${cols}"><span></span>${MON.map(m=>`<span class="mh">${m[0]}</span>`).join("")}`+
-      `${mini?"":'<span class="tot mh">Total</span>'}${past}</div><div class="waffle cur" style="${cols}">${row(CY,true)}</div>`+
-      (showLegend?`<div class="wlegend">Fewer ${[0,1,2,3,4,5].map(l=>`<span class="sw wf-l${l}"></span>`).join("")} More`+
-      `${hidden?`<span class="wmore">${hidden} earlier year${hidden>1?"s":""} hidden · make the tile taller to see ${hidden>1?"them":"it"}</span>`:""}</div>`:"")+`</div>`;};
-  const over=()=>el.firstChild.scrollHeight>H+1;
-  let c=Math.max(6,Math.min(100,(W-fixed)/12)), n=pastAll;
-  draw(n,c);
+    let past="";for(let y=CY-1;y>=CY-pastAll;y--)past+=row(y,false);
+    el.innerHTML=`<div class="waffle-wrap${mini?" mini":""}"${tileColor(o)?` style="--wf:${tileColor(o)}"`:""}>`+
+      `<div class="waffle cur" style="${cols}">${noHead?"":`<span></span>${MON.map(m=>`<span class="mh">${m[0]}</span>`).join("")}`+
+      `${mini?"":'<span class="tot mh">Total</span>'}`}${row(CY,true)}</div>`+
+      (pastAll?`<div class="waffle-past"><div class="waffle" style="${cols}">${past}</div></div>`:"")+
+      (showLegend?`<div class="wlegend">Fewer ${[0,1,2,3,4,5].map(l=>`<span class="sw wf-l${l}"></span>`).join("")} More</div>`:"")+`</div>`;};
+  let c=Math.max(6,Math.min(100,(W-fixed)/12));
+  draw(c);
   if(el.clientHeight){            // only measurable once on screen
-    while(n>1&&over()){n--;draw(n,c);}
-    while(c>6&&over()){c=Math.max(6,c-2);draw(n,c);}
+    const wrap=()=>el.firstChild, pastEl=()=>el.querySelector(".waffle-past");
+    // shrink the tiles until the current year, the legend and at least one past year fit
+    const tooTall=()=>{const p=pastEl();if(wrap().scrollHeight>el.clientHeight+1)return true;
+      const r=p&&p.querySelector(".wf");return !!(r&&p.clientHeight<r.offsetHeight+14);};
+    // …but never below a readable size: a short tile shows just the current year, past years a scroll away
+    const minC=Math.min(c,18);
+    while(c>minC&&tooTall()){c=Math.max(minC,c-2);draw(c);}
+    // too short even then: drop the month letters (cells still name their month on hover), pin the current
+    // year and let the past years scroll under it
+    const all=tooTall();if(all){draw(c,true);wrap().classList.add("scrollall");}
+    // a scrollbar that takes up room (not an overlay one) narrows the past rows: shrink to match
+    const p=pastEl();if(!all&&p&&p.scrollWidth>p.clientWidth+1){c=Math.max(6,c-(p.scrollWidth-p.clientWidth)/12);draw(c);}
+    const p2=pastEl(),leg=el.querySelector(".wlegend");
+    const sc=all?wrap():p2;
+    if(sc){const fade=()=>sc.classList.toggle("more",sc.scrollTop+sc.clientHeight<sc.scrollHeight-2);fade();sc.onscroll=fade;}
+    if(!all&&p2&&leg&&p2.scrollHeight>p2.clientHeight+1)
+      leg.insertAdjacentHTML("beforeend",`<span class="wmore">Scroll for earlier years</span>`);
   }
   el.onclick=e=>{if(DASH_EDIT&&el.closest("#dashCharts"))return;const t=e.target.closest(".wf[data-k]");if(!t||t.classList.contains("future"))return;
     const cc=cells[t.dataset.k],[y,m]=t.dataset.k.split("-");
