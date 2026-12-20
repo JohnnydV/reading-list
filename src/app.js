@@ -49,6 +49,7 @@ let HL_SELECTED=null;         // Highlights view: selected title key (null = all
 let FAV=[];                   // durable favorite archive: [{sig,title,author,text,type,location,page,added,source,favedAt}] — survives Kindle re-imports & overwrites
 let SUPPRESSED=[];            // hlSig() signatures of highlights the user removed as duplicates — skipped on future Kindle imports
 let VOCAB_SELECTED=null;      // Vocabulary view: selected title key (null = all)
+let ALIASES={};               // Kindle title → library title (normalized key → title), for books Kindle names differently
 let DEFS={};                  // cached word definitions {wordLower:{ok,def,pos}} — persisted so they're offline after first fetch
 let HL_UPDATED=null;          // ISO timestamp highlights were last changed (any source)
 let DATA_UPDATED=null;        // ISO timestamp shown in the "Updated …" pill (= last DATA edit, not import/open)
@@ -86,6 +87,7 @@ function loadData(text){const o=JSON.parse(text);
   DATA_UPDATED=LIB_UPDATED;
   FAV=(o&&!Array.isArray(o)&&Array.isArray(o.favorites))?o.favorites:[];
   SUPPRESSED=(o&&!Array.isArray(o)&&Array.isArray(o.suppressed))?o.suppressed:[];
+  ALIASES=(o&&!Array.isArray(o)&&o.titleAliases&&typeof o.titleAliases==="object")?o.titleAliases:{};
   DEFS=(o&&!Array.isArray(o)&&o.definitions&&typeof o.definitions==="object")?o.definitions:{};
   if(o&&!Array.isArray(o)&&o.dashboard&&(Array.isArray(o.dashboard.pages)||Array.isArray(o.dashboard.widgets)))setBoardRoot("dashboard",o.dashboard);
   if(o&&!Array.isArray(o)&&o.modelBoard&&Array.isArray(o.modelBoard.pages))setBoardRoot("model",o.modelBoard); // else keep the current layout
@@ -162,7 +164,7 @@ async function loadFromFile(){
 function serialize(){return JSON.stringify({schemaVersion:1,name:LIB_NAME||undefined,
   updatedAt:LIB_UPDATED||new Date().toISOString(),    // when data last changed (round-trips; not bumped by save/import alone)
   exportedAt:new Date().toISOString(),                // when this file was written (save/export time)
-  books:BOOKS,highlights:HL,highlightsUpdated:HL_UPDATED,favorites:FAV,suppressed:SUPPRESSED,definitions:DEFS,
+  books:BOOKS,highlights:HL,highlightsUpdated:HL_UPDATED,favorites:FAV,suppressed:SUPPRESSED,titleAliases:ALIASES,definitions:DEFS,
   dashboard:boardRoot("dashboard")||undefined,modelBoard:boardRoot("model")||undefined,
   settings:fileSettings()},null,2);}
 // Tab order and category colors travel with library.json (so the iPad gets the Mac's), and are cached
@@ -518,6 +520,21 @@ function addManualHighlights(book,texts){
   HL_UPDATED=new Date().toISOString();touchData();persist();
 }
 function deleteHighlight(id){HL=HL.filter(h=>h.id!==id);HL_UPDATED=new Date().toISOString();touchData();persist();}
+// Move a title's highlights to a new title. Their content signatures include the title, so the
+// favorites archive and the removed-duplicates list follow them, and the old title becomes an alias
+// so a later Kindle import files its highlights under the new title instead of re-adding them.
+function moveHighlightsToTitle(oldKey,newTitle){
+  const newKey=normTitle(newTitle); if(!oldKey||oldKey===newKey)return;
+  const remap=new Map(),oldTitles=new Set();
+  HL.forEach(h=>{if((h.key||normTitle(h.title))!==oldKey)return;
+    const a=hlSig(h); oldTitles.add(normTitle(h.title)); h.key=newKey; h.title=newTitle; remap.set(a,hlSig(h));});
+  const swap=s=>remap.get(s)||(s.startsWith(oldKey+"|")?newKey+s.slice(oldKey.length):s);
+  FAV.forEach(f=>{const n=swap(f.sig); if(n!==f.sig){f.sig=n;f.title=newTitle;}});
+  SUPPRESSED=SUPPRESSED.map(swap);
+  Object.keys(ALIASES).forEach(k=>{if(normTitle(ALIASES[k])===oldKey)ALIASES[k]=newTitle;});
+  oldTitles.add(oldKey); oldTitles.forEach(t=>{if(t&&t!==newKey)ALIASES[t]=newTitle;});
+  delete ALIASES[newKey];
+}
 // Star/unstar a highlight. Favorites are mirrored into the durable FAV archive (keyed by content
 // signature) so they survive Kindle re-imports and library overwrites.
 function toggleFav(id){
@@ -625,8 +642,8 @@ function mergeKindleHighlights(parsed){
   const titles={}; BOOKS.forEach(b=>{titles[normTitle(b.title)]=b.title;});
   const sigs=new Set(HL.map(hlSig)); const supp=new Set(SUPPRESSED); let added=0,matched=0;
   parsed.forEach(p=>{
-    const key=normTitle(p.title);
-    const h={id:genId(),key,title:titles[key]||p.title,author:p.author||"",
+    const t0=ALIASES[normTitle(p.title)]||p.title, key=normTitle(t0);   // Kindle's title → the library's
+    const h={id:genId(),key,title:titles[key]||t0,author:p.author||"",
       type:p.type,text:p.text,page:p.page,location:p.location,added:p.added,source:"kindle"};
     const s=hlSig(h); if(sigs.has(s)||supp.has(s))return;   // skip existing and previously-removed duplicates
     if(titles[key])matched++;
@@ -964,8 +981,7 @@ function saveBook(){
   rec.year = rec.dateFinished?+rec.dateFinished.slice(0,4):(rec.dateStarted?+rec.dateStarted.slice(0,4):(editing?editing.year:new Date().getFullYear()));
   if(rec.dateStarted&&rec.dateFinished){rec.days=Math.round((new Date(rec.dateFinished)-new Date(rec.dateStarted))/864e5)+1;}
   // if an existing book's title changed, move its highlights to the new title key
-  if(editing){const oldKey=hlKey(editing);const newKey=normTitle(rec.title);
-    if(oldKey!==newKey)HL.forEach(h=>{if(h.key===oldKey){h.key=newKey;h.title=rec.title;}});}
+  if(editing)moveHighlightsToTitle(hlKey(editing),rec.title);
   if(editing){Object.assign(editing,rec);}else{BOOKS.push(rec);}
   // "Perennial" is a property of the book (title+author), not one reading — sync across all copies
   const k=bookKey(rec); let synced=0;

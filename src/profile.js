@@ -214,8 +214,7 @@ function saveProfileEdit(rs){
     rec[k]=type==="num"?(raw?Math.round(+raw):null):(raw||null);}
   if("title" in rec&&!rec.title){toast("Please enter a title");return;}
   if(!Object.keys(rec).length){PROF.editing=false;renderProfile();return;}
-  if("title" in rec){const oldKey=hlKey(rs[0]),newKey=normTitle(rec.title);
-    if(oldKey!==newKey)HL.forEach(h=>{if(h.key===oldKey){h.key=newKey;h.title=rec.title;}});}   // highlights follow a new title
+  if("title" in rec)moveHighlightsToTitle(hlKey(rs[0]),rec.title);   // highlights follow a new title
   rs.forEach(r=>Object.assign(r,rec));
   touchData();persist();render();
   PROF.key=bookKey(rs[0]);PROF.editing=false;
