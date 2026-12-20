@@ -459,9 +459,9 @@ document.getElementById("fileInput").addEventListener("change",e=>{
 });
 
 /* ============ DERIVED / STATS ============ */
-// Display value = model prediction from pages (your stored wordsActual is kept in the data
-// but treated as a less-trusted estimate). Fall back to a stored count only if pages are missing.
-function wordsOf(b){return WORD_MODEL.est(b.pages,b.genre) || b.wordsActual || 0;}
+// Every word count is the model's estimate from page count (trained on Gutenberg books), so all
+// figures are consistent. Old stored counts (wordsActual) stay in library.json but are not used.
+function wordsOf(b){return WORD_MODEL.est(b.pages) || 0;}
 function daysOf(b){
   if(b.dateStarted&&b.dateFinished){
     const d=Math.round((new Date(b.dateFinished)-new Date(b.dateStarted))/864e5)+1;
@@ -948,7 +948,7 @@ function updateEst(){
   const pages=+document.getElementById("fPages").value,genre=document.getElementById("fGenreSel").value;
   const est=WORD_MODEL.est(pages,genre);
   document.getElementById("fWordsEst").value=est?est.toLocaleString():"";
-  document.getElementById("estHint").textContent="Estimated from pages and genre";
+  document.getElementById("estHint").textContent="Estimated from page count";
 }
 ["fPages","fGenreSel"].forEach(id=>document.getElementById(id).addEventListener("input",updateEst));
 document.getElementById("fCountry").addEventListener("change",e=>{

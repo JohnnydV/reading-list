@@ -143,8 +143,8 @@ const WIDGETS={
   modelCalib:{group:"model",name:"Predicted vs actual words",desc:"How close the model gets on books with true word counts",
     size:[2,3],defOpts:{source:"training",colorBy:"topic",legend:"hide"},opts:[{...MODEL_COLOR,choices:()=>MODEL_COLOR.choices({source:"training"})},LEGEND_OPT],catColors:true,
     title:()=>`Predicted vs actual words <span class="cardsub">· on the diagonal = perfect</span>`,render:renderModelCalib},
-  modelPages:{group:"model",name:"Page-count check",desc:"Pages predicted from word count against actual pages",
-    size:[2,3],defOpts:{source:"mine",colorBy:"subgenre",legend:"hide"},opts:[MODEL_SRC,MODEL_COLOR,LEGEND_OPT],catColors:true,
+  modelPages:{group:"model",name:"Page-count check",desc:"Pages predicted from word count against actual pages, for the training books",
+    size:[2,3],defOpts:{source:"training",colorBy:"topic",legend:"hide"},opts:[{...MODEL_COLOR,choices:()=>MODEL_COLOR.choices({source:"training"})},LEGEND_OPT],catColors:true,
     title:()=>`Page-count check <span class="cardsub">· predicted vs actual pages</span>`,render:renderModelPages},
   modelShare:{group:"model",name:"Your reading vs training sample",desc:"Genre, gender or region mix compared with the model's training books",
     size:[2,2],defOpts:{compare:"genre",legend:"show"},opts:[{k:"compare",label:"Compare",choices:[["genre","Genre"],["gender","Author gender"],["region","Region"]]},LEGEND_OPT],catColors:true,
@@ -379,7 +379,7 @@ function modelPts(o){
   const ok=MODEL_COLOR.choices(o).map(c=>c[0]),cb=ok.includes(o.colorBy)?o.colorBy:ok[0];
   const pts=o.source==="training"
     ?TRAIN_DATA.map(t=>({p:t.p,w:t.w,t:t.t,cat:cb==="fiction"?(t.f?"Fiction":"Nonfiction"):(t.g||"general")}))
-    :BOOKS.filter(b=>b.pages).map(b=>({p:b.pages,w:b.wordsActual||null,t:b.title,cat:cb==="genre"?(b.genre||"—"):(b.subgenre||"—")}));
+    :BOOKS.filter(b=>b.pages).map(b=>({p:b.pages,w:null,t:b.title,cat:cb==="genre"?(b.genre||"—"):(b.subgenre||"—")}));
   return {pts,cb,withW:pts.filter(x=>x.w),cats:[...new Set(pts.map(x=>x.cat))].sort()};
 }
 function modelSets(m,src,xf,yf){
@@ -399,8 +399,8 @@ function renderModelSummary(el,inst){
       `<div class="wstats">${stat("Median error","±"+wm.medape+"%")}${stat("Mean error","±"+wm.mape+"%","MAPE")}${stat("R²",wm.r2.toFixed(2))}${stat("Trained on",wm.n+" books")}</div></div>`;
   }else{
     const m=modelPts(o);
-    el.innerHTML=`<div class="wmodel"><p>Your word counts come from this model, so the <b>page-count check</b> is the real test here.</p>`+
-      `<div class="wstats">${stat("Books with pages",fmt(m.pts.length))}${stat("Stored word counts",fmt(m.withW.length))}</div></div>`;
+    el.innerHTML=`<div class="wmodel"><p>Every word count in your library is estimated from its page count with this formula, trained on ${wm.n} Project Gutenberg books.</p>`+
+      `<div class="wstats">${stat("Books estimated",fmt(m.pts.length))}${stat("Words in total",fmt(m.pts.reduce((s,x)=>s+(wm.est(x.p)||0),0)))}</div></div>`;
   }
   return null;
 }
@@ -423,8 +423,8 @@ function renderModelCalib(el,inst){
       plugins:{legend:mLegend(o),tooltip:mTip(r=>`pred ${fmtK(Math.round(r.y))} vs actual ${fmtK(Math.round(r.x))}`)}}});
 }
 function renderModelPages(el,inst){
-  const wm=WORD_MODEL,o=inst.opts,m=modelPts(o);
-  if(!m.withW.length){el.innerHTML=`<div class="wempty">${o.source==="training"?"No training data.":"None of your books has a stored word count to check against."}</div>`;return null;}
+  const wm=WORD_MODEL,o={...inst.opts,source:"training"},m=modelPts(o);   // needs true word counts: training books only
+  if(!m.withW.length){el.innerHTML=`<div class="wempty">No training data.</div>`;return null;}
   const maxP=Math.max(...m.withW.map(x=>x.p))*1.02;
   return new Chart(fillCanvas(el),{type:"scatter",data:{datasets:[...modelSets(m,m.withW,x=>x.p,x=>wm.pagesFromWords(x.w)),mDiag(maxP)]},
     options:{maintainAspectRatio:false,scales:{x:mAxis("Actual pages",false),y:mAxis("Predicted pages",false)},
