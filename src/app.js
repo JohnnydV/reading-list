@@ -49,6 +49,7 @@ let HL_SELECTED=null;         // Highlights view: selected title key (null = all
 let FAV=[];                   // durable favorite archive: [{sig,title,author,text,type,location,page,added,source,favedAt}] — survives Kindle re-imports & overwrites
 let SUPPRESSED=[];            // hlSig() signatures of highlights the user removed as duplicates — skipped on future Kindle imports
 let VOCAB_SELECTED=null;      // Vocabulary view: selected title key (null = all)
+let QUEUE=[];                 // reading list: books to read next (not in the library until started)
 let ALIASES={};               // Kindle title → library title (normalized key → title), for books Kindle names differently
 let DEFS={};                  // cached word definitions {wordLower:{ok,def,pos}} — persisted so they're offline after first fetch
 let HL_UPDATED=null;          // ISO timestamp highlights were last changed (any source)
@@ -87,6 +88,7 @@ function loadData(text){const o=JSON.parse(text);
   DATA_UPDATED=LIB_UPDATED;
   FAV=(o&&!Array.isArray(o)&&Array.isArray(o.favorites))?o.favorites:[];
   SUPPRESSED=(o&&!Array.isArray(o)&&Array.isArray(o.suppressed))?o.suppressed:[];
+  QUEUE=(o&&!Array.isArray(o)&&Array.isArray(o.queue))?o.queue:[];
   ALIASES=(o&&!Array.isArray(o)&&o.titleAliases&&typeof o.titleAliases==="object")?o.titleAliases:{};
   DEFS=(o&&!Array.isArray(o)&&o.definitions&&typeof o.definitions==="object")?o.definitions:{};
   if(o&&!Array.isArray(o)&&o.dashboard&&(Array.isArray(o.dashboard.pages)||Array.isArray(o.dashboard.widgets)))setBoardRoot("dashboard",o.dashboard);
@@ -164,7 +166,7 @@ async function loadFromFile(){
 function serialize(){return JSON.stringify({schemaVersion:1,name:LIB_NAME||undefined,
   updatedAt:LIB_UPDATED||new Date().toISOString(),    // when data last changed (round-trips; not bumped by save/import alone)
   exportedAt:new Date().toISOString(),                // when this file was written (save/export time)
-  books:BOOKS,highlights:HL,highlightsUpdated:HL_UPDATED,favorites:FAV,suppressed:SUPPRESSED,titleAliases:ALIASES,definitions:DEFS,
+  books:BOOKS,highlights:HL,highlightsUpdated:HL_UPDATED,favorites:FAV,suppressed:SUPPRESSED,titleAliases:ALIASES,queue:QUEUE,definitions:DEFS,
   dashboard:boardRoot("dashboard")||undefined,modelBoard:boardRoot("model")||undefined,
   settings:fileSettings()},null,2);}
 // Tab order and category colors travel with library.json (so the iPad gets the Mac's), and are cached
@@ -737,6 +739,7 @@ function render(){
   document.getElementById("highlights").style.display=v==="highlights"?"block":"none";
   document.getElementById("vocab").style.display=v==="vocab"?"block":"none";
   document.getElementById("perennialShelf").style.display=v==="perennial"?"block":"none";
+  document.getElementById("queue").style.display=v==="queue"?"block":"none";
   document.querySelector("main > .toolbar").style.display=isList?"flex":"none";
   document.getElementById("tablewrap").style.display=isList?"block":"none";
   document.getElementById("stats").style.display=(v==="library")?"block":"none";   // ribbons only on Library
@@ -744,6 +747,7 @@ function render(){
   if(v==="highlights"){renderHighlightsView();return;}
   if(v==="vocab"){renderVocab();return;}
   if(v==="perennial"){renderPerennialShelf();return;}
+  if(v==="queue"){renderQueue();return;}
   // filters population
   const yrs=[...new Set(BOOKS.map(yearOf).filter(Boolean))].sort((a,b)=>b-a);
   fillSelect("fYear",yrs,"All years");
@@ -962,7 +966,7 @@ function enterPopout(id){
   document.getElementById("poBody").innerHTML=hlItemsHtml(items);
   document.getElementById("popoutRoot").style.display="block";
 }
-function closeModal(){document.getElementById("overlay").classList.remove("open");editing=null;}
+function closeModal(){document.getElementById("overlay").classList.remove("open");editing=null;closeQueueForm();}
 function updateEst(){
   const pages=+document.getElementById("fPages").value,genre=document.getElementById("fGenreSel").value;
   const est=WORD_MODEL.est(pages,genre);
@@ -974,6 +978,7 @@ document.getElementById("fCountry").addEventListener("change",e=>{
   const r=COUNTRY_REGION[e.target.value.trim()];if(r)document.getElementById("fRegionSel").value=r;});
 
 function saveBook(){
+  if(QUEUE_FORM){saveQueueItem();return;}
   const rec=readForm();
   rec.id=editing?editing.id:nextId();
   if(!rec.title){toast("Please enter a title");return;}
@@ -994,6 +999,7 @@ function saveBook(){
 let delArmed=false, delTimer=null;
 function resetDelete(){delArmed=false;clearTimeout(delTimer);const b=document.getElementById("deleteBtn");if(b)b.textContent="Delete";}
 function deleteBook(){
+  if(QUEUE_FORM){removeQueueItem();return;}
   if(!editing)return;
   const btn=document.getElementById("deleteBtn");
   if(!delArmed){delArmed=true;btn.textContent="Click again to delete";
@@ -1143,11 +1149,11 @@ async function lookupPubYear(title,author){
 // Fill in a missing publication year: from another reading of the same book, else Open Library.
 async function fillPublished(rec){
   if(!rec||rec.published)return;
-  const k=bookKey(rec), other=BOOKS.find(b=>b.published&&bookKey(b)===k);
+  const k=bookKey(rec), other=[...BOOKS,...QUEUE].find(b=>b.published&&bookKey(b)===k);
   let y=other?other.published:null;
   if(!y){try{y=await lookupPubYear(rec.title,[rec.authorFirst,rec.authorLast].filter(Boolean).join(" "));}catch(e){return;}}
-  if(!y||rec.published||!BOOKS.includes(rec))return;
-  BOOKS.filter(b=>bookKey(b)===k&&!b.published).forEach(b=>b.published=y);
+  if(!y||rec.published||!(BOOKS.includes(rec)||QUEUE.includes(rec)))return;
+  [...BOOKS,...QUEUE].filter(b=>bookKey(b)===k&&!b.published).forEach(b=>b.published=y);
   touchData();persist();render();
 }
 async function lookupPublished(){
@@ -1454,6 +1460,7 @@ function buildSub(id,ctx){
 
 /*@include tiles.js*/
 /*@include profile.js*/
+/*@include queue.js*/
 /* --- settings --- */
 function openSettings(){
   document.getElementById("themeSel").value=document.documentElement.dataset.theme||"mocha";
@@ -1765,12 +1772,14 @@ document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
   currentView=t.dataset.view;render();});
 // ---- drag-to-reorder tabs (cached in localStorage and saved in library.json, so it syncs across devices) ----
 const TABS_ORDER_KEY="readingListTabOrder";
-const DEFAULT_TAB_ORDER=["library","reading","dashboard","model","highlights","vocab","perennial"];
+const DEFAULT_TAB_ORDER=["library","reading","queue","dashboard","model","highlights","vocab","perennial"];
 function getTabOrder(){
   try{const s=JSON.parse(localStorage.getItem(TABS_ORDER_KEY));
     if(Array.isArray(s)){const known=new Set(DEFAULT_TAB_ORDER);
       const ordered=s.filter(v=>known.has(v));
-      DEFAULT_TAB_ORDER.forEach(v=>{if(!ordered.includes(v))ordered.push(v);});  // heal: append any new tabs
+      DEFAULT_TAB_ORDER.forEach((v,i)=>{if(ordered.includes(v))return;   // heal: a new tab goes after its neighbor in the default order
+        const prev=DEFAULT_TAB_ORDER.slice(0,i).reverse().find(x=>ordered.includes(x));
+        ordered.splice(prev?ordered.indexOf(prev)+1:0,0,v);});
       return ordered;}}catch(e){}
   return DEFAULT_TAB_ORDER.slice();
 }

@@ -451,7 +451,13 @@ function renderModelFit(el,inst){
   if(!m.pts.length){el.innerHTML=`<div class="wempty">No books with a page count yet.</div>`;return null;}
   const maxP=Math.max(...m.pts.map(x=>x.p))*1.02,step=Math.max(10,Math.round(maxP/45)),xs=[];for(let p=20;p<=maxP;p+=step)xs.push(p);
   const line={label:"model",type:"line",data:xs.map(p=>({x:p,y:wm.est(p)})),borderColor:cssVar("--ink"),borderWidth:2.5,pointRadius:0,fill:false,order:99};
-  return new Chart(fillCanvas(el),{type:"scatter",
+  // fit statistics for the model (log-log regression on the training books), shown under the chart
+  const s=modelStats();
+  el.innerHTML=`<div class="mfit"><div class="mfit-chart"><canvas></canvas></div><div class="mfit-stats">`+
+    `<span>R²<b>${s.r2.toFixed(3)}</b></span><span>Adjusted R²<b>${s.adj.toFixed(3)}</b></span>`+
+    `<span title="Standard deviation of the residuals, in ln(words): a typical book is within ×/÷ ${Math.exp(s.sigma).toFixed(2)} of its estimate">Std. dev.<b>${s.sigma.toFixed(3)}</b> (×/÷ ${Math.exp(s.sigma).toFixed(2)})</span>`+
+    `</div></div>`;
+  return new Chart(el.querySelector("canvas"),{type:"scatter",
     data:{datasets:train?[...modelSets(m,m.withW,x=>x.p,x=>x.w),line]:modelSets(m,m.pts,x=>x.p,x=>wm.est(x.p))},
     options:{maintainAspectRatio:false,scales:{x:mAxis("Pages",false),y:mAxis(train?"Words (true)":"Predicted words",true)},
       plugins:{legend:mLegend(o),tooltip:mTip(r=>train?`${fmt(Math.round(r.y))} w @ ${Math.round(r.x)} pp`:`${fmtK(Math.round(r.y))} w @ ${Math.round(r.x)} pp`)}}});
@@ -490,7 +496,7 @@ function renderModelShare(el,inst){
 }
 function defaultModelBoard(){
   const t=(type,w,h,opts)=>newTile(type,{w,h,opts:{...defOpts(type),...(opts||{})}});
-  return {v:3,pages:[{id:pid(),name:"Model",widgets:[t("modelSummary",4,2),t("modelStats",4,4),t("modelFit",2,3),t("modelPages",2,3),
+  return {v:3,pages:[{id:pid(),name:"Word Count Model",widgets:[t("modelFit",4,4,{source:"training"}),t("modelCalib",2,3),t("modelPages",2,3),
     t("modelShare",2,2,{compare:"genre"}),t("modelShare",2,2,{compare:"gender"}),t("modelShare",4,2,{compare:"region"})]}]};
 }
 

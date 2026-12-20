@@ -27,6 +27,7 @@
   <div class="tabs">
     <button class="tab active" data-view="library">Library</button>
     <button class="tab" data-view="reading">Currently Reading</button>
+    <button class="tab" data-view="queue">Reading List</button>
     <button class="tab" data-view="dashboard">Dashboard</button>
     <button class="tab" data-view="model">Model</button>
     <button class="tab" data-view="highlights">Highlights</button>
@@ -61,6 +62,11 @@
   </div>
 
   <div id="perennialShelf" style="display:none"></div>
+  <section id="queue" style="display:none">
+    <div class="queue-head"><h2 class="viewtitle">Reading List</h2><span class="muted" id="queueCount"></span>
+      <button class="btn primary" id="queueAddBtn">＋ Add to reading list</button></div>
+    <div id="queueBody"></div>
+  </section>
 
   <section id="dashboard" style="display:none">
     <div id="boardHost">
@@ -90,6 +96,7 @@
   </section>
 
   <section id="model" style="display:none">
+    <h2 class="viewtitle">Word Count Model</h2>
   </section>
 
   <section id="highlights" style="display:none">
@@ -158,11 +165,11 @@
           <div style="display:flex;gap:6px">
             <input id="fPublished" type="number" inputmode="numeric" placeholder="year" style="flex:1">
             <button class="btn" type="button" id="pubLookup" title="Look up publication year">🔎</button></div></div>
-        <div class="field"><label>Date started</label><input id="fStart" type="date"></div>
-        <div class="field"><label>Date finished</label><input id="fFinish" type="date"></div>
+        <div class="field reading-only"><label>Date started</label><input id="fStart" type="date"></div>
+        <div class="field reading-only"><label>Date finished</label><input id="fFinish" type="date"></div>
         <div class="field"><label>Estimated words</label><input id="fWordsEst" readonly>
           <span class="hint" id="estHint">Estimated from page count</span></div>
-        <div class="field full"><label>Status</label>
+        <div class="field full reading-only"><label>Status</label>
           <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
             <label class="chk"><input type="checkbox" id="fPerennial"> ★ Perennial <span class="muted">(favorite to reread)</span></label>
             <label class="chk"><input type="checkbox" id="fAbandoned"> Abandoned <span class="muted">(didn't finish)</span></label>
