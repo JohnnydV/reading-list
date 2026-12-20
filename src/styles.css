@@ -507,3 +507,5 @@ label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase
   th.hide-m,td.hide-m{display:none}
   .stat .v{font-size:22px}
 }
+.wregress{height:100%;overflow:auto} .wregress .ytable{margin:0 0 12px} .wregress .wstats{margin:0 0 10px}
+.wregress .ytable td:first-child{font-weight:500}

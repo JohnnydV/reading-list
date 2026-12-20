@@ -121,10 +121,9 @@ const WIDGETS={
           {k:"count",label:"Count",choices:[["all","All highlights"],["fav","Favorites only"]]},COLOR_OPT],
     title:o=>`${o.count==="fav"?"Favorites":"Highlights"} per book <span class="cardsub">· click a bar to read them</span>`,
     render:renderHlBooks},
-  randomHl:{name:"Random highlight",desc:"A passage you highlighted, picked at random",
-    size:[2,2],defOpts:{from:"all",mode:"open"},html:true,
-    opts:[{k:"from",label:"From",choices:[["all","All highlights"],["fav","Favorites only"]]},
-          {k:"mode",label:"New passage",choices:[["open","Each time you open the app"],["day","Once a day"]]}],
+  randomHl:{name:"Random highlight",desc:"A passage you highlighted, new each day",
+    size:[2,2],defOpts:{from:"all"},html:true,
+    opts:[{k:"from",label:"From",choices:[["all","All highlights"],["fav","Favorites only"]]}],
     title:o=>o.from==="fav"?"A favorite passage":"Random highlight",
     render:renderRandomHl},
   yearTable:{name:"Year-by-year table",desc:"Books, words, pages and more for every year",
@@ -136,6 +135,8 @@ const WIDGETS={
   modelSummary:{group:"model",name:"Model summary",desc:"The word-count formula and how accurate it is",
     size:[4,2],defOpts:{source:"mine"},html:true,opts:[MODEL_SRC],
     title:o=>o.source==="training"?"Word-count model":"Model vs your library",render:renderModelSummary},
+  modelStats:{group:"model",name:"Regression statistics",desc:"Coefficients, R², error and the other factors tested",
+    size:[4,3],defOpts:{},html:true,title:()=>`Regression statistics <span class="cardsub">· training books</span>`,render:renderModelStats},
   modelFit:{group:"model",name:"Words vs pages",desc:"Each book's word count against its pages, with the model's curve",
     size:[2,3],defOpts:{source:"mine",colorBy:"subgenre",legend:"show"},opts:[MODEL_SRC,MODEL_COLOR,LEGEND_OPT],catColors:true,
     title:o=>o.source==="training"?`Actual word count vs pages <span class="cardsub">· points = training books, line = model</span>`
@@ -350,17 +351,19 @@ function renderYearTableTile(el,inst,ctx){
 }
 
 /* --- tile: random highlight --- */
-const HL_PICK={};   // tile id → highlight id, kept until the app is reopened (or ↻ is clicked)
+const HL_PICK={};   // tile id → highlight id shown this session (today's pick is also kept in localStorage)
 function hlPool(o){return HL.filter(h=>String(h.text||"").trim()&&(o.from!=="fav"||h.fav===true));}
+function dayStamp(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
+function dailyHl(){try{return JSON.parse(localStorage.getItem("rlDailyHl"))||{};}catch(e){return {};}}
+function setDailyHl(id,hid){try{const m=dailyHl();m[id]={d:dayStamp(),id:hid};localStorage.setItem("rlDailyHl",JSON.stringify(m));}catch(e){}}
 function renderRandomHl(el,inst){
   const o=inst.opts,pool=hlPool(o);
   if(!pool.length){el.innerHTML=`<div class="wempty">No ${o.from==="fav"?"favorite ":""}highlights yet.</div>`;return null;}
-  let h=pool.find(x=>x.id===HL_PICK[inst.id]);
-  if(!h){
-    if(o.mode==="day"){const seed=new Date().toISOString().slice(0,10)+inst.id;let n=0;for(const ch of seed)n=(n*31+ch.charCodeAt(0))>>>0;h=pool[n%pool.length];}
-    else h=pool[Math.floor(Math.random()*pool.length)];
-    if(o.mode!=="day")HL_PICK[inst.id]=h.id;
-  }
+  // A new passage on the first launch each day (local date); it stays for the rest of the day.
+  const today=dayStamp(), saved=dailyHl()[inst.id];
+  let h=pool.find(x=>x.id===HL_PICK[inst.id])||(saved&&saved.d===today&&pool.find(x=>x.id===saved.id));
+  if(!h){h=pool[Math.floor(Math.random()*pool.length)];setDailyHl(inst.id,h.id);}
+  HL_PICK[inst.id]=h.id;
   const key=h.key||normTitle(h.title||""), n=HL.filter(x=>(x.key||normTitle(x.title||""))===key).length;
   el.innerHTML=`<div class="wquote"><blockquote>${escapeHtml(String(h.text).trim())}</blockquote>`+
     `<div class="wq-src">— <b>${escapeHtml(h.title||"")}</b>${h.author?`, ${escapeHtml(h.author)}`:""}${h.page?` · p. ${escapeHtml(String(h.page))}`:""}${h.fav===true?' · <span title="Favorite">★</span>':""}</div>`+
@@ -368,7 +371,7 @@ function renderRandomHl(el,inst){
     (n>1?`<button class="btn sm ghost" data-hlbook>All ${n} from this book</button>`:"")+`</div></div>`;
   el.querySelector("[data-hlnext]").onclick=e=>{e.stopPropagation();
     let nx=h;if(pool.length>1)while(nx===h)nx=pool[Math.floor(Math.random()*pool.length)];
-    HL_PICK[inst.id]=nx.id;renderRandomHl(el,inst);};
+    HL_PICK[inst.id]=nx.id;setDailyHl(inst.id,nx.id);renderRandomHl(el,inst);};
   const bb=el.querySelector("[data-hlbook]");
   if(bb)bb.onclick=e=>{e.stopPropagation();showHlItems(h.title||key,HL.filter(x=>(x.key||normTitle(x.title||""))===key));};
   return null;
@@ -400,8 +403,38 @@ function renderModelSummary(el,inst){
   }else{
     const m=modelPts(o);
     el.innerHTML=`<div class="wmodel"><p>Every word count in your library is estimated from its page count with this formula, trained on ${wm.n} Project Gutenberg books.</p>`+
-      `<div class="wstats">${stat("Books estimated",fmt(m.pts.length))}${stat("Words in total",fmt(m.pts.reduce((s,x)=>s+(wm.est(x.p)||0),0)))}</div></div>`;
+      `<div class="wstats">${stat("Books estimated",fmt(m.pts.length))}${stat("Words in total",fmt(m.pts.reduce((s,x)=>s+(wm.est(x.p)||0),0)))}`+
+      `${stat("R²",modelStats().r2.toFixed(2))}${stat("Typical error","±"+wm.medape+"%")}</div></div>`;
   }
+  return null;
+}
+// Ordinary least squares on ln(words) ~ ln(pages) over the training books (reproduces WORD_MODEL's a and c).
+let MODEL_STATS=null;
+function modelStats(){
+  if(MODEL_STATS)return MODEL_STATS;
+  const pts=TRAIN_DATA.filter(t=>t.p>0&&t.w>0),n=pts.length,x=pts.map(t=>Math.log(t.p)),y=pts.map(t=>Math.log(t.w));
+  const mx=x.reduce((s,v)=>s+v,0)/n,my=y.reduce((s,v)=>s+v,0)/n;
+  let sxx=0,sxy=0,syy=0;for(let i=0;i<n;i++){sxx+=(x[i]-mx)**2;sxy+=(x[i]-mx)*(y[i]-my);syy+=(y[i]-my)**2;}
+  const a=sxy/sxx,c=my-a*mx,sse=syy-a*sxy,df=n-2,s2=sse/df,r2=1-sse/syy;
+  const seA=Math.sqrt(s2/sxx),seC=Math.sqrt(s2*(1/n+mx*mx/sxx)),tc=1.96+2.4/df;   // t critical ≈ for 95%
+  return MODEL_STATS={n,df,a,c,seA,seC,tc,r2,adj:1-(1-r2)*(n-1)/df,F:r2/((1-r2)/df),sigma:Math.sqrt(s2)};
+}
+function pText(t){const z=Math.abs(t);if(z>3.3)return"< 0.001";   // normal approximation; df is large
+  const e=u=>{const k=1/(1+0.3275911*u);return k*(0.254829592+k*(-0.284496736+k*(1.421413741+k*(-1.453152027+k*1.061405429))))*Math.exp(-u*u);};
+  return e(z/Math.SQRT2).toFixed(3);}
+function renderModelStats(el){
+  const s=modelStats(),wm=WORD_MODEL,f=(v,d)=>v.toFixed(d);
+  const row=(name,b,se)=>`<tr><td>${name}</td><td>${f(b,3)}</td><td>${f(se,3)}</td><td>${f(b-s.tc*se,2)} to ${f(b+s.tc*se,2)}</td><td>${f(b/se,1)}</td><td>${pText(b/se)}</td></tr>`;
+  el.innerHTML=`<div class="wscroll wmodel wregress">`+
+    `<p><code>ln(words) = ${f(s.c,3)} + ${f(s.a,3)} × ln(pages)</code>, so words ≈ ${Math.round(Math.exp(s.c))} × pages<sup>${f(s.a,3)}</sup>. `+
+    `The slope’s 95% interval includes 1, so word count grows roughly in proportion to page count (about ${Math.round(Math.exp(s.c)*300**s.a/300)} words a page for a 300-page book).</p>`+
+    `<table class="ytable"><thead><tr><th>Term</th><th>Estimate</th><th>Std. error</th><th>95% interval</th><th>t</th><th>p</th></tr></thead><tbody>`+
+    row("Intercept",s.c,s.seC)+row("ln(pages)",s.a,s.seA)+`</tbody></table>`+
+    `<div class="wstats">${stat("R²",f(s.r2,3))}${stat("Adjusted R²",f(s.adj,3))}${stat("F",Math.round(s.F),`1 and ${s.df} df`)}`+
+      `${stat("Residual std. error",f(s.sigma,3),`×/÷ ${f(Math.exp(s.sigma),2)}`)}${stat("Books",s.n)}</div>`+
+    `<p>On books it wasn't trained on, the typical estimate is off by ±${wm.medape}% (average ±${wm.mape}%).</p>`+
+    `<table class="ytable"><thead><tr><th>Also tried</th><th>Typical error</th></tr></thead><tbody>`+
+      wm.tested.map(([k,d])=>`<tr><td>${k}</td><td>${d>0?"+":""}${f(d,1)} pts (worse)</td></tr>`).join("")+`</tbody></table></div>`;
   return null;
 }
 function renderModelFit(el,inst){
@@ -448,7 +481,7 @@ function renderModelShare(el,inst){
 }
 function defaultModelBoard(){
   const t=(type,w,h,opts)=>newTile(type,{w,h,opts:{...defOpts(type),...(opts||{})}});
-  return {v:3,pages:[{id:pid(),name:"Model",widgets:[t("modelSummary",4,2),t("modelFit",2,3),t("modelPages",2,3),
+  return {v:3,pages:[{id:pid(),name:"Model",widgets:[t("modelSummary",4,2),t("modelStats",4,4),t("modelFit",2,3),t("modelPages",2,3),
     t("modelShare",2,2,{compare:"genre"}),t("modelShare",2,2,{compare:"gender"}),t("modelShare",4,2,{compare:"region"})]}]};
 }
 

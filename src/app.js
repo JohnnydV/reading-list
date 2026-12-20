@@ -34,6 +34,8 @@ const SUBGENRES=["Fantasy","Sci-Fi","Literary Fiction","Satire","Horror","Thrill
 // page-count noise). The user's own "actual" counts are audiobook-derived estimates that
 // run ~13% lower, so they are treated as estimates, not ground truth.
 const WORD_MODEL={a:1.056781, c:5.448192, mape:26.5, medape:17.6, r2:0.746, n:200,
+  // other factors tried (Dec 2026, 50× repeated 5-fold CV): change in median error vs pages only. None helped.
+  tested:[["Fiction or nonfiction",0.6],["Topic (history, science…)",1.4],["Author's region",0.2],["Publication year",0.4],["All of these",1.7]],
   est(pages,genre){if(!pages||pages<=0)return null;
     return Math.round(Math.exp(this.a*Math.log(pages)+this.c));},
   // inverse: estimate pages from a known word count (Model-tab sanity check)
