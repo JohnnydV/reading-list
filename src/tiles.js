@@ -147,11 +147,11 @@ const WIDGETS={
     size:[4,3],defOpts:{},html:true,title:()=>`Regression statistics <span class="cardsub">· training books</span>`,render:renderModelStats},
   modelFit:{group:"model",name:"Words vs pages",desc:"Each book's word count against its pages, with the model's curve",
     size:[2,3],defOpts:{source:"mine",colorBy:"subgenre",legend:"show"},opts:[MODEL_SRC,MODEL_COLOR,LEGEND_OPT],catColors:true,
-    title:o=>o.source==="training"?`Actual word count vs pages <span class="cardsub">· points = training books, line = model</span>`
+    title:o=>o.source==="training"?`Predicted vs actual word count <span class="cardsub">· by page count: points = actual (training books), line = predicted</span>`
       :`Predicted words vs pages <span class="cardsub">· the model's estimate for each of your books</span>`,render:renderModelFit},
-  modelCalib:{group:"model",name:"Predicted vs actual words",desc:"How close the model gets on books with true word counts",
+  modelCalib:{group:"model",name:"Estimate accuracy",desc:"How close the model gets on books with true word counts",
     size:[2,3],defOpts:{source:"training",colorBy:"topic",legend:"hide"},opts:[{...MODEL_COLOR,choices:()=>MODEL_COLOR.choices({source:"training"})},LEGEND_OPT],catColors:true,
-    title:()=>`Predicted vs actual words <span class="cardsub">· on the diagonal = perfect</span>`,render:renderModelCalib},
+    title:()=>`Estimate accuracy <span class="cardsub">· predicted against actual words; on the diagonal = perfect</span>`,render:renderModelCalib},
   modelPages:{group:"model",name:"Page-count check",desc:"Pages predicted from word count against actual pages, for the training books",
     size:[2,3],defOpts:{source:"training",colorBy:"topic",legend:"hide"},opts:[{...MODEL_COLOR,choices:()=>MODEL_COLOR.choices({source:"training"})},LEGEND_OPT],catColors:true,
     title:()=>`Page-count check <span class="cardsub">· predicted vs actual pages</span>`,render:renderModelPages},
