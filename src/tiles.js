@@ -152,9 +152,6 @@ const WIDGETS={
   modelCalib:{group:"model",name:"Estimate accuracy",desc:"How close the model gets on books with true word counts",
     size:[2,3],defOpts:{source:"training",colorBy:"topic",legend:"hide"},opts:[{...MODEL_COLOR,choices:()=>MODEL_COLOR.choices({source:"training"})},LEGEND_OPT],catColors:true,
     title:()=>`Estimate accuracy <span class="cardsub">· predicted against actual words; on the diagonal = perfect</span>`,render:renderModelCalib},
-  modelPages:{group:"model",name:"Page-count check",desc:"Pages predicted from word count against actual pages, for the training books",
-    size:[2,3],defOpts:{source:"training",colorBy:"topic",legend:"hide"},opts:[{...MODEL_COLOR,choices:()=>MODEL_COLOR.choices({source:"training"})},LEGEND_OPT],catColors:true,
-    title:()=>`Page-count check <span class="cardsub">· predicted vs actual pages</span>`,render:renderModelPages},
   modelShare:{group:"model",name:"Your reading vs training sample",desc:"Genre, gender or region mix compared with the model's training books",
     size:[2,2],defOpts:{compare:"genre",legend:"show"},opts:[{k:"compare",label:"Compare",choices:[["genre","Genre"],["gender","Author gender"],["region","Region"]]},LEGEND_OPT],catColors:true,
     title:o=>`${SHARE_NAME[o.compare]||"Genre mix"} <span class="cardsub">· your reading vs training sample</span>`,render:renderModelShare},
@@ -470,14 +467,6 @@ function renderModelCalib(el,inst){
     options:{maintainAspectRatio:false,scales:{x:mAxis("Actual words",true),y:mAxis("Predicted words",true)},
       plugins:{legend:mLegend(o),tooltip:mTip(r=>`pred ${fmtK(Math.round(r.y))} vs actual ${fmtK(Math.round(r.x))}`)}}});
 }
-function renderModelPages(el,inst){
-  const wm=WORD_MODEL,o={...inst.opts,source:"training"},m=modelPts(o);   // needs true word counts: training books only
-  if(!m.withW.length){el.innerHTML=`<div class="wempty">No training data.</div>`;return null;}
-  const maxP=Math.max(...m.withW.map(x=>x.p))*1.02;
-  return new Chart(fillCanvas(el),{type:"scatter",data:{datasets:[...modelSets(m,m.withW,x=>x.p,x=>wm.pagesFromWords(x.w)),mDiag(maxP)]},
-    options:{maintainAspectRatio:false,scales:{x:mAxis("Actual pages",false),y:mAxis("Predicted pages",false)},
-      plugins:{legend:mLegend(o),tooltip:mTip(r=>`pred ${Math.round(r.y)} vs actual ${Math.round(r.x)} pp`)}}});
-}
 function renderModelShare(el,inst){
   const o=inst.opts,what=SHARE_KEYS[o.compare]?o.compare:"genre",mut=cssVar("--muted");
   const pct=c=>{const tot=Object.values(c).reduce((a,b)=>a+b,0)||1,r={};for(const k in c)r[k]=c[k]/tot*100;return r;};
@@ -496,7 +485,7 @@ function renderModelShare(el,inst){
 }
 function defaultModelBoard(){
   const t=(type,w,h,opts)=>newTile(type,{w,h,opts:{...defOpts(type),...(opts||{})}});
-  return {v:3,pages:[{id:pid(),name:"Word Count Model",widgets:[t("modelFit",4,4,{source:"training"}),t("modelCalib",2,3),t("modelPages",2,3),
+  return {v:3,pages:[{id:pid(),name:"Word Count Model",widgets:[t("modelFit",4,4,{source:"training"}),t("modelCalib",4,3),
     t("modelShare",2,2,{compare:"genre"}),t("modelShare",2,2,{compare:"gender"}),t("modelShare",4,2,{compare:"region"})]}]};
 }
 
@@ -864,7 +853,7 @@ function toHex(c){c=String(c||"").trim();if(/^#[0-9a-f]{6}$/i.test(c))return c.t
 // which categories a categorical chart is coloring right now
 function catsFor(type,opts){
   if(type==="modelShare")return (SHARE_KEYS[(opts||{}).compare]||SHARE_KEYS.genre)();
-  if(type==="modelFit"||type==="modelPages"||type==="modelCalib"){const o={...(opts||{})};if(type==="modelCalib")o.source="training";
+  if(type==="modelFit"||type==="modelCalib"){const o={...(opts||{})};if(type==="modelCalib")o.source="training";
     const m=modelPts(o);return m.cb==="topic"?[]:m.cats.slice(0,40);}
   const list=dashCtx().list,count=(f)=>{const m={};list.forEach(b=>{const k=f(b);if(k)m[k]=(m[k]||0)+1;});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);};
   if(type==="genre")return ["Fiction","Nonfiction",...count(b=>(b.genre==="Fiction"||b.genre==="Nonfiction")&&(b.subgenre||"(unspecified)"))];
