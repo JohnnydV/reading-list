@@ -1908,6 +1908,7 @@ function saveBook(){
   const k=bookKey(rec); let synced=0;
   BOOKS.forEach(b=>{if(b!==editing && bookKey(b)===k && b.perennial!==rec.perennial){b.perennial=rec.perennial;synced++;}});
   touchData();persist();render();closeModal();
+  fillPublished(editing||rec);   // look up a missing publication year in the background
   toast(editing?(synced?`Updated · ★ Perennial set on all ${synced+1} readings`:"Updated"):"Added");
 }
 // Two-step inline confirm (window.confirm is a no-op in the Tauri webview)
@@ -2045,15 +2046,38 @@ async function authorCountry(olKey){
   }catch(e){return null;}
 }
 
+// First-publication year from Open Library. The author must match, and the most-reprinted edition
+// group wins (so a new translation doesn't hide the original date). Returns a year or null.
+async function lookupPubYear(title,author){
+  const fold=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const last=fold(String(author||"").split(",")[0].trim().split(/\s+/).pop());
+  const t=String(title||"").replace(/\s*\([^)]*\)/g,"").trim();
+  const docs=[];   // full title and both sides of a ":" (series prefixes; split volumes carry later reprint dates)
+  for(const q of [...new Set([t,t.split(":")[0].trim(),t.split(":").slice(1).join(":").trim()].filter(Boolean))]){
+    const p=new URLSearchParams({title:q,limit:"5",fields:"title,author_name,first_publish_year,edition_count"});
+    if(author)p.set("author",author);
+    const d=await(await fetch("https://openlibrary.org/search.json?"+p)).json();
+    docs.push(...(d.docs||[]).filter(x=>x.first_publish_year&&(!last||(x.author_name||[]).some(a=>fold(a).includes(last)))));
+  }
+  return docs.length?docs.reduce((a,b)=>(b.edition_count||0)>(a.edition_count||0)?b:a).first_publish_year:null;
+}
+// Fill in a missing publication year: from another reading of the same book, else Open Library.
+async function fillPublished(rec){
+  if(!rec||rec.published)return;
+  const k=bookKey(rec), other=BOOKS.find(b=>b.published&&bookKey(b)===k);
+  let y=other?other.published:null;
+  if(!y){try{y=await lookupPubYear(rec.title,[rec.authorFirst,rec.authorLast].filter(Boolean).join(" "));}catch(e){return;}}
+  if(!y||rec.published||!BOOKS.includes(rec))return;
+  BOOKS.filter(b=>bookKey(b)===k&&!b.published).forEach(b=>b.published=y);
+  touchData();persist();render();
+}
 async function lookupPublished(){
   const title=document.getElementById("afTitle").value.trim();
   const author=document.getElementById("afAuthor").value.trim()||`${document.getElementById("fFirst").value} ${document.getElementById("fLast").value}`.trim();
   if(!title){toast("Enter a title first");return;}
   const btn=document.getElementById("pubLookup"),old=btn.textContent;btn.textContent="…";
   try{
-    const p=new URLSearchParams({title,limit:"1",fields:"first_publish_year"});if(author)p.set("author",author);
-    const d=await(await fetch("https://openlibrary.org/search.json?"+p)).json();
-    const y=d.docs&&d.docs[0]&&d.docs[0].first_publish_year;
+    const y=await lookupPubYear(title,author);
     if(y){document.getElementById("fPublished").value=y;toast("Published "+y);}else toast("No year found");
   }catch(e){toast("Couldn’t look it up. Check your connection.");}
   btn.textContent=old;
@@ -2129,8 +2153,8 @@ const CARD_DEFS={
   gender:{title:"Author gender",name:"Author gender",build:buildGender},
   region:{title:"Books by region",name:"Books by region",build:buildRegion},
   sub:{title:"Top subgenres",name:"Top subgenres",build:buildSub},
-  booksYear:{title:"Books per year",name:"Books per year",build:buildBooksYear},
-  wordsYear:{title:"Words read per year",name:"Words read per year",build:buildWordsYear},
+  booksYear:{title:"Books per year",pubTitle:"Books",name:"Books per year",build:buildBooksYear},
+  wordsYear:{title:"Words read per year",pubTitle:"Words read",name:"Words read per year",build:buildWordsYear},
 };
 const LAYOUT_KEY="rlDashLayout";   // legacy per-device layout; read once to migrate into library.json
 
@@ -2168,8 +2192,20 @@ function dashCtx(){
 }
 
 /* --- chart builders --- */
+// Bars for the per-year charts: by year read (default), or by when the books were first published.
+function pubLabel(y,dec){return y<0?`${-y}${dec?"s":""} BC`:`${y}${dec?"s":""}`;}
+function yearGroups(ctx){
+  if(ctx.by==="pubDecade"||ctx.by==="pubYear"){
+    const dec=ctx.by==="pubDecade", k=b=>dec?Math.floor(b.published/10)*10:b.published;
+    const bs=ctx.all.filter(b=>b.published);let ks=[...new Set(bs.map(k))].sort((a,b)=>a-b);
+    if(dec&&ks.length&&ks[ks.length-1]-ks[0]<=400)ks=Array.from({length:(ks[ks.length-1]-ks[0])/10+1},(_,i)=>ks[0]+i*10);   // keep empty decades so spacing is true
+    return {labels:ks.map(x=>pubLabel(x,dec)),groups:ks.map(x=>bs.filter(b=>k(b)===x))};
+  }
+  const ys=[...new Set(ctx.all.map(b=>b.year).filter(Boolean))].sort((a,b)=>a-b);
+  return {labels:ys,groups:ys.map(y=>ctx.all.filter(b=>b.year===y))};
+}
 function buildBooksYear(id,ctx){
-  const ys=ctx.allYears, groups=ys.map(y=>ctx.all.filter(b=>b.year===y));
+  const {labels:ys,groups}=yearGroups(ctx);
   return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data:groups.map(g=>g.length),backgroundColor:ctx.C.blue,borderRadius:5,_books:groups}]},
     options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
       plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink")}},
@@ -2177,7 +2213,7 @@ function buildBooksYear(id,ctx){
     plugins:[barLabels,barRowClicks]});
 }
 function buildWordsYear(id,ctx){
-  const ys=ctx.allYears, groups=ys.map(y=>ctx.all.filter(b=>b.year===y));
+  const {labels:ys,groups}=yearGroups(ctx);
   const data=groups.map(g=>g.reduce((s,b)=>s+wordsOf(b),0));
   return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data,backgroundColor:ctx.C.mauve,borderRadius:5,_books:groups}]},
     options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
@@ -2366,13 +2402,21 @@ function fillCanvas(el){el.innerHTML=`<div class="cfill"><canvas></canvas></div>
 const COLOR_OPT={k:"color",label:"Color",color:true};
 function tileColor(o){return o&&o.color?resolveCatValue(o.color):"";}
 // colorKey: single-color charts get a Color option that replaces that theme color; the rest are colored by category
-function chartWidget(key,desc,size,colorKey){
-  const w={name:CARD_DEFS[key].name,desc,size,title:()=>CARD_DEFS[key].title,scoped:true,
+// Per-year charts and the year table can also group books by when they were published.
+const YEAR_BY_OPT={k:"by",label:"Group by",choices:[["read","Year read"],["pubDecade","Decade published"],["pubYear","Year published"]]};
+const BY_TITLE={pubDecade:"by decade published",pubYear:"by year published"};
+function chartWidget(key,desc,size,colorKey,byYear){
+  const w={name:CARD_DEFS[key].name,desc,size,scoped:true,
+    title:o=>byYear&&BY_TITLE[o&&o.by]?CARD_DEFS[key].pubTitle+" "+BY_TITLE[o.by]+pubNote(o):CARD_DEFS[key].title,
     render:(el,inst,ctx)=>{const col=colorKey&&tileColor(inst.opts);
-      return CARD_DEFS[key].build(fillCanvas(el),col?{...ctx,C:{...ctx.C,[colorKey]:col}}:ctx);}};
-  if(colorKey){w.opts=[COLOR_OPT];w.defOpts={color:""};}else w.catColors=true;
+      const c=byYear?{...ctx,by:inst.opts.by||"read"}:ctx;
+      return CARD_DEFS[key].build(fillCanvas(el),col?{...c,C:{...c.C,[colorKey]:col}}:c);}};
+  if(colorKey){w.opts=[...(byYear?[YEAR_BY_OPT]:[]),COLOR_OPT];w.defOpts={...(byYear?{by:"read"}:{}),color:""};}else w.catColors=true;
   return w;
 }
+// "· N without a year" note for publication-year groupings
+function pubNote(o){const n=BOOKS.filter(b=>!b.published).length;
+  return n?` <span class="cardsub">· ${n} book${n!==1?"s":""} without a year</span>`:"";}
 // Chart labels wrap instead of being cut off. Fonts never go below LABEL_MIN px; a label that still
 // doesn't fit in three lines ends with "…" (the full text is in the tooltip).
 const LABEL_MIN=11, LABEL_FONT="-apple-system,Segoe UI,Roboto,sans-serif";
@@ -2443,16 +2487,16 @@ const WIDGETS={
   gender:chartWidget("gender","Share of books by author gender",[2,3]),
   region:chartWidget("region","Books by the author's region",[2,3]),
   sub:chartWidget("sub","Your eight most-read subgenres",[2,3]),
-  booksYear:chartWidget("booksYear","Books finished each year",[4,3],"blue"),
-  wordsYear:chartWidget("wordsYear","Estimated words read each year",[4,3],"mauve"),
+  booksYear:chartWidget("booksYear","Books finished each year, or grouped by when they were published",[4,3],"blue",true),
+  wordsYear:chartWidget("wordsYear","Estimated words read each year, or grouped by when the books were published",[4,3],"mauve",true),
   waffle:{name:"Monthly activity grid",desc:"One row per year, one tile per month, shaded by how much you read",
     size:[4,4],defOpts:{basis:"finished",metric:"books",color:""},html:true,
     opts:[{k:"basis",label:"Count by",choices:[["finished","Date finished"],["started","Date started"]]},METRIC_OPT,COLOR_OPT],
-    title:o=>`${METRIC_NAME[o.metric]} ${o.basis==="started"?"started":"finished"} by month <span class="cardsub">· click a tile for its books</span>`,
+    title:o=>`${METRIC_NAME[o.metric]} ${o.basis==="started"?"started":"finished"} by month`,
     render:renderWaffle},
   yearVsAvg:{name:"This year vs. your average",desc:"Running total this year next to your typical year and last year",
     size:[4,3],defOpts:{metric:"books",color:""},opts:[METRIC_OPT,COLOR_OPT],
-    title:o=>`${METRIC_NAME[o.metric]} this year vs. your average <span class="cardsub">· running total</span>`,
+    title:o=>`This year versus average <span class="cardsub">· ${METRIC_NAME[o.metric].toLowerCase()}, running total</span>`,
     render:renderYearVsAvg},
   hlBooks:{name:"Highlights per book",desc:"Books ranked by how many passages you highlighted",
     size:[2,3],defOpts:{top:"10",count:"all",color:""},
@@ -2466,10 +2510,10 @@ const WIDGETS={
     title:o=>o.from==="fav"?"A favorite passage":"Random highlight",
     render:renderRandomHl},
   yearTable:{name:"Year-by-year table",desc:"Books, words, pages and more for every year",
-    size:[4,4],defOpts:{order:"new",cols:"books,words,pages,wpp,fic,nonfic,men,women,median"},html:true,scoped:true,
-    opts:[{k:"order",label:"Order",choices:[["new","Newest year first"],["old","Oldest year first"]]},
+    size:[4,4],defOpts:{by:"read",order:"new",cols:"books,words,pages,wpp,fic,nonfic,men,women,median"},html:true,scoped:true,
+    opts:[{...YEAR_BY_OPT,label:"Rows"},{k:"order",label:"Order",choices:[["new","Newest first"],["old","Oldest first"]]},
           {k:"cols",label:"Columns",multi:YT_COLS.map(c=>[c.k,c.label])}],
-    title:()=>"Year-by-year summary",
+    title:o=>BY_TITLE[o&&o.by]?"Summary "+BY_TITLE[o.by]+pubNote(o):"Year-by-year summary",
     render:renderYearTableTile},
   modelSummary:{group:"model",name:"Model summary",desc:"The word-count formula and how accurate it is",
     size:[4,2],defOpts:{source:"mine"},html:true,opts:[MODEL_SRC],
@@ -2681,11 +2725,12 @@ function renderStats(el,inst){
 /* --- tile: year-by-year table --- */
 function renderYearTableTile(el,inst,ctx){
   const cols=String(inst.opts.cols||"").split(",").map(k=>YT_COLS.find(c=>c.k===k)).filter(Boolean);
-  const all=ctx.all, years=[...new Set(all.map(b=>b.year).filter(Boolean))].sort((a,b)=>inst.opts.order==="old"?a-b:b-a);
-  if(!years.length){el.innerHTML=`<div class="wempty">No books with a year yet.</div>`;return null;}
+  const by=inst.opts.by||"read", g=yearGroups({...ctx,by}), all=ctx.all;
+  const idx=g.labels.map((_,i)=>i); if(inst.opts.order!=="old")idx.reverse();   // groups come oldest-first
+  if(!idx.length){el.innerHTML=`<div class="wempty">No books with a ${by==="read"?"":"publication "}year yet.</div>`;return null;}
   const row=(label,bs,cls)=>`<tr${cls?` class="${cls}"`:""}><td>${label}</td>${cols.map(c=>`<td>${c.f(bs)}</td>`).join("")}</tr>`;
-  el.innerHTML=`<div class="wscroll wtablescroll"><table class="ytable"><thead><tr><th>Year</th>${cols.map(c=>`<th>${c.label}</th>`).join("")}</tr></thead><tbody>`+
-    years.map(y=>row(y,all.filter(b=>b.year===y))).join("")+row("All",all,"total")+`</tbody></table></div>`;
+  el.innerHTML=`<div class="wscroll wtablescroll"><table class="ytable"><thead><tr><th>${by==="pubDecade"?"Decade":"Year"}</th>${cols.map(c=>`<th>${c.label}</th>`).join("")}</tr></thead><tbody>`+
+    idx.map(i=>row(g.labels[i],g.groups[i])).join("")+row("All",by==="read"?all:all.filter(b=>b.published),"total")+`</tbody></table></div>`;
   return null;
 }
 

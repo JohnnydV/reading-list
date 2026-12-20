@@ -987,6 +987,7 @@ function saveBook(){
   const k=bookKey(rec); let synced=0;
   BOOKS.forEach(b=>{if(b!==editing && bookKey(b)===k && b.perennial!==rec.perennial){b.perennial=rec.perennial;synced++;}});
   touchData();persist();render();closeModal();
+  fillPublished(editing||rec);   // look up a missing publication year in the background
   toast(editing?(synced?`Updated · ★ Perennial set on all ${synced+1} readings`:"Updated"):"Added");
 }
 // Two-step inline confirm (window.confirm is a no-op in the Tauri webview)
@@ -1124,15 +1125,38 @@ async function authorCountry(olKey){
   }catch(e){return null;}
 }
 
+// First-publication year from Open Library. The author must match, and the most-reprinted edition
+// group wins (so a new translation doesn't hide the original date). Returns a year or null.
+async function lookupPubYear(title,author){
+  const fold=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const last=fold(String(author||"").split(",")[0].trim().split(/\s+/).pop());
+  const t=String(title||"").replace(/\s*\([^)]*\)/g,"").trim();
+  const docs=[];   // full title and both sides of a ":" (series prefixes; split volumes carry later reprint dates)
+  for(const q of [...new Set([t,t.split(":")[0].trim(),t.split(":").slice(1).join(":").trim()].filter(Boolean))]){
+    const p=new URLSearchParams({title:q,limit:"5",fields:"title,author_name,first_publish_year,edition_count"});
+    if(author)p.set("author",author);
+    const d=await(await fetch("https://openlibrary.org/search.json?"+p)).json();
+    docs.push(...(d.docs||[]).filter(x=>x.first_publish_year&&(!last||(x.author_name||[]).some(a=>fold(a).includes(last)))));
+  }
+  return docs.length?docs.reduce((a,b)=>(b.edition_count||0)>(a.edition_count||0)?b:a).first_publish_year:null;
+}
+// Fill in a missing publication year: from another reading of the same book, else Open Library.
+async function fillPublished(rec){
+  if(!rec||rec.published)return;
+  const k=bookKey(rec), other=BOOKS.find(b=>b.published&&bookKey(b)===k);
+  let y=other?other.published:null;
+  if(!y){try{y=await lookupPubYear(rec.title,[rec.authorFirst,rec.authorLast].filter(Boolean).join(" "));}catch(e){return;}}
+  if(!y||rec.published||!BOOKS.includes(rec))return;
+  BOOKS.filter(b=>bookKey(b)===k&&!b.published).forEach(b=>b.published=y);
+  touchData();persist();render();
+}
 async function lookupPublished(){
   const title=document.getElementById("afTitle").value.trim();
   const author=document.getElementById("afAuthor").value.trim()||`${document.getElementById("fFirst").value} ${document.getElementById("fLast").value}`.trim();
   if(!title){toast("Enter a title first");return;}
   const btn=document.getElementById("pubLookup"),old=btn.textContent;btn.textContent="…";
   try{
-    const p=new URLSearchParams({title,limit:"1",fields:"first_publish_year"});if(author)p.set("author",author);
-    const d=await(await fetch("https://openlibrary.org/search.json?"+p)).json();
-    const y=d.docs&&d.docs[0]&&d.docs[0].first_publish_year;
+    const y=await lookupPubYear(title,author);
     if(y){document.getElementById("fPublished").value=y;toast("Published "+y);}else toast("No year found");
   }catch(e){toast("Couldn’t look it up. Check your connection.");}
   btn.textContent=old;
@@ -1208,8 +1232,8 @@ const CARD_DEFS={
   gender:{title:"Author gender",name:"Author gender",build:buildGender},
   region:{title:"Books by region",name:"Books by region",build:buildRegion},
   sub:{title:"Top subgenres",name:"Top subgenres",build:buildSub},
-  booksYear:{title:"Books per year",name:"Books per year",build:buildBooksYear},
-  wordsYear:{title:"Words read per year",name:"Words read per year",build:buildWordsYear},
+  booksYear:{title:"Books per year",pubTitle:"Books",name:"Books per year",build:buildBooksYear},
+  wordsYear:{title:"Words read per year",pubTitle:"Words read",name:"Words read per year",build:buildWordsYear},
 };
 const LAYOUT_KEY="rlDashLayout";   // legacy per-device layout; read once to migrate into library.json
 
@@ -1247,8 +1271,20 @@ function dashCtx(){
 }
 
 /* --- chart builders --- */
+// Bars for the per-year charts: by year read (default), or by when the books were first published.
+function pubLabel(y,dec){return y<0?`${-y}${dec?"s":""} BC`:`${y}${dec?"s":""}`;}
+function yearGroups(ctx){
+  if(ctx.by==="pubDecade"||ctx.by==="pubYear"){
+    const dec=ctx.by==="pubDecade", k=b=>dec?Math.floor(b.published/10)*10:b.published;
+    const bs=ctx.all.filter(b=>b.published);let ks=[...new Set(bs.map(k))].sort((a,b)=>a-b);
+    if(dec&&ks.length&&ks[ks.length-1]-ks[0]<=400)ks=Array.from({length:(ks[ks.length-1]-ks[0])/10+1},(_,i)=>ks[0]+i*10);   // keep empty decades so spacing is true
+    return {labels:ks.map(x=>pubLabel(x,dec)),groups:ks.map(x=>bs.filter(b=>k(b)===x))};
+  }
+  const ys=[...new Set(ctx.all.map(b=>b.year).filter(Boolean))].sort((a,b)=>a-b);
+  return {labels:ys,groups:ys.map(y=>ctx.all.filter(b=>b.year===y))};
+}
 function buildBooksYear(id,ctx){
-  const ys=ctx.allYears, groups=ys.map(y=>ctx.all.filter(b=>b.year===y));
+  const {labels:ys,groups}=yearGroups(ctx);
   return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data:groups.map(g=>g.length),backgroundColor:ctx.C.blue,borderRadius:5,_books:groups}]},
     options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
       plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink")}},
@@ -1256,7 +1292,7 @@ function buildBooksYear(id,ctx){
     plugins:[barLabels,barRowClicks]});
 }
 function buildWordsYear(id,ctx){
-  const ys=ctx.allYears, groups=ys.map(y=>ctx.all.filter(b=>b.year===y));
+  const {labels:ys,groups}=yearGroups(ctx);
   const data=groups.map(g=>g.reduce((s,b)=>s+wordsOf(b),0));
   return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data,backgroundColor:ctx.C.mauve,borderRadius:5,_books:groups}]},
     options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
