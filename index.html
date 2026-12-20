@@ -524,6 +524,53 @@ label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase
 }
 .wregress{height:100%;overflow:auto} .wregress .ytable{margin:0 0 12px} .wregress .wstats{margin:0 0 10px}
 .wregress .ytable td:first-child{font-weight:500}
+
+/* ============ BOOK PROFILE ============ */
+#profileOverlay{z-index:70}   /* above the floating book / highlight lists it can open from */
+.modal.profile{max-width:720px;display:flex;flex-direction:column;max-height:calc(100vh - 48px)}
+.phead{align-items:flex-start!important}
+.ptitle{flex:1;min-width:0}
+.ptitle h2{font-family:Georgia,serif;font-size:22px!important;line-height:1.2;margin:0!important}
+.psub{color:var(--subtext1);font-size:14px;margin-top:3px}
+.pby{color:var(--muted);font-size:13.5px;margin-top:4px}
+.ptags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.ptags #profTags{display:contents}
+.pper{color:var(--muted)} .pper.on{color:var(--yellow);border-color:color-mix(in srgb,var(--yellow) 45%,var(--line))}
+.prof-now{background:color-mix(in srgb,var(--green) 20%,var(--base));color:var(--green)}
+.pnav[hidden]{display:none} .pnav{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12.5px}
+.pglance{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:18px}
+.pstat{background:var(--surface0);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.pstat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.pstat .v{font-size:19px;font-weight:700;font-family:Georgia,serif;margin-top:2px}
+.pstat .s{font-size:11.5px;color:var(--muted);margin-top:1px}
+.psec{margin:0 0 18px}
+.psec h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.psec h4 .muted{font-weight:400}
+.pfav{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400;font-size:12.5px}
+.pauthor{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline} .pauthor span{color:var(--muted);font-size:13px}
+.pother{margin-top:8px;font-size:13px;color:var(--muted);line-height:1.9}
+.plink{background:none;border:0;padding:0 2px;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.plink+.plink::before{content:"· ";color:var(--muted);text-decoration:none;display:inline-block;margin-right:2px}
+.phl .hl-text{font-size:14.5px;line-height:1.55;font-family:Georgia,serif;max-height:220px;overflow:auto}
+.phl-nav{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px}
+.phl-nav #profHlAll{margin-left:auto}
+.pvocab{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pnote{background:var(--surface0);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13.5px;white-space:pre-wrap}
+.pnote .muted{font-size:11.5px;margin-bottom:3px}
+.pedit{grid-template-columns:1fr 1fr}
+#profFoot{position:relative;align-items:center}
+.pmenu{position:absolute;left:18px;bottom:calc(100% - 6px);background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 10px 30px rgba(0,0,0,.3);padding:4px;display:flex;flex-direction:column;min-width:240px;z-index:2}
+.pmenu button{background:none;border:0;text-align:left;padding:8px 10px;border-radius:7px;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.pmenu button:hover{background:var(--surface0)}
+.bb-item.clickable,.hl-booklink{cursor:pointer} .bb-item.clickable:hover .bb-title{color:var(--accent);text-decoration:underline}
+.hl-booklink:hover{color:var(--accent);text-decoration:underline}
+@media (max-width:760px){
+  #profileOverlay{padding:0}
+  .modal.profile{max-width:none;height:100dvh;max-height:none;border-radius:0;margin:0}
+  .pedit{grid-template-columns:1fr}
+  .pglance{grid-template-columns:repeat(2,1fr)}
+}
 </style>
 </head>
 <body>
@@ -809,6 +856,28 @@ label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase
       <button class="btn" id="exportCancel">Cancel</button>
       <button class="btn primary" id="exportConfirm">Save</button>
     </footer>
+  </div>
+</div>
+
+<!-- Book profile -->
+<div class="overlay" id="profileOverlay">
+  <div class="modal profile" role="dialog" aria-modal="true" aria-labelledby="profTitle">
+    <header class="phead">
+      <div class="ptitle">
+        <h2 id="profTitle"></h2>
+        <div class="psub" id="profSub"></div>
+        <div class="pby" id="profAuthor"></div>
+        <div class="ptags"><button class="btn sm pper" id="profPerennial" type="button"></button><span id="profTags"></span></div>
+      </div>
+      <div class="pnav" id="profNav" hidden>
+        <button class="btn sm" id="profPrev" aria-label="Previous book">‹</button>
+        <span class="muted" id="profPos"></span>
+        <button class="btn sm" id="profNext" aria-label="Next book">›</button>
+      </div>
+      <button class="xbtn" id="profClose" aria-label="Close">×</button>
+    </header>
+    <div class="body" id="profBody"></div>
+    <footer id="profFoot"></footer>
   </div>
 </div>
 
@@ -1597,7 +1666,7 @@ function renderRows(v){
   if(v==="library")document.getElementById("stats").innerHTML=ribbonsHtml();  // ribbons on Library only
 
   const tb=document.getElementById("rows");tb.innerHTML="";
-  list.forEach(b=>{const tr=document.createElement("tr");tr.onclick=()=>openModal(b);
+  list.forEach(b=>{const tr=document.createElement("tr");tr.onclick=()=>openProfile(b,list);
     if(b.perennial)tr.classList.add("perennial-row");
     COLUMNS.forEach(c=>{const td=document.createElement("td");
       if(c.cls)td.className=c.cls;
@@ -2181,10 +2250,12 @@ function showBarBooks(label,books){
   const t=document.getElementById("barBooksTitle"), body=document.getElementById("barBooksBody");
   t.textContent=`${label} — ${books.length} book${books.length!==1?"s":""}`;
   const sorted=[...books].sort((a,b)=>String(a.title||"").localeCompare(String(b.title||"")));
-  body.innerHTML=books.length?sorted.map(b=>{
+  body.innerHTML=books.length?sorted.map((b,i)=>{
     const au=[b.authorFirst,b.authorLast].filter(Boolean).join(" ");
-    return `<div class="bb-item"><div class="bb-title">${escapeHtml(b.title||"Untitled")}</div>${au?`<div class="bb-author">${escapeHtml(au)}</div>`:""}</div>`;
+    return `<div class="bb-item clickable" data-i="${i}" role="button" tabindex="0"><div class="bb-title">${escapeHtml(b.title||"Untitled")}</div>${au?`<div class="bb-author">${escapeHtml(au)}</div>`:""}</div>`;
   }).join(""):`<div class="muted" style="font-size:12.5px">No books.</div>`;
+  body.onclick=e=>{const it=e.target.closest(".bb-item[data-i]");if(it)openProfile(sorted[+it.dataset.i],sorted);};
+  body.onkeydown=e=>{if(e.key==="Enter"){const it=e.target.closest(".bb-item[data-i]");if(it)openProfile(sorted[+it.dataset.i],sorted);}};
   const w=document.getElementById("barBooksWin");
   w.style.left="50%";w.style.top="90px";w.style.transform="translateX(-50%)";w.style.width="380px";w.style.height="460px";w.style.position="fixed";w.style.margin="0";w.style.display="flex";
 }
@@ -2611,7 +2682,7 @@ function renderRandomHl(el,inst){
   HL_PICK[inst.id]=h.id;
   const key=h.key||normTitle(h.title||""), n=HL.filter(x=>(x.key||normTitle(x.title||""))===key).length;
   el.innerHTML=`<div class="wquote"><blockquote>${escapeHtml(String(h.text).trim())}</blockquote>`+
-    `<div class="wq-src">— <b>${escapeHtml(h.title||"")}</b>${h.author?`, ${escapeHtml(h.author)}`:""}${h.page?` · p. ${escapeHtml(String(h.page))}`:""}${h.fav===true?' · <span title="Favorite">★</span>':""}</div>`+
+    `<div class="wq-src">— <b${bookForHighlightKey(key)?` class="hl-booklink" data-hlkey="${encodeURIComponent(key)}" title="Open the book's profile"`:""}>${escapeHtml(h.title||"")}</b>${h.author?`, ${escapeHtml(h.author)}`:""}${h.page?` · p. ${escapeHtml(String(h.page))}`:""}${h.fav===true?' · <span title="Favorite">★</span>':""}</div>`+
     `<div class="wq-acts"><button class="btn sm" data-hlnext>↻ Another</button>`+
     (n>1?`<button class="btn sm ghost" data-hlbook>All ${n} from this book</button>`:"")+`</div></div>`;
   el.querySelector("[data-hlnext]").onclick=e=>{e.stopPropagation();
@@ -3237,6 +3308,254 @@ function wpRefreshList(k,focusV,dir){
   document.getElementById("modelResetBtn").onclick=()=>reset("model");
 })();
 
+/* ============ BOOK PROFILE ============
+   One window per book (all readings of the same title + author together): dates, size, pace, author,
+   highlights and notes. "Edit details" changes book-level fields on every reading at once;
+   "Edit a reading…" opens the full editor for one reading (dates, abandoned, notes). */
+const PROF={key:null,list:[],idx:0,hl:0,favOnly:false,editing:false,pushed:false};
+
+function readingsOfKey(key){return BOOKS.filter(b=>bookKey(b)===key);}
+// The reading whose details represent the book: the most recent one.
+function profileBook(rs){return rs.slice().sort((a,b)=>String(b.dateFinished||b.dateStarted||"").localeCompare(String(a.dateFinished||a.dateStarted||"")))[0];}
+function fmtDate(d){if(!d)return"";const x=new Date(String(d).slice(0,10)+"T12:00:00");
+  return isNaN(x)?String(d):x.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});}
+function authorName(b){return [b.authorFirst,b.authorLast].filter(Boolean).join(" ");}
+// Your usual pace: median pages per day over finished books with dates.
+function typicalPace(){
+  const v=BOOKS.filter(b=>b.dateFinished&&!b.abandoned&&b.pages).map(b=>{const d=daysOf(b);return d?b.pages/d:null;})
+    .filter(x=>x!=null).sort((a,b)=>a-b);
+  return v.length?v[Math.floor(v.length/2)]:null;
+}
+
+// list: the books you were looking at (for ‹ › stepping); several readings of one book count once.
+function openProfile(book,list){
+  if(!book)return;
+  const seen=new Set();
+  PROF.list=(list&&list.length?list:[book]).filter(b=>{const k=bookKey(b);if(seen.has(k))return false;seen.add(k);return true;});
+  PROF.idx=Math.max(0,PROF.list.findIndex(b=>bookKey(b)===bookKey(book)));
+  if(bookKey(PROF.list[PROF.idx]||{})!==bookKey(book)){PROF.list=[book];PROF.idx=0;}
+  showProfileFor(book);
+  const ov=document.getElementById("profileOverlay");
+  if(!ov.classList.contains("open")){
+    ov.classList.add("open");
+    try{history.pushState({rlProfile:1},"");PROF.pushed=true;}catch(e){PROF.pushed=false;}   // Back closes it on phones and tablets
+  }
+}
+function showProfileFor(book){
+  PROF.key=bookKey(book);PROF.hl=0;PROF.editing=false;
+  renderProfile();
+  const b=document.getElementById("profBody");if(b)b.scrollTop=0;
+}
+function closeProfile(fromHistory){
+  const ov=document.getElementById("profileOverlay");
+  if(!ov.classList.contains("open"))return;
+  ov.classList.remove("open");PROF.editing=false;
+  if(PROF.pushed&&!fromHistory){PROF.pushed=false;try{history.back();}catch(e){}}
+  PROF.pushed=false;
+}
+function stepProfile(d){
+  if(PROF.editing||PROF.list.length<2)return;
+  PROF.idx=(PROF.idx+d+PROF.list.length)%PROF.list.length;
+  showProfileFor(PROF.list[PROF.idx]);
+}
+
+function renderProfile(){
+  const rs=readingsOfKey(PROF.key);
+  if(!rs.length){closeProfile();return;}           // e.g. the book was deleted
+  const b=profileBook(rs), el=document.getElementById("profileOverlay");
+  const done=rs.filter(r=>r.dateFinished&&!r.abandoned).map(r=>String(r.dateFinished).slice(0,10)).sort();
+  const now=rs.find(r=>r.dateStarted&&!r.dateFinished&&!r.abandoned);
+  const abandoned=rs.filter(r=>r.abandoned).length, perennial=rs.some(r=>r.perennial);
+  const hls=highlightsFor(b), favs=hls.filter(h=>h.fav).length;
+  const words=wordsOf(b);
+  // pace over finished readings
+  const paced=rs.filter(r=>r.dateFinished&&!r.abandoned&&daysOf(r));
+  const avgDays=paced.length?paced.reduce((s,r)=>s+daysOf(r),0)/paced.length:null;
+  const pace=avgDays&&b.pages?b.pages/avgDays:null, usual=typicalPace();
+
+  // header
+  document.getElementById("profTitle").textContent=b.title||"Untitled";
+  document.getElementById("profSub").textContent=b.subtitle||"";
+  document.getElementById("profSub").hidden=!b.subtitle;
+  document.getElementById("profAuthor").textContent=authorName(b)?"by "+authorName(b):"";
+  const nav=PROF.list.length>1;
+  document.getElementById("profNav").hidden=!nav;
+  document.getElementById("profPos").textContent=nav?`${PROF.idx+1} of ${PROF.list.length}`:"";
+  const tags=[];
+  if(now)tags.push(`<span class="tag prof-now">Reading now · since ${escapeHtml(fmtDate(now.dateStarted))}</span>`);
+  if(abandoned)tags.push(`<span class="tag">${abandoned>1?abandoned+"× ":""}Abandoned</span>`);
+  if(b.genre)tags.push(`<span class="tag ${b.genre==="Fiction"?"fic":"non"}">${escapeHtml(b.genre)}${b.subgenre?" · "+escapeHtml(b.subgenre):""}</span>`);
+  document.getElementById("profTags").innerHTML=tags.join("");
+  const pb=document.getElementById("profPerennial");
+  pb.classList.toggle("on",perennial);pb.textContent=perennial?"★ Perennial":"☆ Perennial";
+  pb.title=perennial?"On your Perennial Shelf. Click to remove it.":"Add to your Perennial Shelf";
+
+  if(PROF.editing){renderProfileEdit(b,rs);return;}
+
+  const S=(k,v,sub)=>`<div class="pstat"><div class="k">${k}</div><div class="v">${v}</div>${sub?`<div class="s">${sub}</div>`:""}</div>`;
+  const glance=[
+    S("Times read",done.length||"—",done.length?"":now?"Reading now":"Not finished"),
+    S(done.length>1?"First read":"Read",done.length?escapeHtml(fmtDate(done[0])):"—"),
+    done.length>1?S("Last read",escapeHtml(fmtDate(done[done.length-1]))):"",
+    S("Pages",b.pages?fmt(b.pages):"—"),
+    S("Words",words?fmtK(words):"—",words?"estimated from pages":""),
+    S("Published",b.published||"—"),
+    S("Days to read",avgDays?Math.round(avgDays)+(paced.length>1?" avg":""):"—"),
+    S("Pages / day",pace?pace.toFixed(1):"—",pace&&usual?`your usual ${usual.toFixed(1)}`:""),
+    S("Highlights",hls.length,favs?`${favs} favorite${favs!==1?"s":""}`:""),
+  ].join("");
+
+  // author, with your other books by them
+  const ak=normTitle(b.authorFirst)+"|"+normTitle(b.authorLast);
+  const others=[],seen=new Set([PROF.key]);
+  if(b.authorLast||b.authorFirst)BOOKS.forEach(o=>{const k=bookKey(o);
+    if(!seen.has(k)&&normTitle(o.authorFirst)+"|"+normTitle(o.authorLast)===ak){seen.add(k);others.push(o);}});
+  others.sort((x,y)=>String(x.title).localeCompare(String(y.title)));
+  const who=[b.gender==="Men"?"Man":b.gender==="Women"?"Woman":b.gender,b.country,b.region].filter(Boolean).map(escapeHtml).join(" · ");
+  const author=`<div class="psec"><h4>Author</h4><div class="pauthor"><b>${escapeHtml(authorName(b)||"Unknown")}</b>${who?`<span>${who}</span>`:""}</div>`+
+    (others.length?`<div class="pother">Also in your library: ${others.map((o,i)=>`<button class="plink" data-other="${i}">${escapeHtml(o.title||"Untitled")}</button>`).join("")}</div>`:"")+`</div>`;
+
+  // highlights: one at a time
+  const pool=PROF.favOnly?hls.filter(h=>h.fav):hls;
+  if(PROF.hl>=pool.length)PROF.hl=0;
+  const h=pool[PROF.hl];
+  const hlSec=`<div class="psec"><h4>Highlights <span class="muted">${hls.length}</span>`+
+    (favs?`<label class="chk pfav"><input type="checkbox" id="profFavOnly"${PROF.favOnly?" checked":""}> Favorites only</label>`:"")+`</h4>`+
+    (h?`<div class="hl-item phl"><div class="hl-text">${escapeHtml(String(h.text).trim())}</div>`+
+        `<div class="hl-meta">${hlMeta(h)}${h.fav?' · <span title="Favorite">★</span>':""}</div></div>`+
+        `<div class="phl-nav">${pool.length>1?`<button class="btn sm" id="profHlPrev" aria-label="Previous highlight">‹</button>`+
+          `<span class="muted">${PROF.hl+1} of ${pool.length}</span><button class="btn sm" id="profHlNext" aria-label="Next highlight">›</button>`:""}`+
+          `<button class="btn sm ghost" id="profHlAll">Show all</button></div>`
+      :`<p class="muted">${hls.length?"No favorites yet.":"No highlights for this book yet."}</p>`)+`</div>`;
+
+  // vocabulary from this book
+  const hk=new Set(hls.map(x=>x.key||normTitle(x.title)));
+  const vocab=vocabItems().filter(v=>hk.has(v.key));
+  const vocabSec=vocab.length?`<div class="psec"><h4>Vocabulary <span class="muted">${vocab.length}</span></h4><div class="pvocab">`+
+    vocab.slice(0,12).map(v=>`<span class="tag" title="${escapeHtml(stripTags(defText(v.word)))}">${escapeHtml(v.word)}</span>`).join("")+
+    (vocab.length>12?`<span class="muted">+${vocab.length-12} more</span>`:"")+`</div></div>`:"";
+
+  // notes from each reading
+  const notes=rs.filter(r=>r.notes&&String(r.notes).trim());
+  const notesSec=notes.length?`<div class="psec"><h4>Notes</h4>`+notes.map(r=>`<div class="pnote">`+
+    (rs.length>1?`<div class="muted">${escapeHtml(r.dateFinished?fmtDate(r.dateFinished):r.dateStarted?"Started "+fmtDate(r.dateStarted):"")}</div>`:"")+
+    `${escapeHtml(String(r.notes).trim())}</div>`).join("")+`</div>`:"";
+
+  document.getElementById("profBody").innerHTML=`<div class="pglance">${glance}</div>`+author+hlSec+vocabSec+notesSec;
+  document.getElementById("profFoot").innerHTML=
+    `<button class="btn" id="profEditReading">${rs.length>1?"Edit a reading…":"Edit reading"}</button>`+
+    `<span style="flex:1"></span><button class="btn" id="profEdit">Edit details</button><button class="btn primary" id="profDone">Done</button>`;
+
+  // wire up
+  const q=id=>document.getElementById(id);
+  document.querySelectorAll("#profBody [data-other]").forEach(x=>x.onclick=()=>{
+    const o=others[+x.dataset.other];PROF.list=[o];PROF.idx=0;showProfileFor(o);});
+  if(q("profFavOnly"))q("profFavOnly").onchange=e=>{PROF.favOnly=e.target.checked;PROF.hl=0;renderProfile();};
+  if(q("profHlPrev"))q("profHlPrev").onclick=()=>{PROF.hl=(PROF.hl-1+pool.length)%pool.length;renderProfile();};
+  if(q("profHlNext"))q("profHlNext").onclick=()=>{PROF.hl=(PROF.hl+1)%pool.length;renderProfile();};
+  if(q("profHlAll"))q("profHlAll").onclick=()=>showHlItems(b.title||"Highlights",pool);
+  q("profEdit").onclick=()=>{PROF.editing=true;renderProfile();};
+  q("profDone").onclick=()=>closeProfile();
+  q("profEditReading").onclick=e=>editReadingFromProfile(rs,e.currentTarget);
+}
+// The book a highlight belongs to (same matching as highlightsFor).
+function bookForHighlightKey(k){
+  const bare=bareTitle(k);
+  return BOOKS.find(b=>hlKey(b)===k)||BOOKS.find(b=>b.subtitle&&normTitle(b.title+": "+b.subtitle)===k)||BOOKS.find(b=>bareTitle(b.title)===bare)||null;
+}
+// Book titles on highlights (Highlights tab headings, Random highlight tile) open the profile.
+document.addEventListener("click",e=>{
+  const t=e.target.closest(".hl-booklink[data-hlkey]");if(!t)return;
+  if(typeof DASH_EDIT!=="undefined"&&DASH_EDIT&&t.closest("#dashCharts"))return;   // editing the layout: a click selects the tile
+  const b=bookForHighlightKey(decodeURIComponent(t.dataset.hlkey));
+  if(b){e.stopPropagation();openProfile(b);}else toast("This book isn't in your library");
+});
+function stripTags(s){const d=document.createElement("div");d.innerHTML=s||"";return d.textContent||"";}
+
+// One reading → the full editor. Several → pick which one first.
+function editReadingFromProfile(rs,btn){
+  const open=r=>{closeProfile();openModal(r);};
+  if(rs.length===1){open(rs[0]);return;}
+  const old=document.getElementById("profReadingMenu");if(old){old.remove();return;}
+  const sorted=rs.slice().sort((a,b)=>String(b.dateStarted||"").localeCompare(String(a.dateStarted||"")));
+  const m=document.createElement("div");m.id="profReadingMenu";m.className="pmenu";
+  m.innerHTML=sorted.map((r,i)=>`<button data-r="${i}">${escapeHtml(
+    r.abandoned?`Abandoned · started ${fmtDate(r.dateStarted)}`:r.dateFinished?`Finished ${fmtDate(r.dateFinished)}`:r.dateStarted?`Reading now · started ${fmtDate(r.dateStarted)}`:"Undated reading")}</button>`).join("");
+  btn.parentElement.appendChild(m);
+  m.onclick=e=>{const x=e.target.closest("[data-r]");if(x)open(sorted[+x.dataset.r]);};
+}
+
+/* --- Edit details: book-level fields, applied to every reading of this book --- */
+const PROF_FIELDS=[
+  ["title","Title","text"],["subtitle","Subtitle","text"],["authorFirst","Author first name","text"],["authorLast","Author last name","text"],
+  ["genre","Genre","genre"],["subgenre","Subgenre","sub"],["gender","Author gender","gender"],["country","Country","country"],
+  ["region","Region","region"],["pages","Pages","num"],["published","Published (year)","num"]];
+// A field's value across every reading: the shared value, or null when the readings disagree.
+function sharedValue(rs,k){const vs=new Set(rs.map(r=>r[k]==null||r[k]===""?"":String(r[k])));return vs.size===1?[...vs][0]:null;}
+function renderProfileEdit(b,rs){
+  const opt=(vals,cur,varies)=>`<option value="">${varies?"Differs between readings":"—"}</option>`+vals.map(v=>`<option${v===cur?" selected":""}>${escapeHtml(v)}</option>`).join("");
+  const field=([k,label,type])=>{const sv=sharedValue(rs,k),varies=sv===null,v=varies?"":sv,vd=varies?" data-varies":"";let input;
+    if(type==="genre")input=`<select data-k="${k}"${vd}>${opt(["Fiction","Nonfiction"],v,varies)}</select>`;
+    else if(type==="gender")input=`<select data-k="${k}"${vd}>${opt(["Men","Women","Non-binary"],v,varies)}</select>`;
+    else if(type==="region")input=`<select data-k="${k}"${vd}>${opt(REGIONS,v,varies)}</select>`;
+    else input=`<input data-k="${k}"${vd} value="${escapeHtml(v)}"${varies?` placeholder="Differs between readings"`:""}${type==="num"?` type="number" inputmode="numeric" min="1"`:""}`+
+      `${type==="sub"?` list="subList"`:type==="country"?` list="countryList"`:""}>`;
+    return `<div class="field${k==="title"||k==="subtitle"?" full":""}"><label>${label}</label>${input}</div>`;};
+  document.getElementById("profBody").innerHTML=
+    `<p class="hint" style="margin:0 0 12px">${rs.length>1?`Changes apply to all ${rs.length} readings of this book.`:"Changes apply everywhere this book appears."} Word count is estimated from pages.</p>`+
+    `<div class="grid pedit">${PROF_FIELDS.map(field).join("")}</div>`;
+  document.getElementById("profFoot").innerHTML=`<span style="flex:1"></span><button class="btn" id="profCancel">Cancel</button><button class="btn primary" id="profSave">Save</button>`;
+  const body=document.getElementById("profBody");
+  const country=body.querySelector('[data-k="country"]');
+  country.addEventListener("change",()=>{const r=COUNTRY_REGION[country.value.trim()];if(r)body.querySelector('[data-k="region"]').value=r;});
+  document.getElementById("profCancel").onclick=()=>{PROF.editing=false;renderProfile();};
+  document.getElementById("profSave").onclick=()=>saveProfileEdit(rs);
+  body.querySelector('[data-k="title"]').focus();
+}
+// Saves only the fields you changed, on every reading. Untouched fields (and ones that differ between
+// readings and were left blank) keep each reading's own value.
+function saveProfileEdit(rs){
+  const body=document.getElementById("profBody"),rec={};
+  for(const [k,,type] of PROF_FIELDS){const el=body.querySelector(`[data-k="${k}"]`),raw=el.value.trim();
+    const sv=sharedValue(rs,k);
+    if(sv===null&&raw==="")continue;                    // differs between readings, left blank: keep each one's value
+    if(sv!==null&&raw===sv)continue;                     // unchanged
+    if(type==="num"&&raw!==""&&!(+raw>0)){toast("Pages and year must be positive numbers");return;}
+    rec[k]=type==="num"?(raw?Math.round(+raw):null):(raw||null);}
+  if("title" in rec&&!rec.title){toast("Please enter a title");return;}
+  if(!Object.keys(rec).length){PROF.editing=false;renderProfile();return;}
+  if("title" in rec){const oldKey=hlKey(rs[0]),newKey=normTitle(rec.title);
+    if(oldKey!==newKey)HL.forEach(h=>{if(h.key===oldKey){h.key=newKey;h.title=rec.title;}});}   // highlights follow a new title
+  rs.forEach(r=>Object.assign(r,rec));
+  touchData();persist();render();
+  PROF.key=bookKey(rs[0]);PROF.editing=false;
+  if(PROF.list[PROF.idx])PROF.list[PROF.idx]=rs[0];
+  renderProfile();
+  toast(rs.length>1?`Saved · updated all ${rs.length} readings`:"Saved");
+}
+function toggleProfilePerennial(){
+  const rs=readingsOfKey(PROF.key);if(!rs.length)return;
+  const on=!rs.some(r=>r.perennial);rs.forEach(r=>{if(on)r.perennial=true;else delete r.perennial;});   // absent = not perennial
+  touchData();persist();render();renderProfile();
+  toast(on?"Added to your Perennial Shelf":"Removed from your Perennial Shelf");
+}
+
+(function wireProfile(){
+  const ov=document.getElementById("profileOverlay");
+  ov.addEventListener("click",e=>{if(e.target===ov&&!PROF.editing)closeProfile();});
+  document.getElementById("profClose").onclick=()=>closeProfile();
+  document.getElementById("profPrev").onclick=()=>stepProfile(-1);
+  document.getElementById("profNext").onclick=()=>stepProfile(1);
+  document.getElementById("profPerennial").onclick=toggleProfilePerennial;
+  document.addEventListener("keydown",e=>{
+    if(!ov.classList.contains("open"))return;
+    if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();if(PROF.editing){PROF.editing=false;renderProfile();}else closeProfile();return;}
+    if(PROF.editing||(e.target.closest&&e.target.closest("input,textarea,select")))return;
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopImmediatePropagation();stepProfile(e.key==="ArrowLeft"?-1:1);}
+  },true);
+  window.addEventListener("popstate",()=>{if(ov.classList.contains("open"))closeProfile(true);});
+})();
+
 /* --- settings --- */
 function openSettings(){
   document.getElementById("themeSel").value=document.documentElement.dataset.theme||"mocha";
@@ -3323,7 +3642,7 @@ function renderPerennialShelf(){
       <tbody id="shelfRows">${body}</tbody></table></div>`;
   host.querySelectorAll("#shelfRows tr").forEach(tr=>{
     tr.classList.add("perennial-row");
-    tr.onclick=()=>{const bk=BOOKS.find(b=>String(b.id)===tr.dataset.id);if(bk)openModal(bk);};});
+    tr.onclick=()=>{const bk=BOOKS.find(b=>String(b.id)===tr.dataset.id);if(bk)openProfile(bk,rows.map(r=>r.b));};});
 }
 /* ============ VOCABULARY ============ */
 // A highlight of a single word (optionally with punctuation) is treated as a vocab lookup.
@@ -3436,7 +3755,7 @@ function renderHighlightsView(){
   document.getElementById("hlGroups").innerHTML=keys.length?keys.map(k=>{
     const arr=groups[k],g0=arr[0];
     return `<div class="card" style="margin-bottom:12px">
-      <h3 style="text-transform:none;color:var(--ink)">${escapeHtml(g0.title||k)}
+      <h3 style="text-transform:none;color:var(--ink)">${bookForHighlightKey(k)?`<span class="hl-booklink" data-hlkey="${encodeURIComponent(k)}" title="Open the book's profile">${escapeHtml(g0.title||k)}</span>`:escapeHtml(g0.title||k)}
         <span class="cardsub">${escapeHtml(g0.author||"")}${g0.author?" · ":""}${arr.length}</span></h3>
       <div class="hl-list" style="max-height:none">${arr.map(h=>`<div class="hl-item">
         <div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}<button class="hl-fav ${h.fav?"on":""}" data-fav="${h.id}" title="Favorite">${h.fav?"★":"☆"}</button></div></div>`).join("")}</div></div>`;

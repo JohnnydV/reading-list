@@ -752,7 +752,7 @@ function renderRows(v){
   if(v==="library")document.getElementById("stats").innerHTML=ribbonsHtml();  // ribbons on Library only
 
   const tb=document.getElementById("rows");tb.innerHTML="";
-  list.forEach(b=>{const tr=document.createElement("tr");tr.onclick=()=>openModal(b);
+  list.forEach(b=>{const tr=document.createElement("tr");tr.onclick=()=>openProfile(b,list);
     if(b.perennial)tr.classList.add("perennial-row");
     COLUMNS.forEach(c=>{const td=document.createElement("td");
       if(c.cls)td.className=c.cls;
@@ -1336,10 +1336,12 @@ function showBarBooks(label,books){
   const t=document.getElementById("barBooksTitle"), body=document.getElementById("barBooksBody");
   t.textContent=`${label} — ${books.length} book${books.length!==1?"s":""}`;
   const sorted=[...books].sort((a,b)=>String(a.title||"").localeCompare(String(b.title||"")));
-  body.innerHTML=books.length?sorted.map(b=>{
+  body.innerHTML=books.length?sorted.map((b,i)=>{
     const au=[b.authorFirst,b.authorLast].filter(Boolean).join(" ");
-    return `<div class="bb-item"><div class="bb-title">${escapeHtml(b.title||"Untitled")}</div>${au?`<div class="bb-author">${escapeHtml(au)}</div>`:""}</div>`;
+    return `<div class="bb-item clickable" data-i="${i}" role="button" tabindex="0"><div class="bb-title">${escapeHtml(b.title||"Untitled")}</div>${au?`<div class="bb-author">${escapeHtml(au)}</div>`:""}</div>`;
   }).join(""):`<div class="muted" style="font-size:12.5px">No books.</div>`;
+  body.onclick=e=>{const it=e.target.closest(".bb-item[data-i]");if(it)openProfile(sorted[+it.dataset.i],sorted);};
+  body.onkeydown=e=>{if(e.key==="Enter"){const it=e.target.closest(".bb-item[data-i]");if(it)openProfile(sorted[+it.dataset.i],sorted);}};
   const w=document.getElementById("barBooksWin");
   w.style.left="50%";w.style.top="90px";w.style.transform="translateX(-50%)";w.style.width="380px";w.style.height="460px";w.style.position="fixed";w.style.margin="0";w.style.display="flex";
 }
@@ -1399,6 +1401,7 @@ function buildSub(id,ctx){
 }
 
 /*@include tiles.js*/
+/*@include profile.js*/
 /* --- settings --- */
 function openSettings(){
   document.getElementById("themeSel").value=document.documentElement.dataset.theme||"mocha";
@@ -1485,7 +1488,7 @@ function renderPerennialShelf(){
       <tbody id="shelfRows">${body}</tbody></table></div>`;
   host.querySelectorAll("#shelfRows tr").forEach(tr=>{
     tr.classList.add("perennial-row");
-    tr.onclick=()=>{const bk=BOOKS.find(b=>String(b.id)===tr.dataset.id);if(bk)openModal(bk);};});
+    tr.onclick=()=>{const bk=BOOKS.find(b=>String(b.id)===tr.dataset.id);if(bk)openProfile(bk,rows.map(r=>r.b));};});
 }
 /* ============ VOCABULARY ============ */
 // A highlight of a single word (optionally with punctuation) is treated as a vocab lookup.
@@ -1598,7 +1601,7 @@ function renderHighlightsView(){
   document.getElementById("hlGroups").innerHTML=keys.length?keys.map(k=>{
     const arr=groups[k],g0=arr[0];
     return `<div class="card" style="margin-bottom:12px">
-      <h3 style="text-transform:none;color:var(--ink)">${escapeHtml(g0.title||k)}
+      <h3 style="text-transform:none;color:var(--ink)">${bookForHighlightKey(k)?`<span class="hl-booklink" data-hlkey="${encodeURIComponent(k)}" title="Open the book's profile">${escapeHtml(g0.title||k)}</span>`:escapeHtml(g0.title||k)}
         <span class="cardsub">${escapeHtml(g0.author||"")}${g0.author?" · ":""}${arr.length}</span></h3>
       <div class="hl-list" style="max-height:none">${arr.map(h=>`<div class="hl-item">
         <div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}<button class="hl-fav ${h.fav?"on":""}" data-fav="${h.id}" title="Favorite">${h.fav?"★":"☆"}</button></div></div>`).join("")}</div></div>`;

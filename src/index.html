@@ -301,6 +301,28 @@
   </div>
 </div>
 
+<!-- Book profile -->
+<div class="overlay" id="profileOverlay">
+  <div class="modal profile" role="dialog" aria-modal="true" aria-labelledby="profTitle">
+    <header class="phead">
+      <div class="ptitle">
+        <h2 id="profTitle"></h2>
+        <div class="psub" id="profSub"></div>
+        <div class="pby" id="profAuthor"></div>
+        <div class="ptags"><button class="btn sm pper" id="profPerennial" type="button"></button><span id="profTags"></span></div>
+      </div>
+      <div class="pnav" id="profNav" hidden>
+        <button class="btn sm" id="profPrev" aria-label="Previous book">‹</button>
+        <span class="muted" id="profPos"></span>
+        <button class="btn sm" id="profNext" aria-label="Next book">›</button>
+      </div>
+      <button class="xbtn" id="profClose" aria-label="Close">×</button>
+    </header>
+    <div class="body" id="profBody"></div>
+    <footer id="profFoot"></footer>
+  </div>
+</div>
+
 <!-- Floating Highlights window (draggable + resizable) -->
 <div id="hlWindow" class="floatwin" style="display:none">
   <header class="floatwin-head" id="hlWinHead">
