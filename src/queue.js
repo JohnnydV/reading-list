@@ -62,29 +62,45 @@ function moveQueueItem(id,d){
   [QUEUE[i],QUEUE[j]]=[QUEUE[j],QUEUE[i]]; touchData();persist();renderQueue();
   const b=document.querySelector(`#queueBody [data-qrow="${id}"] [data-qmove="${d}"]`); if(b)b.focus();
 }
+// Notes as text, with web links shortened to their site name (they open in the browser).
+function queueNotes(s){
+  if(!s)return "";
+  return String(s).split(/(https?:\/\/[^\s]+)/).map((part,i)=>{
+    if(i%2===0)return escapeHtml(part);
+    let host=part;try{host=new URL(part).hostname.replace(/^www\./,"");}catch(e){}
+    return `<a href="${escapeHtml(part)}" target="_blank" rel="noopener" title="${escapeHtml(part)}">${escapeHtml(host)} ↗</a>`;}).join("");
+}
 function renderQueue(){
   const host=document.getElementById("queueBody"),n=QUEUE.length;
   document.getElementById("queueCount").textContent=n?`${n} book${n!==1?"s":""}`:"";
   if(!n){host.innerHTML=`<div class="queue-empty">Nothing here yet. Add the books you want to read next. When you start one, it moves to Currently Reading.</div>`;return;}
   const author=b=>escapeHtml([b.authorFirst,b.authorLast].filter(Boolean).join(" "));
   host.innerHTML=`<div class="tablewrap"><table class="queue-table"><thead><tr><th class="qnum">#</th><th>Title</th><th>Author</th><th class="qhide">Genre</th>`+
-    `<th class="num qhide">Pages</th><th class="num qhide">Published</th><th class="qhide">Added</th><th></th></tr></thead><tbody>`+
+    `<th class="num qhide">Pages</th><th class="num qhide">Published</th><th class="qnotes">Notes</th><th class="qwide">Added</th><th></th></tr></thead><tbody>`+
     QUEUE.map((b,i)=>{const before=BOOKS.filter(x=>bookKey(x)===bookKey(b)).length;
       return `<tr data-qrow="${b.id}" class="clickable" title="Click to edit">`+
       `<td class="qnum">${i+1}</td>`+
       `<td class="title">${escapeHtml(b.title)}${b.subtitle?`<div class="muted qsub">${escapeHtml(b.subtitle)}</div>`:""}`+
         `${before?`<span class="tag qreread" title="You've read this before">Read ${before}×</span>`:""}</td>`+
-      `<td>${author(b)}</td><td class="qhide">${b.subgenre||b.genre?`<span class="tag">${escapeHtml(b.subgenre||b.genre)}</span>`:""}</td>`+
+      `<td class="qauth">${author(b)}</td><td class="qhide">${b.subgenre||b.genre?`<span class="tag">${escapeHtml(b.subgenre||b.genre)}</span>`:""}</td>`+
       `<td class="num qhide">${b.pages?fmt(b.pages):""}</td><td class="num qhide">${b.published?pubLabel(b.published):""}</td>`+
-      `<td class="qhide muted">${b.added?fmtDate(b.added):""}</td>`+
+      `<td class="qnotes">${queueNotes(b.notes)}</td><td class="qwide qdate muted">${b.added?fmtDate(b.added):""}</td>`+
       `<td class="qact"><button class="btn" data-qmove="-1" title="Move up" aria-label="Move up"${i?"":" disabled"}>↑</button>`+
         `<button class="btn" data-qmove="1" title="Move down" aria-label="Move down"${i<n-1?"":" disabled"}>↓</button>`+
-        `<button class="btn primary" data-qstart>Start reading</button></td></tr>`;}).join("")+
+        `<button class="btn primary" data-qstart title="Start reading: moves it to Currently Reading">▶ Start</button></td></tr>`;}).join("")+
     `</tbody></table></div>`;
   host.querySelectorAll("tr[data-qrow]").forEach(tr=>{const id=tr.dataset.qrow;
-    tr.onclick=e=>{const b=e.target.closest("button");
+    tr.onclick=e=>{if(e.target.closest("a"))return;   // a link in the notes opens on its own
+      const b=e.target.closest("button");
       if(b&&b.dataset.qmove){moveQueueItem(id,+b.dataset.qmove);return;}
       if(b&&b.hasAttribute("data-qstart")){startFromQueue(id);return;}
       if(!b)openQueueForm(QUEUE.find(x=>x.id===id));};});
 }
 document.getElementById("queueAddBtn").onclick=()=>openQueueForm(null);
+// The Mac app's window can't open web pages, so there a note's link is copied instead.
+document.getElementById("queueBody").addEventListener("click",e=>{
+  const a=e.target.closest(".qnotes a");if(!a||!window.__TAURI__)return;
+  e.preventDefault();
+  const url=a.getAttribute("href"),done=()=>toast("Link copied. Paste it in your browser");
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>toast(url));else toast(url);
+});
