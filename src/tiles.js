@@ -231,7 +231,10 @@ function tileHtml(inst){
 function drawWidget(el,inst,ctx){
   const def=inst.type&&WIDGETS[inst.type]; if(!def)return null;
   if(!def.html&&typeof Chart==="undefined"){el.innerHTML=`<div class="wempty">Charts need an internet connection.</div>`;return null;}
-  try{return def.render(el,inst,ctx)||null;}
+  try{const r=def.render(el,inst,ctx)||null;
+    // tables get a column picker, except the year table, which picks its columns under ⚙
+    if(inst.type!=="yearTable")el.querySelectorAll("table").forEach((t,n)=>colToggle(t,`tile:${inst.id}:${n}`));
+    return r;}
   catch(e){console.error(e);el.innerHTML=`<div class="wempty">Couldn’t draw this tile.</div>`;return null;}
 }
 function renderDashboard(){

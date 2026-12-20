@@ -586,3 +586,13 @@ label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase
   .pedit{grid-template-columns:1fr}
   .pglance{grid-template-columns:repeat(2,1fr)}
 }
+
+/* column picker (any table) */
+.colhid{display:none!important}
+.colbtn{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;line-height:1;padding:2px 5px;margin-left:6px;border-radius:5px;cursor:pointer;vertical-align:middle;text-transform:none}
+.colbtn:hover,.colbtn:focus-visible{background:var(--surface1);color:var(--ink)}
+.colmenu{position:fixed;z-index:400;background:var(--panel);border:1px solid var(--surface1);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:8px 6px;min-width:170px;max-height:70vh;overflow:auto;font-size:13px}
+.colmenu-h{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:2px 8px 6px}
+.colmenu label{text-transform:none;letter-spacing:0;font-weight:400;font-size:13px;margin:0;display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;color:var(--ink)}
+.colmenu label:hover{background:var(--surface0,var(--surface1))}
+.colmenu .btn{display:block;width:calc(100% - 8px);margin:6px 4px 0;padding:5px}

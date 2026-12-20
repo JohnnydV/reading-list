@@ -601,6 +601,16 @@ label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase
   .pedit{grid-template-columns:1fr}
   .pglance{grid-template-columns:repeat(2,1fr)}
 }
+
+/* column picker (any table) */
+.colhid{display:none!important}
+.colbtn{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;line-height:1;padding:2px 5px;margin-left:6px;border-radius:5px;cursor:pointer;vertical-align:middle;text-transform:none}
+.colbtn:hover,.colbtn:focus-visible{background:var(--surface1);color:var(--ink)}
+.colmenu{position:fixed;z-index:400;background:var(--panel);border:1px solid var(--surface1);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:8px 6px;min-width:170px;max-height:70vh;overflow:auto;font-size:13px}
+.colmenu-h{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:2px 8px 6px}
+.colmenu label{text-transform:none;letter-spacing:0;font-weight:400;font-size:13px;margin:0;display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;color:var(--ink)}
+.colmenu label:hover{background:var(--surface0,var(--surface1))}
+.colmenu .btn{display:block;width:calc(100% - 8px);margin:6px 4px 0;padding:5px}
 </style>
 </head>
 <body>
@@ -1121,11 +1131,13 @@ function serialize(){return JSON.stringify({schemaVersion:1,name:LIB_NAME||undef
 function fileSettings(){const s={};
   try{const t=JSON.parse(localStorage.getItem(TABS_ORDER_KEY));if(Array.isArray(t))s.tabOrder=t;}catch(e){}
   try{const c=JSON.parse(localStorage.getItem(CAT_KEY));if(c&&typeof c==="object"&&!Array.isArray(c))s.catColors=c;}catch(e){}
+  const hc=hiddenColsAll();if(Object.keys(hc).length)s.hiddenColumns=hc;
   return Object.keys(s).length?s:undefined;}
 function applyFileSettings(s){
   try{
     if(Array.isArray(s.tabOrder)){localStorage.setItem(TABS_ORDER_KEY,JSON.stringify(s.tabOrder));applyTabOrder();}
     if(s.catColors&&typeof s.catColors==="object"&&!Array.isArray(s.catColors))localStorage.setItem(CAT_KEY,JSON.stringify(s.catColors));
+    if(s.hiddenColumns&&typeof s.hiddenColumns==="object"&&!Array.isArray(s.hiddenColumns))localStorage.setItem(COLS_KEY,JSON.stringify(s.hiddenColumns));
   }catch(e){}}   // a settings problem must never block loading the library
 
 async function persist(){
@@ -1657,7 +1669,10 @@ const COLUMNS=[
   {k:"year",label:"Year",cls:"num hide-m",get:b=>yearOf(b)},
   {k:"genre",label:"Genre",render:b=>{if(!b.genre)return"";const name=b.subgenre||b.genre,col=catColor(name);
     return `<span class="tag" style="background:${hexToRgba(col,0.2)};color:${col}">${escapeHtml(name)}</span>`;}},
+  {k:"gender",label:"Gender",cls:"hide-m",render:b=>escapeHtml(personGender(b.gender))},
+  {k:"country",label:"Country",cls:"hide-m"},
   {k:"region",label:"Region",cls:"hide-m"},
+  {k:"published",label:"Published",cls:"num hide-m",get:b=>b.published||0,render:b=>b.published?pubLabel(b.published):""},
   {k:"pages",label:"Pages",cls:"num"},
   {k:"words",label:"Words (est.)",cls:"num",get:b=>wordsOf(b),
     render:b=>wordsOf(b)?fmt(wordsOf(b)):""},
@@ -1728,7 +1743,10 @@ function renderRows(v){
     tb.appendChild(tr);});
   document.getElementById("empty").style.display=list.length?"none":"block";
   document.getElementById("count").textContent=`${list.length} of ${BOOKS.length}`;
+  colToggle(document.querySelector("#tablewrap table"),v);
 }
+// Gender is stored as the chart's group name ("Women"); a single book's author reads better as "Woman".
+function personGender(g){return {Men:"Man",Women:"Woman"}[g]||g||"";}
 function stat(k,v,sub){return `<div class="stat"><div class="k">${k}</div><div class="v">${v}${sub?` <small>${sub}</small>`:""}</div></div>`;}
 function statRow(label,scope,st){
   return `<div class="statrow">
@@ -2638,7 +2656,10 @@ function tileHtml(inst){
 function drawWidget(el,inst,ctx){
   const def=inst.type&&WIDGETS[inst.type]; if(!def)return null;
   if(!def.html&&typeof Chart==="undefined"){el.innerHTML=`<div class="wempty">Charts need an internet connection.</div>`;return null;}
-  try{return def.render(el,inst,ctx)||null;}
+  try{const r=def.render(el,inst,ctx)||null;
+    // tables get a column picker, except the year table, which picks its columns under ⚙
+    if(inst.type!=="yearTable")el.querySelectorAll("table").forEach((t,n)=>colToggle(t,`tile:${inst.id}:${n}`));
+    return r;}
   catch(e){console.error(e);el.innerHTML=`<div class="wempty">Couldn’t draw this tile.</div>`;return null;}
 }
 function renderDashboard(){
@@ -3753,7 +3774,8 @@ function renderQueue(){
   document.getElementById("queueCount").textContent=n?`${n} book${n!==1?"s":""}`:"";
   if(!n){host.innerHTML=`<div class="queue-empty">Nothing here yet. Add the books you want to read next. When you start one, it moves to Currently Reading.</div>`;return;}
   const author=b=>escapeHtml([b.authorFirst,b.authorLast].filter(Boolean).join(" "));
-  host.innerHTML=`<div class="tablewrap"><table class="queue-table"><thead><tr><th class="qnum">#</th><th>Title</th><th>Author</th><th class="qhide">Genre</th>`+
+  host.innerHTML=`<div class="tablewrap"><table class="queue-table"><thead><tr><th class="qnum">#</th><th data-lock data-colanchor>Title</th><th>Author</th><th class="qhide">Genre</th>`+
+    `<th class="qhide">Gender</th><th class="qhide">Country</th><th class="qhide">Region</th>`+
     `<th class="num qhide">Pages</th><th class="num qhide">Published</th><th class="qnotes">Notes</th><th class="qwide">Added</th><th></th></tr></thead><tbody>`+
     QUEUE.map((b,i)=>{const before=BOOKS.filter(x=>bookKey(x)===bookKey(b)).length;
       return `<tr data-qrow="${b.id}" class="clickable" title="Click to edit">`+
@@ -3761,12 +3783,14 @@ function renderQueue(){
       `<td class="title">${escapeHtml(b.title)}${b.subtitle?`<div class="muted qsub">${escapeHtml(b.subtitle)}</div>`:""}`+
         `${before?`<span class="tag qreread" title="You've read this before">Read ${before}×</span>`:""}</td>`+
       `<td class="qauth">${author(b)}</td><td class="qhide">${b.subgenre||b.genre?`<span class="tag">${escapeHtml(b.subgenre||b.genre)}</span>`:""}</td>`+
+      `<td class="qhide">${escapeHtml(personGender(b.gender))}</td><td class="qhide">${escapeHtml(b.country||"")}</td><td class="qhide">${escapeHtml(b.region||"")}</td>`+
       `<td class="num qhide">${b.pages?fmt(b.pages):""}</td><td class="num qhide">${b.published?pubLabel(b.published):""}</td>`+
       `<td class="qnotes">${queueNotes(b.notes)}</td><td class="qwide qdate muted">${b.added?fmtDate(b.added):""}</td>`+
       `<td class="qact"><button class="btn" data-qmove="-1" title="Move up" aria-label="Move up"${i?"":" disabled"}>↑</button>`+
         `<button class="btn" data-qmove="1" title="Move down" aria-label="Move down"${i<n-1?"":" disabled"}>↓</button>`+
         `<button class="btn primary" data-qstart title="Start reading: moves it to Currently Reading">▶ Start</button></td></tr>`;}).join("")+
     `</tbody></table></div>`;
+  colToggle(host.querySelector("table"),"queue");
   host.querySelectorAll("tr[data-qrow]").forEach(tr=>{const id=tr.dataset.qrow;
     tr.onclick=e=>{if(e.target.closest("a"))return;   // a link in the notes opens on its own
       const b=e.target.closest("button");
@@ -3782,6 +3806,69 @@ document.getElementById("queueBody").addEventListener("click",e=>{
   const url=a.getAttribute("href"),done=()=>toast("Link copied. Paste it in your browser");
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>toast(url));else toast(url);
 });
+
+/* ============ COLUMN PICKER ============ */
+// Every table can show or hide its columns from the ⋮ button in its first header cell.
+// Choices are remembered per table by header label, and travel in library.json's settings
+// (so the iPad matches the Mac). The first column, and any header marked data-lock or
+// without a label (like the Reading List's buttons), always shows.
+const COLS_KEY="readingListHiddenCols";
+const COL_DEFAULT_HIDDEN={library:["Gender","Country","Published"],reading:["Gender","Country","Published"],queue:["Country","Region"]};
+function hiddenColsAll(){try{const o=JSON.parse(localStorage.getItem(COLS_KEY));return o&&typeof o==="object"&&!Array.isArray(o)?o:{};}catch(e){return {};}}
+function hiddenColsFor(key){const o=hiddenColsAll();return new Set(Array.isArray(o[key])?o[key]:(COL_DEFAULT_HIDDEN[key]||[]));}
+function colHeads(table){
+  const ths=table&&table.tHead&&table.tHead.rows[0]?[...table.tHead.rows[0].cells]:[];
+  ths.forEach(th=>{if(th.dataset.col==null)th.dataset.col=th.textContent.replace(/[▲▼⋮]/g,"").trim();});
+  return ths;
+}
+function colLocked(th,i){return !i||th.hasAttribute("data-lock")||th.hasAttribute("data-colanchor")||!th.dataset.col;}
+// Apply the saved choices to `table` and give it a ⋮ button. Call after each time the table is drawn.
+function colToggle(table,key){
+  const ths=colHeads(table);if(!ths.length)return;
+  const hid=hiddenColsFor(key),off=new Set();
+  ths.forEach((th,i)=>{if(!colLocked(th,i)&&hid.has(th.dataset.col))off.add(i);});
+  [...table.rows].forEach(r=>{if(r.cells.length!==ths.length)return;   // skip rows that span columns
+    [...r.cells].forEach((c,i)=>c.classList.toggle("colhid",off.has(i)));});
+  const anchor=ths.find(th=>th.hasAttribute("data-colanchor"))||ths[0];
+  if(anchor.querySelector(".colbtn"))return;
+  const b=document.createElement("button");
+  b.type="button";b.className="colbtn";b.textContent="⋮";b.title="Show or hide columns";b.setAttribute("aria-label","Show or hide columns");
+  b.onclick=e=>{e.stopPropagation();e.preventDefault();
+    if(COL_MENU&&COL_MENU.btn===b){closeColMenu();return;}
+    openColMenu(table,key,b);};
+  anchor.appendChild(b);
+}
+let COL_MENU=null;
+function closeColMenu(){if(!COL_MENU)return;COL_MENU.el.remove();
+  document.removeEventListener("mousedown",COL_MENU.out,true);document.removeEventListener("keydown",COL_MENU.esc,true);COL_MENU=null;}
+function openColMenu(table,key,btn){
+  closeColMenu();
+  const opts=colHeads(table).filter((th,i)=>!colLocked(th,i)).map(th=>th.dataset.col);
+  const hid=hiddenColsFor(key);
+  const m=document.createElement("div");m.className="colmenu";
+  m.innerHTML=`<div class="colmenu-h">Columns</div>`+
+    opts.map(l=>`<label><input type="checkbox" data-col="${escapeHtml(l)}"${hid.has(l)?"":" checked"}><span>${escapeHtml(l)}</span></label>`).join("")+
+    `<button type="button" class="btn" data-colall>Show all</button>`;
+  const save=()=>{const now=new Set([...m.querySelectorAll("input[data-col]")].filter(x=>!x.checked).map(x=>x.dataset.col));
+    // keep choices for columns this table isn't showing right now
+    hid.forEach(l=>{if(!opts.includes(l))now.add(l);});
+    const o=hiddenColsAll();o[key]=[...now];
+    try{localStorage.setItem(COLS_KEY,JSON.stringify(o));}catch(e){}
+    colToggle(table,key);saveDash();};
+  m.addEventListener("change",save);
+  m.querySelector("[data-colall]").onclick=()=>{m.querySelectorAll("input[data-col]").forEach(x=>x.checked=true);save();};
+  document.body.appendChild(m);
+  const r=btn.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+"px";
+  m.style.top=(r.bottom+4+h>innerHeight-8?Math.max(8,r.top-h-4):r.bottom+4)+"px";
+  const out=e=>{if(!m.contains(e.target)&&e.target!==btn)closeColMenu();};
+  const esc=e=>{if(e.key==="Escape"){e.stopPropagation();closeColMenu();btn.focus();}};
+  document.addEventListener("mousedown",out,true);document.addEventListener("keydown",esc,true);
+  COL_MENU={el:m,btn,out,esc};
+  const first=m.querySelector("input");if(first)first.focus();
+}
+window.addEventListener("resize",closeColMenu);
+window.addEventListener("scroll",e=>{if(COL_MENU&&!COL_MENU.el.contains(e.target))closeColMenu();},true);
 
 /* --- settings --- */
 function openSettings(){
@@ -3867,6 +3954,7 @@ function renderPerennialShelf(){
   host.innerHTML=summary+`<div class="tablewrap"><table>
       <thead><tr><th>Title</th><th>Author</th><th class="num">Times read</th><th>Last read</th></tr></thead>
       <tbody id="shelfRows">${body}</tbody></table></div>`;
+  colToggle(host.querySelector("table"),"perennial");
   host.querySelectorAll("#shelfRows tr").forEach(tr=>{
     tr.classList.add("perennial-row");
     tr.onclick=()=>{const bk=BOOKS.find(b=>String(b.id)===tr.dataset.id);if(bk)openProfile(bk,rows.map(r=>r.b));};});

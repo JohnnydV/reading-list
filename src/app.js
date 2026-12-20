@@ -171,11 +171,13 @@ function serialize(){return JSON.stringify({schemaVersion:1,name:LIB_NAME||undef
 function fileSettings(){const s={};
   try{const t=JSON.parse(localStorage.getItem(TABS_ORDER_KEY));if(Array.isArray(t))s.tabOrder=t;}catch(e){}
   try{const c=JSON.parse(localStorage.getItem(CAT_KEY));if(c&&typeof c==="object"&&!Array.isArray(c))s.catColors=c;}catch(e){}
+  const hc=hiddenColsAll();if(Object.keys(hc).length)s.hiddenColumns=hc;
   return Object.keys(s).length?s:undefined;}
 function applyFileSettings(s){
   try{
     if(Array.isArray(s.tabOrder)){localStorage.setItem(TABS_ORDER_KEY,JSON.stringify(s.tabOrder));applyTabOrder();}
     if(s.catColors&&typeof s.catColors==="object"&&!Array.isArray(s.catColors))localStorage.setItem(CAT_KEY,JSON.stringify(s.catColors));
+    if(s.hiddenColumns&&typeof s.hiddenColumns==="object"&&!Array.isArray(s.hiddenColumns))localStorage.setItem(COLS_KEY,JSON.stringify(s.hiddenColumns));
   }catch(e){}}   // a settings problem must never block loading the library
 
 async function persist(){
@@ -707,7 +709,10 @@ const COLUMNS=[
   {k:"year",label:"Year",cls:"num hide-m",get:b=>yearOf(b)},
   {k:"genre",label:"Genre",render:b=>{if(!b.genre)return"";const name=b.subgenre||b.genre,col=catColor(name);
     return `<span class="tag" style="background:${hexToRgba(col,0.2)};color:${col}">${escapeHtml(name)}</span>`;}},
+  {k:"gender",label:"Gender",cls:"hide-m",render:b=>escapeHtml(personGender(b.gender))},
+  {k:"country",label:"Country",cls:"hide-m"},
   {k:"region",label:"Region",cls:"hide-m"},
+  {k:"published",label:"Published",cls:"num hide-m",get:b=>b.published||0,render:b=>b.published?pubLabel(b.published):""},
   {k:"pages",label:"Pages",cls:"num"},
   {k:"words",label:"Words (est.)",cls:"num",get:b=>wordsOf(b),
     render:b=>wordsOf(b)?fmt(wordsOf(b)):""},
@@ -778,7 +783,10 @@ function renderRows(v){
     tb.appendChild(tr);});
   document.getElementById("empty").style.display=list.length?"none":"block";
   document.getElementById("count").textContent=`${list.length} of ${BOOKS.length}`;
+  colToggle(document.querySelector("#tablewrap table"),v);
 }
+// Gender is stored as the chart's group name ("Women"); a single book's author reads better as "Woman".
+function personGender(g){return {Men:"Man",Women:"Woman"}[g]||g||"";}
 function stat(k,v,sub){return `<div class="stat"><div class="k">${k}</div><div class="v">${v}${sub?` <small>${sub}</small>`:""}</div></div>`;}
 function statRow(label,scope,st){
   return `<div class="statrow">
@@ -1458,6 +1466,7 @@ function buildSub(id,ctx){
 /*@include tiles.js*/
 /*@include profile.js*/
 /*@include queue.js*/
+/*@include columns.js*/
 /* --- settings --- */
 function openSettings(){
   document.getElementById("themeSel").value=document.documentElement.dataset.theme||"mocha";
@@ -1542,6 +1551,7 @@ function renderPerennialShelf(){
   host.innerHTML=summary+`<div class="tablewrap"><table>
       <thead><tr><th>Title</th><th>Author</th><th class="num">Times read</th><th>Last read</th></tr></thead>
       <tbody id="shelfRows">${body}</tbody></table></div>`;
+  colToggle(host.querySelector("table"),"perennial");
   host.querySelectorAll("#shelfRows tr").forEach(tr=>{
     tr.classList.add("perennial-row");
     tr.onclick=()=>{const bk=BOOKS.find(b=>String(b.id)===tr.dataset.id);if(bk)openProfile(bk,rows.map(r=>r.b));};});

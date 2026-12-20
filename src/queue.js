@@ -75,7 +75,8 @@ function renderQueue(){
   document.getElementById("queueCount").textContent=n?`${n} book${n!==1?"s":""}`:"";
   if(!n){host.innerHTML=`<div class="queue-empty">Nothing here yet. Add the books you want to read next. When you start one, it moves to Currently Reading.</div>`;return;}
   const author=b=>escapeHtml([b.authorFirst,b.authorLast].filter(Boolean).join(" "));
-  host.innerHTML=`<div class="tablewrap"><table class="queue-table"><thead><tr><th class="qnum">#</th><th>Title</th><th>Author</th><th class="qhide">Genre</th>`+
+  host.innerHTML=`<div class="tablewrap"><table class="queue-table"><thead><tr><th class="qnum">#</th><th data-lock data-colanchor>Title</th><th>Author</th><th class="qhide">Genre</th>`+
+    `<th class="qhide">Gender</th><th class="qhide">Country</th><th class="qhide">Region</th>`+
     `<th class="num qhide">Pages</th><th class="num qhide">Published</th><th class="qnotes">Notes</th><th class="qwide">Added</th><th></th></tr></thead><tbody>`+
     QUEUE.map((b,i)=>{const before=BOOKS.filter(x=>bookKey(x)===bookKey(b)).length;
       return `<tr data-qrow="${b.id}" class="clickable" title="Click to edit">`+
@@ -83,12 +84,14 @@ function renderQueue(){
       `<td class="title">${escapeHtml(b.title)}${b.subtitle?`<div class="muted qsub">${escapeHtml(b.subtitle)}</div>`:""}`+
         `${before?`<span class="tag qreread" title="You've read this before">Read ${before}×</span>`:""}</td>`+
       `<td class="qauth">${author(b)}</td><td class="qhide">${b.subgenre||b.genre?`<span class="tag">${escapeHtml(b.subgenre||b.genre)}</span>`:""}</td>`+
+      `<td class="qhide">${escapeHtml(personGender(b.gender))}</td><td class="qhide">${escapeHtml(b.country||"")}</td><td class="qhide">${escapeHtml(b.region||"")}</td>`+
       `<td class="num qhide">${b.pages?fmt(b.pages):""}</td><td class="num qhide">${b.published?pubLabel(b.published):""}</td>`+
       `<td class="qnotes">${queueNotes(b.notes)}</td><td class="qwide qdate muted">${b.added?fmtDate(b.added):""}</td>`+
       `<td class="qact"><button class="btn" data-qmove="-1" title="Move up" aria-label="Move up"${i?"":" disabled"}>↑</button>`+
         `<button class="btn" data-qmove="1" title="Move down" aria-label="Move down"${i<n-1?"":" disabled"}>↓</button>`+
         `<button class="btn primary" data-qstart title="Start reading: moves it to Currently Reading">▶ Start</button></td></tr>`;}).join("")+
     `</tbody></table></div>`;
+  colToggle(host.querySelector("table"),"queue");
   host.querySelectorAll("tr[data-qrow]").forEach(tr=>{const id=tr.dataset.qrow;
     tr.onclick=e=>{if(e.target.closest("a"))return;   // a link in the notes opens on its own
       const b=e.target.closest("button");

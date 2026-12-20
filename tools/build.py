@@ -5,7 +5,7 @@
     python3 tools/build.py --install    ...then install the same file as the Mac app's "Reading List.html"
 
 Sources: src/index.html is the page, with @@TOKENS@@ for the parts kept in their own files:
-src/styles.css, src/app.js (which pulls in src/tiles.js, src/profile.js and src/queue.js at their /*@include …*/ markers), src/icon.png,
+src/styles.css, src/app.js (which pulls in src/tiles.js, src/profile.js, src/queue.js and src/columns.js at their /*@include …*/ markers), src/icon.png,
 data/demo-library.json (the starter library) and data/word-model-training.json.
 
 The Mac app ignores the starter library (it always reads library.json), so the web app and the Mac app
@@ -34,7 +34,7 @@ def fail(msg):
 def build():
     page = read("src/index.html")
     js = read("src/app.js")
-    for part in ("tiles.js", "profile.js", "queue.js"):
+    for part in ("tiles.js", "profile.js", "queue.js", "columns.js"):
         marker = f"/*@include {part}*/"
         if js.count(marker) != 1: fail(f"src/app.js must include {part} exactly once")
         js = js.replace(marker, read(f"src/{part}"))
