@@ -1232,20 +1232,20 @@ function dashCtx(){
 function buildBooksYear(id,ctx){
   const ys=ctx.allYears, groups=ys.map(y=>ctx.all.filter(b=>b.year===y));
   return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data:groups.map(g=>g.length),backgroundColor:ctx.C.blue,borderRadius:5,_books:groups}]},
-    options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,
+    options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
       plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink")}},
       scales:{x:ctx.axis,y:ctx.valAxis}},
-    plugins:[barLabels]});
+    plugins:[barLabels,barRowClicks]});
 }
 function buildWordsYear(id,ctx){
   const ys=ctx.allYears, groups=ys.map(y=>ctx.all.filter(b=>b.year===y));
   const data=groups.map(g=>g.reduce((s,b)=>s+wordsOf(b),0));
   return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data,backgroundColor:ctx.C.mauve,borderRadius:5,_books:groups}]},
-    options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,
+    options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
       plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink"),fmt:fmtK},
         tooltip:{callbacks:{label:c=>fmt(c.parsed.y)+" words"}}},
       scales:{x:ctx.axis,y:ctx.valAxis}},
-    plugins:[barLabels]});
+    plugins:[barLabels,barRowClicks]});
 }
 // Draws labels for inner genres (all) and the N largest subgenres (outer), with a halo for legibility.
 const sunburstLabels={
@@ -1305,9 +1305,27 @@ const barLabels={
   }
 };
 // Click a bar → floating list of the books in that bucket (datasets carry _books aligned to labels).
+// In a bar chart, anywhere in a bar's row or column counts, including its label, so thin bars are easy to hit.
+function barBooksTarget(e,els,chart){
+  if(els&&els.length)return els[0];
+  if(chart.config.type!=="bar"||!e)return null;
+  const horiz=chart.options.indexAxis==="y", sc=horiz?chart.scales.y:chart.scales.x;
+  if(!sc)return null;
+  const p=horiz?e.y:e.x, n=(chart.data.labels||[]).length;
+  if(horiz?(p<sc.top||p>sc.bottom):(p<sc.left||p>sc.right))return null;
+  const i=Math.round(sc.getValueForPixel(p));
+  return i>=0&&i<n?{datasetIndex:0,index:i}:null;
+}
+function barBooksHover(e,els,chart){
+  const c=chart&&chart.canvas;if(c)c.style.cursor=barBooksTarget(e,els,chart)?"pointer":"";
+}
+// Chart.js only reports clicks inside the plot area; this passes clicks and hovers on the axis labels through too.
+const barRowClicks={id:"barRowClicks",afterEvent(chart,args){
+  if(args.inChartArea)return;const e=args.event;
+  if(e.type==="click")barBooksOnClick(e,[],chart);else if(e.type==="mousemove")barBooksHover(e,[],chart);}};
 function barBooksOnClick(e,els,chart){
-  if(!els||!els.length)return;
-  const el=els[0], ds=chart.data.datasets[el.datasetIndex];
+  const el=barBooksTarget(e,els,chart);if(!el)return;
+  const ds=chart.data.datasets[el.datasetIndex];
   const books=(ds&&ds._books&&ds._books[el.index])||[];
   const label=(ds&&ds._labels&&ds._labels[el.index])||(chart.data.labels&&chart.data.labels[el.index])||"";
   showBarBooks(String(label), books);
@@ -1340,7 +1358,7 @@ function buildGenre(id,ctx){
   return new Chart(id,{type:"doughnut",data:{labels:outerLabels,datasets:[
       {data:[ficTot,nonTot],backgroundColor:[catColor("Fiction"),catColor("Nonfiction")],borderColor:cssVar("--ink"),borderWidth:0.5,weight:0.7,_labels:["Fiction","Nonfiction"],_books:innerBooks},
       {data:outerData,backgroundColor:outerColors,borderColor:cssVar("--ink"),borderWidth:0.5,weight:1.1,_labels:outerLabels,_books:outerBooks}]},
-    options:{maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,plugins:{legend:{display:false},
+    options:{maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,onHover:barBooksHover,plugins:{legend:{display:false},
       sunburstLabels:{ink:ink,pill:hexToRgba(ctx.panel,0.78)},
       tooltip:{callbacks:{title:cs=>{const c=cs[0];if(!c)return "";const ds=c.dataset;return (ds._labels&&ds._labels[c.dataIndex])||c.label||"";},
         label:c=>{const ds=c.dataset,tot=ds.data.reduce((a,b)=>a+b,0);return ` ${fmt(c.parsed)} book${c.parsed===1?"":"s"} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}}}},
@@ -1352,7 +1370,7 @@ function buildGender(id,ctx){
   const ink=cssVar("--ink");
   return new Chart(id,{type:"doughnut",data:{labels:genders.map(p=>p[0]),
     datasets:[{data:genders.map(p=>p[1].length),backgroundColor:genders.map(p=>catColor(p[0])),borderColor:ink,borderWidth:0.5,_labels:genders.map(p=>p[0]),_books:genders.map(p=>p[1])}]},
-    options:{maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,plugins:{legend:{display:false},
+    options:{maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,onHover:barBooksHover,plugins:{legend:{display:false},
       wedgeLabels:{ink:ink,pill:hexToRgba(ctx.panel,0.78)},
       tooltip:{callbacks:{title:cs=>{const c=cs[0];if(!c)return "";const ds=c.dataset;return (ds._labels&&ds._labels[c.dataIndex])||c.label||"";},
         label:c=>{const ds=c.dataset,tot=ds.data.reduce((a,b)=>a+b,0);return ` ${fmt(c.parsed)} book${c.parsed===1?"":"s"} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}}}},
@@ -1362,20 +1380,20 @@ function buildRegion(id,ctx){
   const pairs=REGIONS.map(r=>[r,ctx.list.filter(b=>b.region===r)]).filter(p=>p[1].length).sort((a,b)=>b[1].length-a[1].length);
   return new Chart(id,{type:"bar",data:{labels:pairs.map(p=>p[0]),
     datasets:[{data:pairs.map(p=>p[1].length),backgroundColor:pairs.map(p=>catColor(p[0])),borderRadius:5,_books:pairs.map(p=>p[1])}]},
-    options:{indexAxis:"y",maintainAspectRatio:false,layout:{padding:{right:40}},onClick:barBooksOnClick,
+    options:{indexAxis:"y",maintainAspectRatio:false,layout:{padding:{right:40}},onClick:barBooksOnClick,onHover:barBooksHover,
       plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink")}},
       scales:{x:ctx.valAxis,y:wrapYAxis(ctx)}},
-    plugins:[barLabels]});
+    plugins:[barLabels,barRowClicks]});
 }
 function buildSub(id,ctx){
   const m={};ctx.list.forEach(b=>{if(b.subgenre)(m[b.subgenre]=m[b.subgenre]||[]).push(b);});
   const pairs=Object.entries(m).sort((a,b)=>b[1].length-a[1].length).slice(0,8);
   return new Chart(id,{type:"bar",data:{labels:pairs.map(p=>p[0]),
     datasets:[{data:pairs.map(p=>p[1].length),backgroundColor:pairs.map(p=>catColor(p[0])),borderRadius:5,_books:pairs.map(p=>p[1])}]},
-    options:{indexAxis:"y",maintainAspectRatio:false,layout:{padding:{right:40}},onClick:barBooksOnClick,
+    options:{indexAxis:"y",maintainAspectRatio:false,layout:{padding:{right:40}},onClick:barBooksOnClick,onHover:barBooksHover,
       plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink")}},
       scales:{x:ctx.valAxis,y:wrapYAxis(ctx)}},
-    plugins:[barLabels]});
+    plugins:[barLabels,barRowClicks]});
 }
 
 /*@include tiles.js*/
