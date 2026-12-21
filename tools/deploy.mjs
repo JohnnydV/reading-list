@@ -31,9 +31,7 @@ if (existsSync(LIVE)) {
   console.log("backed up  " + bak.replace(ICLOUD + "/", ""));
 }
 copyFileSync(built.app.path, LIVE);
-mkdirSync(join(ICLOUD, "web"), { recursive: true });
-copyFileSync(built.web.path, join(ICLOUD, "web/index.html"));
-copyFileSync(built.demo.path, join(ICLOUD, "web/demo.html"));
+// The hosted site (dist/web) is published by GitHub Actions on push, not copied to iCloud.
 writeFileSync(STATE, JSON.stringify({ liveSha: sha(LIVE), deployedAt: new Date().toISOString() }, null, 2) + "\n");
-console.log(`installed  Reading List.html (${(built.app.bytes / 1024).toFixed(0)} KB), web/index.html, web/demo.html`);
+console.log(`installed  Reading List.html (${(built.app.bytes / 1024).toFixed(0)} KB)`);
 console.log("Select Load latest in the app to use it.");

@@ -21,6 +21,7 @@
 {{include markup/body.html}}
 <script type="application/json" id="seed">{{include data/demo-library.json if demo}}</script>
 <script type="application/json" id="traindata">{{include data/gutenberg-sample.json}}</script>
+<script type="application/json" id="worldmap">{{include data/world-map.json}}</script>
 <script>
 {{include js/config-state.js}}
 {{include js/data.js}}
@@ -31,6 +32,7 @@
 {{include js/theme.js}}
 {{include js/dashboard.js}}
 {{include js/tiles.js}}
+{{include js/tiles-summary.js}}
 {{include js/tile-editing.js}}
 {{include js/profile.js}}
 {{include js/settings.js}}

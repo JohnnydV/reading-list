@@ -25,3 +25,10 @@ dist-ssr
 
 # Reading List
 .deploy-state.json
+
+# Personal libraries live in the iCloud "Reading List App" folder (library.json, Libraries/), never in this
+# public repo. These keep a stray copy out of git; the demo library (app/data/demo-library.json) is still included.
+library.json
+Libraries/
+libraries/
+*.library.json

@@ -5,8 +5,8 @@
 // this is built & installed, you never rebuild again for app changes — just update
 // Reading List.html in the iCloud folder and reopen (or hit ↻ Load latest) in the app.
 //
-// The canonical copy of this file is tools/lib.rs in the iCloud folder; the
-// "Build Mac App.command" script copies it over src-tauri/src/lib.rs before building.
+// This file (in the reading-list repo) is the only copy. Rebuild the shell with
+// `npm run tauri build -- --bundles app` and copy the .app to /Applications.
 //
 // Data-safety rules enforced here (the app's JS can't bypass them):
 //   • Every write is atomic (temp file + rename), so a crash or iCloud hiccup mid-save

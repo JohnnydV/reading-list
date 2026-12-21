@@ -738,3 +738,20 @@ td,.ytable td{font-size:14px;font-weight:300}
 .wetym{font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.5}
 .wcredit{font-size:12px;margin:-4px 0 14px}
 .wordsrc .muted{font-size:12.5px}
+
+/* summary tiles: table and world map */
+.gtable td:first-child{white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.gtable tr.clickable{cursor:pointer} .gtable tr.clickable:hover td{background:var(--surface0)}
+.gtable .num{text-align:right;font-variant-numeric:tabular-nums}
+.gdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
+.wmap{position:absolute;inset:0;display:flex;flex-direction:column}
+.wmap svg{flex:1;min-height:0;width:100%}
+.wmap path{stroke:var(--panel);stroke-width:.6;stroke-linejoin:round}
+.wmap path.has{cursor:pointer} .wmap path:hover{stroke:var(--ink);stroke-width:1}
+.wmap-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:11.5px;color:var(--muted);padding-top:4px}
+.wmap-leg{display:inline-flex;align-items:center;gap:6px}
+.wmap-ramp{display:inline-block;width:90px;height:8px;border-radius:4px}
+.wmap-off .plink{font-size:11.5px}
+.wmap-tip{position:absolute;pointer-events:none;background:var(--crust);color:var(--ink);border:1px solid var(--surface1);border-radius:7px;padding:5px 9px;font-size:12px;line-height:1.4;box-shadow:var(--shadow);z-index:5;white-space:nowrap}
+.dash-editing .wmap{pointer-events:none}
+.wbody>.colhost{flex:1;min-height:0}   /* a tile table with a column picker: let its scroll area fill the tile */
