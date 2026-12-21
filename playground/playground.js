@@ -242,10 +242,14 @@
   const FONTS = ["-apple-system, BlinkMacSystemFont, sans-serif", "ui-serif, Georgia, serif", "Georgia", "Iowan Old Style", "Charter", "Palatino",
     "Baskerville", "Hoefler Text", "Avenir Next", "Helvetica Neue", "Gill Sans", "Optima", "Futura", "ui-rounded, -apple-system, sans-serif", "ui-monospace, Menlo, monospace"];
   const SW = ["--ink", "--muted", "--accent", "--accent-d", "--panel", "--bg", "--chip", "--surface0", "--surface1", "--good", "--warn", "--red", "--mauve", "--yellow", "transparent"];
+  // plain names for values whose CSS word doesn't say what it does
+  const NICE = { "font-style": { normal: "upright", italic: "italic" },
+    "text-transform": { none: "as written", uppercase: "ALL CAPS", lowercase: "all lowercase", capitalize: "First Letter Of Each Word" } };
+  const nice = (k, v) => (NICE[k] && NICE[k][v]) || v;
   const GROUPS = [
     ["Type", [["font-family", "Font", "font"], ["font-size", "Size", "len", 8, 64, 0.5, "px"], ["font-weight", "Weight", "pick", ["300", "400", "500", "600", "700", "800"]],
-      ["font-style", "Style", "pick", ["normal", "italic"]], ["letter-spacing", "Letter spacing", "len", -0.1, 0.3, 0.005, "em"], ["line-height", "Line height", "num", 0.8, 2.4, 0.05],
-      ["text-transform", "Case", "pick", ["none", "uppercase", "lowercase", "capitalize"]], ["text-align", "Align", "pick", ["left", "center", "right"]], ["color", "Color", "color"]]],
+      ["font-style", "Italic", "pick", ["normal", "italic"]], ["letter-spacing", "Letter spacing", "len", -0.1, 0.3, 0.005, "em"], ["line-height", "Line height", "num", 0.8, 2.4, 0.05],
+      ["text-transform", "Capitals", "pick", ["none", "uppercase", "lowercase", "capitalize"]], ["text-align", "Align", "pick", ["left", "center", "right"]], ["color", "Color", "color"]]],
     ["Box", [["background", "Background", "color"], ["padding", "Padding", "text"], ["margin", "Margin", "text"], ["border", "Border", "text"],
       ["border-radius", "Corner radius", "len", 0, 40, 1, "px"], ["box-shadow", "Shadow", "text"], ["opacity", "Opacity", "num", 0, 1, 0.05]]],
     ["Size and layout", [["width", "Width", "text"], ["height", "Height", "text"], ["display", "Display", "pick", ["block", "inline-block", "inline-flex", "flex", "grid", "none"]],
@@ -269,7 +273,7 @@
         const n = parseFloat(set ? v : (rel ? (parseFloat(cur) / parseFloat(cs.fontSize)).toFixed(3) : cur)) || 0;
         ctl = `<input type="range" min="${a}" max="${b}" step="${step}" value="${n}" data-k="${k}" data-unit="${unit || ""}"><input type="text" value="${escA(v)}" placeholder="${escA(cur)}" data-k="${k}">`;
       } else if (type === "pick") {
-        ctl = `<select data-k="${k}"><option value="">${escA(cur)} (now)</option>${a.map((o) => `<option${o === v ? " selected" : ""}>${o}</option>`).join("")}</select>`;
+        ctl = `<select data-k="${k}"><option value="">${escA(nice(k, cur))} (now)</option>${a.map((o) => `<option value="${o}"${o === v ? " selected" : ""}>${escA(nice(k, o))}</option>`).join("")}</select>`;
       } else if (type === "color") {
         ctl = `<input type="color" value="${toHex(set ? resolveVar(v) : cur)}" data-k="${k}"><input type="text" value="${escA(v)}" placeholder="${escA(cur)}" data-k="${k}">`;
       } else if (type === "font") {
