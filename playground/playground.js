@@ -79,8 +79,16 @@
     }
     return "body > " + parts.join(" > ");
   }
+  // own() plus :not(.x) for every class that look-alikes carry and this one doesn't, so "All like it" means
+  // exactly these classes: a .btn.sm button doesn't also catch .btn.sm.ghost
+  function exact(el) {
+    const me = own(el), mine = new Set(cls(el)), extra = new Set();
+    let found = []; try { found = [...el.ownerDocument.querySelectorAll(me)]; } catch (e) {}
+    for (const x of found) for (const c of cls(x)) if (!mine.has(c)) extra.add(c);
+    return me + [...extra].map((c) => `:not(.${esc(c)})`).join("");
+  }
   function likeSel(el) {
-    const me = own(el), par = el.parentElement;
+    const me = exact(el), par = el.parentElement;
     if (cls(el).length || !par || par === el.ownerDocument.body) return me;
     return (par.id ? "#" + esc(par.id) : own(par)) + " > " + me;
   }
