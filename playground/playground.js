@@ -75,7 +75,7 @@
     if (body.length) out.push(`body{${body.join(";")}}`);
     if (g.headFont) out.push(`h1,h2,h3{font-family:${FONT_STACK(g.headFont)} !important}`);
     for (const [sel, props] of Object.entries(S.rules)) {
-      const d = Object.entries(props).map(([k, v]) => `${k}:${k === "font-family" ? FONT_STACK(v) : v} !important`);
+      const d = Object.entries(props).map(([k, v]) => `${k}:${k === "font-family" ? FONT_STACK(v) : k === "text-transform" && v === "title" ? "none" : v} !important`);
       if (d.length) out.push(`${sel}{${d.join(";")}}`);
     }
     return out.join("\n");
@@ -86,6 +86,52 @@
     if (!st) { st = doc.createElement("style"); st.id = "pg-style"; doc.head.appendChild(st); }
     st.textContent = cssText();
     if (S.globals.theme) doc.documentElement.setAttribute("data-theme", S.globals.theme);
+  }
+  /* ---------- smart Title Case (Chicago-style rules; CSS has no such option) ---------- */
+  // lowercase unless first, last, or right after a colon/dash: articles, coordinating conjunctions, short prepositions, "to", "as"
+  const MINOR = new Set(("a an the and but or nor for so yet as at by in of off on per to up via vs vs. v. " +
+    "from into onto upon with over than till like near past versus").split(" "));
+  function titleCase(s) {
+    const words = [...s.matchAll(/[A-Za-z\u00C0-\u024F'’.]+(?:-[A-Za-z\u00C0-\u024F'’.]+)*/g)];
+    if (!words.length) return s;
+    const shouting = s === s.toUpperCase() && /[A-Z]{2}/.test(s);   // text typed in all caps: treat as lowercase first
+    const out = s.split("");
+    const cap = (w) => w.charAt(0).toUpperCase().length === 1 ? w.charAt(0).toUpperCase() + w.slice(1) : w;
+    words.forEach((m, i) => {
+      let w = shouting ? m[0].toLowerCase() : m[0];
+      const before = s.slice(0, m.index).trimEnd(), first = i === 0 || /[:—–?!·|]$|\s-$/.test(before), last = i === words.length - 1;
+      const fix = (part, edge) => {
+        if (/[A-Z]/.test(part.slice(1)) || /^[A-Z]{2,}$/.test(part)) return part;   // iCloud, McCarthy, USA: leave as written
+        if (!edge && MINOR.has(part.toLowerCase())) return part.toLowerCase();
+        return cap(part);
+      };
+      // hyphenated words: each part follows the rules (State-of-the-Art), the first part always capitalized
+      w = w.split("-").map((p, j) => fix(p, j === 0 ? (first || last) : false)).join("-");
+      if (w.length === m[0].length) for (let k = 0; k < w.length; k++) out[m.index + k] = w[k];
+    });
+    return out.join("");
+  }
+  const TITLED = new WeakMap(), titledNodes = new Set();   // text node -> {orig, out}, so turning it off restores the exact text
+  function applyTitleCase(doc) {
+    for (const n of titledNodes) {   // put back what we changed (only if the app hasn't replaced it since)
+      const r = TITLED.get(n); titledNodes.delete(n);
+      if (r && n.isConnected && n.data === r.out) n.data = r.orig;
+    }
+    for (const [sel, p] of Object.entries(S.rules)) {
+      if (p["text-transform"] !== "title") continue;
+      let els = []; try { els = [...doc.querySelectorAll(sel)]; } catch { continue; }
+      for (const el of els) {
+        const nodes = []; const tw = doc.createTreeWalker(el, 4);
+        while (tw.nextNode()) if (!tw.currentNode.parentElement.closest("[data-pg-ui],script,style")) nodes.push(tw.currentNode);
+        const all = nodes.map((n) => n.data).join(""), tc = titleCase(all);
+        if (tc === all) continue;
+        let at = 0;
+        for (const n of nodes) {   // the whole element is one title, so "first" and "last" word span its inner parts
+          const piece = tc.slice(at, at + n.data.length); at += n.data.length;
+          if (piece !== n.data) { TITLED.set(n, { orig: n.data, out: piece }); titledNodes.add(n); n.data = piece; }
+        }
+      }
+    }
   }
   function directText(el) { return [...el.childNodes].find((n) => n.nodeType === 3 && n.data.trim()); }
   function applyOps() {
@@ -113,6 +159,7 @@
         } else { const n = doc.querySelector(`[data-pg-insert="${o.id}"]`); if (n.textContent !== o.text) n.textContent = o.text; }
       }
     }
+    applyTitleCase(doc);
     observer && observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
   }
   function applyAll() { applyStyles(); applyOps(); drawBoxes(); }
@@ -249,12 +296,12 @@
   const SW = ["--ink", "--muted", "--accent", "--accent-d", "--panel", "--bg", "--chip", "--surface0", "--surface1", "--good", "--warn", "--red", "--mauve", "--yellow", "transparent"];
   // plain names for values whose CSS word doesn't say what it does
   const NICE = { "font-style": { normal: "upright", italic: "italic" },
-    "text-transform": { none: "as written", uppercase: "ALL CAPS", lowercase: "all lowercase", capitalize: "First Letter Of Each Word" } };
+    "text-transform": { none: "as written", uppercase: "ALL CAPS", lowercase: "all lowercase", capitalize: "First Letter Of Each Word", title: "Title Case (smart)" } };
   const nice = (k, v) => (NICE[k] && NICE[k][v]) || v;
   const GROUPS = [
     ["Type", [["font-family", "Font", "font"], ["font-size", "Size", "len", 8, 64, 0.5, "px"], ["font-weight", "Weight", "pick", ["300", "400", "500", "600", "700", "800"]],
       ["font-style", "Italic", "pick", ["normal", "italic"]], ["letter-spacing", "Letter spacing", "len", -0.1, 0.3, 0.005, "em"], ["line-height", "Line height", "num", 0.8, 2.4, 0.05],
-      ["text-transform", "Capitals", "pick", ["none", "uppercase", "lowercase", "capitalize"]], ["text-align", "Align", "pick", ["left", "center", "right"]], ["color", "Color", "color"]]],
+      ["text-transform", "Capitals", "pick", ["none", "uppercase", "lowercase", "capitalize", "title"]], ["text-align", "Align", "pick", ["left", "center", "right"]], ["color", "Color", "color"]]],
     ["Box", [["background", "Background", "color"], ["padding", "Padding", "text"], ["margin", "Margin", "text"], ["border", "Border", "text"],
       ["border-radius", "Corner radius", "len", 0, 40, 1, "px"], ["box-shadow", "Shadow", "text"], ["opacity", "Opacity", "num", 0, 1, 0.05]]],
     ["Size and layout", [["width", "Width", "text"], ["height", "Height", "text"], ["display", "Display", "pick", ["block", "inline-block", "inline-flex", "flex", "grid", "none"]],
@@ -264,7 +311,7 @@
   function setProp(sel, k, v, render) {
     if (v === "" || v == null) { if (S.rules[sel]) { delete S.rules[sel][k]; if (!Object.keys(S.rules[sel]).length) delete S.rules[sel]; } }
     else { (S.rules[sel] = S.rules[sel] || {})[k] = v; if (SEL) S.labels[sel] = S.labels[sel] || (scopeAll() ? "all " + likeSel(SEL) : describe(SEL)); }
-    save(); applyStyles(); drawBoxes(); renderChanges(); if (render) renderProps();
+    save(); applyStyles(); if (k === "text-transform") applyOps(); drawBoxes(); renderChanges(); if (render) renderProps();
   }
   const escA = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   function renderProps() {
@@ -353,7 +400,7 @@
     for (const k of Object.keys(gl)) if (g[k]) items.push({ what: `${gl[k]}: ${g[k]}${k === "baseSize" ? "px" : ""}`, where: "whole app", undo: () => { delete S.globals[k]; } });
     for (const [k, v] of Object.entries(S.vars)) items.push({ what: `${k}: ${v}`, where: "shared setting", undo: () => { delete S.vars[k]; } });
     for (const [sel, p] of Object.entries(S.rules)) for (const [k, v] of Object.entries(p))
-      items.push({ what: k === "display" && v === "none" ? "Hidden" : `${k}: ${v}`, where: (S.labels[sel] ? S.labels[sel] + " · " : "") + sel, undo: () => { delete S.rules[sel][k]; if (!Object.keys(S.rules[sel]).length) delete S.rules[sel]; } });
+      items.push({ what: k === "display" && v === "none" ? "Hidden" : k === "text-transform" ? `Capitals: ${nice(k, v)}` : `${k}: ${v}`, where: (S.labels[sel] ? S.labels[sel] + " · " : "") + sel, undo: () => { delete S.rules[sel][k]; if (!Object.keys(S.rules[sel]).length) delete S.rules[sel]; } });
     S.ops.forEach((o) => {
       const rm = () => { S.ops = S.ops.filter((x) => x !== o); if (o.type === "insert") { const n = D().querySelector(`[data-pg-insert="${o.id}"]`); if (n) n.remove(); } };
       if (o.type === "text") items.push({ what: `Text: “${o.from}” → “${o.text}”`, where: (o.all ? "all " : "") + o.sel, undo: rm });
@@ -388,7 +435,8 @@
       L.push("Styles (selector, with what it was set on)", "```css");
       for (const [sel, p] of rules) {
         if (S.labels[sel]) L.push(`/* ${S.labels[sel]} */`);
-        L.push(`${sel} {`, ...Object.entries(p).map(([k, v]) => `  ${k}: ${v};`), "}");
+        L.push(`${sel} {`, ...Object.entries(p).map(([k, v]) => k === "text-transform" && v === "title"
+          ? `  text-transform: none;  /* + smart Title Case on the words themselves (CSS can't do it) */` : `  ${k}: ${v};`), "}");
       }
       L.push("```", "");
     }
