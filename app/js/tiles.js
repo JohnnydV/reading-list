@@ -158,7 +158,7 @@ const WIDGETS={
     title:o=>`Estimate error by ${(ERR_GROUPS.find(g=>g.k===(o&&o.groupBy))||ERR_GROUPS[0]).label.toLowerCase()}`,render:renderModelErr},
   modelShare:{name:"Library vs Project Gutenberg historical sample",desc:"Genre, gender or region mix compared with the Project Gutenberg historical sample",
     size:[2,2],defOpts:{compare:"genre",legend:"show"},opts:[{k:"compare",label:"Compare",choices:[["genre","Genre"],["gender","Author gender"],["region","Region"]]},LEGEND_OPT],catColors:true,
-    title:o=>`${SHARE_NAME[o.compare]||"Genre mix"}: library vs Project Gutenberg sample`,render:renderModelShare},
+    title:o=>`${SHARE_NAME[o.compare]||"Genre mix"}: ${escapeHtml(LIB_NAME||"My Library")} vs Project Gutenberg sample`,render:renderModelShare},
 };
 const WIDGET_GROUPS={reading:"Reading",model:"Word-count model"};
 const NEW_WIDGETS=["waffle","yearVsAvg","hlBooks"];   // appended once when the old per-device layout is migrated
@@ -330,18 +330,21 @@ function flashTile(id){const c=document.querySelector(`#dashCharts [data-wid="${
 window.addEventListener("resize",()=>{clearTimeout(dashResizeT);dashResizeT=setTimeout(()=>{if(isBoardView())renderDashboard();},250);});
 
 /* --- dashboard pages: a tab per page; in Edit layout the current one can be renamed, removed or moved --- */
+const MAX_TABS=50, TAB_COLS=10;   // up to 5 rows of 10
 function renderDashTabs(){
   const r=dashRoot(),cur=curTabIdx(),host=document.getElementById("dashTabs");
   if(r.pages.length<2&&!DASH_EDIT){host.hidden=true;host.innerHTML="";return;}
   host.hidden=false;
-  host.innerHTML=r.pages.map((p,i)=>`<button class="tab${i===cur?" on":""}" data-tab="${p.id}"${i===cur?' aria-current="page"':""}>${escapeHtml(p.name)}</button>`).join("")+
+  const full=r.pages.length>=MAX_TABS;
+  host.innerHTML=`<div class="tabgrid" style="--tabcols:${Math.min(TAB_COLS,r.pages.length)}">`+
+    r.pages.map((p,i)=>`<button class="tab${i===cur?" on":""}" data-tab="${p.id}"${i===cur?' aria-current="page"':""} title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</button>`).join("")+`</div>`+
     (DASH_EDIT?`<span class="tab-tools">`+
       `<button class="tab-act" data-tabact="rename" title="Rename this tab">Rename</button>`+
       (r.pages.length>1?`<button class="tab-act" data-tabact="left" title="Move this tab left"${cur===0?" disabled":""}>‹</button>`+
         `<button class="tab-act" data-tabact="right" title="Move this tab right"${cur===r.pages.length-1?" disabled":""}>›</button>`+
         `<button class="tab-act" data-tabact="remove" title="Remove this tab">Remove Tab</button>`:"")+
       `</span>`:"")+
-    `<button class="tab tab-add" data-tabact="add" title="Add a tab">+ New Tab</button>`;
+    `<button class="tab tab-add${full?" full":""}" data-tabact="add" title="${full?`${BOARD_INFO[BOARD].name} holds up to ${MAX_TABS} Tabs`:"Add a tab"}" aria-disabled="${full}">+ New Tab</button>`;
 }
 function renameTab(){
   const p=getDash(),btn=document.querySelector(`#dashTabs [data-tab="${p.id}"]`);if(!btn)return;
@@ -354,14 +357,18 @@ function renameTab(){
 // Drag a Tab to reorder it, like the Pages above (pointer events: HTML5 drag-and-drop is unreliable in the Mac app).
 let tabDragMoved=false;
 (function initTabDrag(){
-  const host=document.getElementById("dashTabs");let dragEl=null,startX=0,dragging=false;
+  const host=document.getElementById("dashTabs");let dragEl=null,startX=0,startY=0,dragging=false;
   const tabs=()=>[...host.querySelectorAll("[data-tab]")];
   function onMove(e){
     if(!dragEl)return;
-    if(!dragging){if(Math.abs(e.clientX-startX)<5)return;dragging=true;tabDragMoved=true;
+    if(!dragging){if(Math.hypot(e.clientX-startX,e.clientY-startY)<5)return;dragging=true;tabDragMoved=true;
       dragEl.classList.add("page-dragging");document.body.style.userSelect="none";}
-    const target=tabs().filter(t=>t!==dragEl).find(t=>{const r=t.getBoundingClientRect();return e.clientX<r.left+r.width/2;});
-    host.insertBefore(dragEl,target||host.querySelector(".tab-tools,.tab-add"));e.preventDefault();
+    // the grid wraps, so drop next to the nearest tab: before it if the pointer is on its left half, else after it
+    let best=null,bd=Infinity;tabs().filter(t=>t!==dragEl).forEach(t=>{const r=t.getBoundingClientRect();
+      const d=Math.hypot(e.clientX-(r.left+r.width/2),(e.clientY-(r.top+r.height/2))*2);if(d<bd){bd=d;best=t;}});
+    if(best){const r=best.getBoundingClientRect(),after=e.clientX>r.left+r.width/2;
+      best.parentElement.insertBefore(dragEl,after?best.nextSibling:best);}
+    e.preventDefault();
   }
   function onUp(){
     document.removeEventListener("pointermove",onMove);document.removeEventListener("pointerup",onUp);
@@ -374,7 +381,7 @@ let tabDragMoved=false;
   }
   host.addEventListener("pointerdown",e=>{const t=e.target.closest("[data-tab]");
     if(!t||e.button!==0||tabs().length<2)return;
-    dragEl=t;startX=e.clientX;dragging=false;
+    dragEl=t;startX=e.clientX;startY=e.clientY;dragging=false;
     document.addEventListener("pointermove",onMove);document.addEventListener("pointerup",onUp);});
   host.addEventListener("click",e=>{if(tabDragMoved){e.stopPropagation();e.preventDefault();}},true);   // a drag isn't a click
 })();
@@ -383,6 +390,7 @@ let tabDragMoved=false;
     const r=dashRoot(),pg=e.target.closest("[data-tab]");
     if(pg){if(pg.dataset.tab!==getDash().id){setTab(pg.dataset.tab);renderDashboard();}return;}
     const a=e.target.closest("[data-tabact]");if(!a)return;const i=curTabIdx();
+    if(a.dataset.tabact==="add"&&r.pages.length>=MAX_TABS){toast(`${BOARD_INFO[BOARD].name} holds up to ${MAX_TABS} Tabs`);return;}
     if(a.dataset.tabact==="add"){const p={id:pid(),name:`Tab ${r.pages.length+1}`,widgets:[]};r.pages.push(p);setTab(p.id);
       DASH_EDIT=true;saveDash();renderDashboard();renameTab();}
     else if(a.dataset.tabact==="rename")renameTab();
@@ -594,7 +602,7 @@ function renderModelShare(el,inst){
     keys=keys.filter(k=>(mine[k]||0)+(train[k]||0)>0);}
   else{const RG=BASE_CATS.region;mine=pct(count(BOOKS.filter(b=>RG.includes(b.region)),b=>b.region,keys));train=pct(count(TRAIN_DATA.filter(t=>RG.includes(t.r)),t=>t.r,keys));}
   const ds=keys.map(k=>({label:k,backgroundColor:catColor(k),data:[mine[k]||0,train[k]||0],stack:"s",borderWidth:0.5,borderColor:segLine(),borderRadius:3,maxBarThickness:34}));
-  return new Chart(fillCanvas(el),{type:"bar",data:{labels:["Library","Project Gutenberg historical sample"],datasets:ds},
+  return new Chart(fillCanvas(el),{type:"bar",data:{labels:[LIB_NAME||"My Library","Project Gutenberg historical sample"],datasets:ds},
     options:{indexAxis:"y",maintainAspectRatio:false,
       scales:{x:{stacked:true,max:100,grid:{display:false},ticks:{color:mut,font:{size:LABEL_MIN},callback:v=>v+"%"}},
               y:{...wrapYAxis({axis:{grid:{display:false},ticks:{color:cssVar("--ink")}}},0.3),stacked:true}},

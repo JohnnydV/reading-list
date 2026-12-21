@@ -45,7 +45,7 @@ async function renameLibrary(v){
   if(!v||v===cur)return false;
   const st=document.getElementById("statusText");
   try{
-    LIB_NAME=v;updateBrand();touchData();
+    LIB_NAME=v;updateBrand();touchData();if(typeof isBoardView==="function"&&isBoardView())renderDashboard();
     const data=serialize();
     try{localStorage.setItem(LS_KEY,data);}catch(_){}     // isolate: a storage error must not block the file write
     if(isNative){
