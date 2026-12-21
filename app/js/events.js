@@ -153,7 +153,7 @@ function initPageDrag(){
     t.addEventListener("click",e=>{ if(pageDragMoved){e.stopPropagation();e.preventDefault();} },true);
   });
 }
-applyPageOrder(); applyPageNames(); initPageDrag();
+applyPageOrder(); applyPageNames(); applyPerennialStyle(); initPageDrag();
 // ---- swipe left/right to switch tabs (touch devices) ----
 function switchPageByOffset(dir){
   if(document.querySelector(".overlay.open"))return;        // don't switch while a modal is open
@@ -293,3 +293,6 @@ let tcQueued=false;
 new MutationObserver(()=>{if(tcQueued)return;tcQueued=true;requestAnimationFrame(()=>{tcQueued=false;titleCaseHeads();});})
   .observe(document.body,{childList:true,subtree:true});   // text edits made here are characterData, so this never loops
 titleCaseHeads();
+
+document.getElementById("perenHl").addEventListener("change",setPerennialStyle);
+document.getElementById("perenText").addEventListener("change",setPerennialStyle);

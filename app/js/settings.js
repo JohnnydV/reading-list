@@ -188,6 +188,15 @@ async function removeCategory(k,v){
   host.addEventListener("keydown",e=>{const inp=e.target.closest("[data-cadd]");
     if(inp&&e.key==="Enter"){e.preventDefault();addCategory(inp.dataset.cadd,inp.value);}});
 })();
+// Perennial titles: highlight yellow (default), theme accent or none; text standard (default) or bold. Saved per library.
+function perennialStyle(){const p=LIB_SET.perennialStyle||{};return {highlight:p.highlight||"yellow",bold:!!p.bold};}
+function applyPerennialStyle(){const p=perennialStyle(),c=document.documentElement.classList;
+  c.toggle("peren-accent",p.highlight==="accent");c.toggle("peren-nohl",p.highlight==="none");c.toggle("peren-bold",p.bold);
+  const h=document.getElementById("perenHl"),t=document.getElementById("perenText");
+  if(h)h.value=p.highlight;if(t)t.value=p.bold?"bold":"standard";}
+function setPerennialStyle(){const h=document.getElementById("perenHl").value,b=document.getElementById("perenText").value==="bold";
+  const p={};if(h!=="yellow")p.highlight=h;if(b)p.bold=true;
+  setLibSet("perennialStyle",Object.keys(p).length?p:null);applyPerennialStyle();saveDash();}
 function renderCatColorList(){
   const chip=name=>`<button class="catchip ${catSel===name?'sel':''}" data-cat="${name}">
        <span class="sw" style="background:${catColor(name)}"></span>${escapeHtml(name)}</button>`;

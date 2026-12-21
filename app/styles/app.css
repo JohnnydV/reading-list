@@ -349,6 +349,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.perennial-row td{background:color-mix(in srgb, var(--yellow) 13%, transparent)}
 tr.perennial-row:hover td{background:color-mix(in srgb, var(--yellow) 20%, transparent)}
 tr.perennial-row td.title{box-shadow:inset 3px 0 0 var(--yellow)}
+.peren-accent tr.perennial-row td{background:color-mix(in srgb, var(--accent) 13%, transparent)}
+.peren-accent tr.perennial-row:hover td{background:color-mix(in srgb, var(--accent) 20%, transparent)}
+.peren-accent tr.perennial-row td.title{box-shadow:inset 3px 0 0 var(--accent)}
+.peren-nohl tr.perennial-row td{background:transparent}
+.peren-nohl tr.perennial-row:hover td{background:transparent}
+.peren-nohl tr.perennial-row td.title{box-shadow:none}
 .floatwin-grip{position:absolute;right:2px;bottom:2px;width:18px;height:18px;cursor:nwse-resize;z-index:4;
   background:linear-gradient(135deg,transparent 0 45%,var(--surface1) 45% 55%,transparent 55% 70%,var(--surface1) 70% 80%,transparent 80%)}
 /* Native pop-out window (Mac app): show only the highlights, fill the OS window */
@@ -636,3 +642,7 @@ td,.ytable td{font-size:14px;font-weight:300}
 .wq-acts [data-hlnext]{background:var(--muted);border-color:var(--muted);color:var(--panel)}
 .wq-acts [data-hlnext]:hover{background:var(--ink);border-color:var(--ink)}
 .wq-acts .hl-fav{margin:0 0 0 auto}
+
+/* Perennial titles set to Bold (Settings › Colors); after the design pass so it wins over td weight 300 */
+.peren-bold tr.perennial-row td{font-weight:600}
+.peren-bold tr.perennial-row td.title{font-weight:800}

@@ -115,10 +115,11 @@ function fileSettings(){const s={};
   if(LIB_SET.hiddenColumns&&Object.keys(LIB_SET.hiddenColumns).length)s.hiddenColumns=LIB_SET.hiddenColumns;
   if(Array.isArray(LIB_SET.featuresOff)&&LIB_SET.featuresOff.length)s.featuresOff=LIB_SET.featuresOff;
   if(LIB_SET.pageNames&&Object.keys(LIB_SET.pageNames).length)s.pageNames=LIB_SET.pageNames;
+  if(LIB_SET.perennialStyle)s.perennialStyle=LIB_SET.perennialStyle;
   return Object.keys(s).length?s:undefined;}
 // A library's settings replace the current ones (anything it leaves out is back to built-in).
 function applyFileSettings(s){
-  try{LIB_SET=readSettings(s);applyPageOrder();applyPageNames();applyFeatures();}
+  try{LIB_SET=readSettings(s);applyPageOrder();applyPageNames();applyFeatures();applyPerennialStyle();}
   catch(e){}}   // a settings problem must never block loading the library
 
 async function persist(){
