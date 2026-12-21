@@ -5,7 +5,7 @@
 // without a label (like the Reading List's buttons), always shows.
 // Bookshelf, Currently Reading and the Perennial Shelf share the Bookshelf's columns and these defaults.
 const BOOK_COLS_HIDDEN=["Subgenre","Author gender","Country of origin","Region of origin","Tags","Published","Days"];
-const COL_DEFAULT_HIDDEN={library:BOOK_COLS_HIDDEN,reading:BOOK_COLS_HIDDEN,perennial:BOOK_COLS_HIDDEN,queue:["Published","Notes","Added"]};
+const COL_DEFAULT_HIDDEN={library:BOOK_COLS_HIDDEN,reading:["Subgenre","Author gender","Country of origin","Tags","Published","Days","Status"],perennial:BOOK_COLS_HIDDEN,queue:["Published","Notes","Added"]};
 function hiddenColsAll(){return {...(LIB_SET.hiddenColumns||{})};}
 function hiddenColsFor(key){const o=hiddenColsAll();return new Set(Array.isArray(o[key])?o[key]:(COL_DEFAULT_HIDDEN[key]||[]));}
 function colHeads(table){
