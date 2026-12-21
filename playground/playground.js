@@ -1,0 +1,410 @@
+/* Reading List design playground.
+   The app runs in the frame (same origin), so this script reads and changes its page directly.
+   Changes are kept as data and re-applied after every app reload and re-render:
+     S.rules   {selector: {css-property: value}}  → one <style> in the app
+     S.ops     [{type:"text"|"move"|"insert", ...}] → DOM changes
+     S.globals {theme, bodyFont, headFont, baseSize, lineHeight}
+     S.vars    {"--accent": "#...", ...}           → the app's shared settings on :root
+   Nothing is written to the app's files; Export gathers the changes into one block. */
+(function () {
+  "use strict";
+  const KEY = "rl-playground-v1";
+  const $ = (id) => document.getElementById(id);
+  const frame = $("app");
+  const W = () => frame.contentWindow, D = () => frame.contentDocument;
+  const blank = () => ({ rules: {}, ops: [], globals: {}, vars: {}, labels: {} });
+  let S = (() => { try { return Object.assign(blank(), JSON.parse(localStorage.getItem(KEY))); } catch (e) { return blank(); } })();
+  const HIST = [];
+  let selectOn = true, SEL = null, SEL_PATH = null, moving = false, hoverEl = null;
+
+  /* ---------- state, undo ---------- */
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function snap() { HIST.push(JSON.stringify(S)); if (HIST.length > 300) HIST.shift(); $("undoBtn").disabled = false; }
+  let snapped = null;   // one undo step per control edit (typing, dragging a slider)
+  function snapOnce(key) { if (snapped !== key) { snap(); snapped = key; } }
+  function changed() { save(); applyAll(); renderChanges(); if (SEL) renderProps(); }
+  function undo() {
+    if (!HIST.length) return;
+    S = JSON.parse(HIST.pop()); snapped = null; $("undoBtn").disabled = !HIST.length;
+    D().querySelectorAll("[data-pg-insert]").forEach((n) => { if (!S.ops.some((o) => o.id === n.dataset.pgInsert)) n.remove(); });
+    changed(); if (SEL_PATH) reselect(); renderGlobals();
+  }
+
+  /* ---------- selectors ---------- */
+  // classes that only mark a passing state; selectors leave them out
+  const STATE_CLASSES = new Set(["active", "on", "open", "show", "sel", "wsel", "dragging", "hidden", "cur", "pg-hover"]);
+  const cls = (e) => [...e.classList].filter((c) => !STATE_CLASSES.has(c) && !c.startsWith("pg-"));
+  const esc = (s) => CSS.escape(s);
+  function own(e) { const c = cls(e); return e.tagName.toLowerCase() + (c.length ? "." + c.map(esc).join(".") : ""); }
+  function uniqueSel(el) {
+    const doc = el.ownerDocument; if (el.id) return "#" + esc(el.id);
+    const parts = []; let e = el;
+    while (e && e.nodeType === 1 && e !== doc.body && e !== doc.documentElement) {
+      if (e.id) { parts.unshift("#" + esc(e.id)); return parts.join(" > "); }
+      let p = own(e);
+      const par = e.parentElement, same = (s) => par ? [...par.children].filter((x) => x.matches(s)).length : 0;
+      if (same(p) > 1) {   // tell it from its siblings: the app's own labels first (they survive reordering), else position
+        const a = ["data-view", "data-spane", "data-pane", "data-page", "data-type", "data-k", "data-wid"].find((n) => e.hasAttribute(n) && same(`${p}[${n}="${esc(e.getAttribute(n))}"]`) === 1);
+        p += a ? `[${a}="${esc(e.getAttribute(a))}"]` : `:nth-child(${[...par.children].indexOf(e) + 1})`;
+      }
+      parts.unshift(p); e = par;
+    }
+    return "body > " + parts.join(" > ");
+  }
+  function likeSel(el) {
+    const me = own(el), par = el.parentElement;
+    if (cls(el).length || !par || par === el.ownerDocument.body) return me;
+    return (par.id ? "#" + esc(par.id) : own(par)) + " > " + me;
+  }
+  function q(sel) { try { return [...D().querySelectorAll(sel)]; } catch (e) { return []; } }
+  function describe(el) {
+    const t = (el.textContent || "").trim().replace(/\s+/g, " ");
+    return own(el).replace(/\..*/, "") + (t ? ` “${t.length > 40 ? t.slice(0, 40) + "…" : t}”` : "");
+  }
+
+  /* ---------- applying changes to the app ---------- */
+  const FONT_STACK = (f) => (!f ? "" : /[,"]/.test(f) || /^(ui-|system-ui|-apple)/.test(f) ? f : `"${f}"`);
+  function cssText() {
+    const g = S.globals, out = [];
+    const root = Object.entries(S.vars).map(([k, v]) => `${k}:${v} !important`);
+    if (root.length) out.push(`:root{${root.join(";")}}`);
+    const body = [];
+    if (g.bodyFont) body.push(`font-family:${FONT_STACK(g.bodyFont)} !important`);
+    if (g.baseSize) body.push(`font-size:${g.baseSize}px !important`);
+    if (g.lineHeight) body.push(`line-height:${g.lineHeight} !important`);
+    if (body.length) out.push(`body{${body.join(";")}}`);
+    if (g.headFont) out.push(`h1,h2,h3{font-family:${FONT_STACK(g.headFont)} !important}`);
+    for (const [sel, props] of Object.entries(S.rules)) {
+      const d = Object.entries(props).map(([k, v]) => `${k}:${k === "font-family" ? FONT_STACK(v) : v} !important`);
+      if (d.length) out.push(`${sel}{${d.join(";")}}`);
+    }
+    return out.join("\n");
+  }
+  function applyStyles() {
+    const doc = D(); if (!doc || !doc.head) return;
+    let st = doc.getElementById("pg-style");
+    if (!st) { st = doc.createElement("style"); st.id = "pg-style"; doc.head.appendChild(st); }
+    st.textContent = cssText();
+    if (S.globals.theme) doc.documentElement.setAttribute("data-theme", S.globals.theme);
+  }
+  function directText(el) { return [...el.childNodes].find((n) => n.nodeType === 3 && n.data.trim()); }
+  function applyOps() {
+    const doc = D(); if (!doc || !doc.body) return;
+    observer && observer.disconnect();
+    for (const o of S.ops) {
+      if (o.type === "text") {
+        for (const el of (o.all ? q(o.sel) : q(o.sel).slice(0, 1))) {
+          if (o.own) { const t = directText(el); if (t && t.data.trim() !== o.text) t.data = t.data.replace(t.data.trim(), o.text); }
+          else if (el.textContent !== o.text) el.textContent = o.text;
+        }
+      } else if (o.type === "move") {
+        // a moved element is tagged, so later re-applies find it even though its path changed
+        const el = D().querySelector(`[data-pg-moved="${o.id}"]`) || q(o.sel)[0], to = q(o.target)[0];
+        if (el && to && !el.contains(to)) {
+          el.dataset.pgMoved = o.id;
+          const where = { beforebegin: to.previousElementSibling, afterend: to.nextElementSibling, afterbegin: to.firstElementChild, beforeend: to.lastElementChild }[o.where];
+          if (where !== el) to.insertAdjacentElement(o.where, el);
+        }
+      } else if (o.type === "insert") {
+        if (!doc.querySelector(`[data-pg-insert="${o.id}"]`)) {
+          const to = q(o.target)[0]; if (!to) continue;
+          const n = doc.createElement(o.block ? "div" : "span"); n.dataset.pgInsert = o.id; n.className = "pg-added"; n.textContent = o.text;
+          to.insertAdjacentElement("afterend", n);
+        } else { const n = doc.querySelector(`[data-pg-insert="${o.id}"]`); if (n.textContent !== o.text) n.textContent = o.text; }
+      }
+    }
+    observer && observer.observe(doc.body, { childList: true, subtree: true, characterData: true });
+  }
+  function applyAll() { applyStyles(); applyOps(); drawBoxes(); }
+  let observer = null, reTimer = null;
+  function watchApp() {
+    observer = new (W().MutationObserver)(() => { clearTimeout(reTimer); reTimer = setTimeout(() => { applyOps(); if (SEL && !SEL.isConnected) reselect(); drawBoxes(); }, 120); });
+    observer.observe(D().body, { childList: true, subtree: true, characterData: true });
+  }
+
+  /* ---------- selection boxes in the app ---------- */
+  function box(id, color, dashed) {
+    const doc = D(); let b = doc.getElementById(id);
+    if (!b) {
+      b = doc.createElement("div"); b.id = id; b.dataset.pgUi = "1";
+      b.style.cssText = `position:fixed;pointer-events:none;z-index:2147483647;border:2px ${dashed ? "dashed" : "solid"} ${color};border-radius:3px;display:none;box-sizing:border-box`;
+      const tag = doc.createElement("span"); tag.style.cssText = `position:absolute;left:-2px;top:-20px;background:${color};color:#111;font:600 11px/18px -apple-system,sans-serif;padding:0 6px;border-radius:3px;white-space:nowrap`;
+      b.appendChild(tag); doc.body.appendChild(b);
+    }
+    return b;
+  }
+  function place(b, el, label) {
+    if (!el || !el.isConnected) { b.style.display = "none"; return; }
+    const r = el.getBoundingClientRect();
+    Object.assign(b.style, { display: "block", left: r.left - 2 + "px", top: r.top - 2 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px" });
+    b.firstChild.textContent = label; b.firstChild.style.top = r.top < 22 ? "auto" : "-20px"; b.firstChild.style.bottom = r.top < 22 ? "-20px" : "auto";
+  }
+  function drawBoxes() {
+    if (!D() || !D().body) return;
+    place(box("pg-hover", moving ? "#e0af68" : "#7aa2f7", true), selectOn ? hoverEl : null, hoverEl ? (moving ? "place here: " : "") + own(hoverEl) : "");
+    place(box("pg-sel", "#9ece6a", false), SEL, SEL ? own(SEL) : "");
+  }
+  const isUi = (el) => !el || el.closest("[data-pg-ui]") || el === D().documentElement;
+
+  /* ---------- hooking into the app's page ---------- */
+  function hookFrame() {
+    const win = W(), doc = D();
+    const stop = (e) => { if (!selectOn) return; e.preventDefault(); e.stopImmediatePropagation(); };
+    ["pointerdown", "mousedown", "mouseup", "pointerup", "dblclick", "submit", "touchstart"].forEach((t) => win.addEventListener(t, stop, true));
+    win.addEventListener("click", (e) => {
+      if (!selectOn) return; stop(e);
+      const el = e.target; if (isUi(el)) return;
+      if (moving) { finishMove(el); return; }
+      select(el);
+    }, true);
+    win.addEventListener("mousemove", (e) => { if (!selectOn) return; const el = e.target; hoverEl = isUi(el) ? null : el; drawBoxes(); }, true);
+    win.addEventListener("mouseleave", () => { hoverEl = null; drawBoxes(); });
+    win.addEventListener("scroll", drawBoxes, true); win.addEventListener("resize", drawBoxes);
+    win.addEventListener("keydown", keys, true);
+    applyAll(); watchApp(); renderGlobals();
+    if (SEL_PATH) reselect();
+  }
+  frame.addEventListener("load", () => { SEL = null; hoverEl = null; try { hookFrame(); } catch (e) { console.error(e); } });
+
+  /* ---------- select mode, viewport, keys ---------- */
+  function setSelect(on) { selectOn = on; $("selectBtn").classList.toggle("on", on); if (!on) { hoverEl = null; cancelMove(); } drawBoxes(); }
+  $("selectBtn").onclick = () => setSelect(!selectOn);
+  $("viewport").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+    $("viewport").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    frame.style.width = b.dataset.w ? b.dataset.w + "px" : "100%"; setTimeout(drawBoxes, 50); });
+  $("reloadBtn").onclick = () => { frame.src = "/app?" + Date.now(); };
+  function keys(e) {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "") && !selectOn;
+    if (e.key === "Escape") { if (moving) cancelMove(); else setSelect(!selectOn); e.preventDefault(); }
+    else if ((e.metaKey || e.ctrlKey) && e.key === "z" && !e.shiftKey && !typing && (selectOn || e.view === window) &&
+             !(e.view === window && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))) { undo(); e.preventDefault(); }
+  }
+  window.addEventListener("keydown", keys);
+  $("undoBtn").onclick = undo; $("undoBtn").disabled = true;
+
+  /* ---------- the Element pane ---------- */
+  function scopeAll() { return document.querySelector('input[name="scope"]:checked').value === "all"; }
+  function curSel() { return SEL ? (scopeAll() ? likeSel(SEL) : uniqueSel(SEL)) : null; }
+  function select(el) {
+    SEL = el; SEL_PATH = uniqueSel(el); snapped = null;
+    const like = likeSel(el), n = q(like).length;
+    document.querySelector('input[name="scope"][value="one"]').checked = true;
+    $("likeCount").textContent = n > 1 ? `(${n})` : "";
+    document.querySelector('input[name="scope"][value="all"]').disabled = n < 2;
+    showPane("element"); renderSel(); drawBoxes();
+  }
+  function reselect() { const el = SEL_PATH && q(SEL_PATH)[0]; if (el) { SEL = el; renderSel(); } else { SEL = null; renderSel(); } drawBoxes(); }
+  document.querySelectorAll('input[name="scope"]').forEach((r) => r.onchange = () => { snapped = null; renderSel(); });
+  function renderSel() {
+    $("noSel").hidden = !!SEL; $("selUi").hidden = !SEL; if (!SEL) return;
+    const chain = []; let e = SEL; while (e && e !== D().body) { chain.unshift(e); e = e.parentElement; }
+    $("crumbs").innerHTML = chain.slice(-6).map((x, i, a) => `<button data-i="${chain.length - a.length + i}" class="${x === SEL ? "cur" : ""}" title="${describe(x).replace(/"/g, "&quot;")}">${own(x).replace(/\.(.*)/, (m, c) => "." + c.split(".")[0])}</button>`).join("");
+    $("crumbs").onclick = (ev) => { const b = ev.target.closest("button"); if (b) select(chain[+b.dataset.i]); };
+    $("selText").textContent = curSel() + (scopeAll() ? `  · ${q(curSel()).length} elements` : "");
+    const kids = SEL.children.length, dt = directText(SEL);
+    $("textBox").hidden = !(kids === 0 || dt);
+    $("textInput").value = kids === 0 ? SEL.textContent.trim() : dt ? dt.data.trim() : "";
+    $("textHint").textContent = kids ? "Only this element's own words; select an inner part to change its text." : "";
+    renderProps();
+  }
+  $("textInput").addEventListener("focus", () => { snapped = null; });
+  $("textInput").addEventListener("input", () => {
+    if (!SEL) return; snapOnce("text");
+    const sel = curSel(), all = scopeAll(), ownOnly = SEL.children.length > 0, text = $("textInput").value;
+    let o = S.ops.find((x) => x.type === "text" && x.sel === sel);
+    if (!o) { const dt = directText(SEL); o = { type: "text", sel, all, own: ownOnly, from: ownOnly ? (dt ? dt.data.trim() : "") : SEL.textContent.trim(), text }; S.ops.push(o); S.labels[sel] = describe(SEL); }
+    o.text = text; if (o.text === o.from) S.ops.splice(S.ops.indexOf(o), 1);
+    save(); applyOps(); renderChanges();
+  });
+  $("hideBtn").onclick = () => { if (!SEL) return; snap(); setProp(curSel(), "display", "none", true); };
+  $("insertBtn").onclick = () => {
+    if (!SEL) return; snap();
+    const id = "t" + Date.now().toString(36), block = W().getComputedStyle(SEL).display !== "inline";
+    S.ops.push({ type: "insert", id, target: uniqueSel(SEL), text: "New text", block }); S.labels[`[data-pg-insert="${id}"]`] = "added text";
+    changed(); const n = D().querySelector(`[data-pg-insert="${id}"]`); if (n) { select(n); $("textInput").focus(); $("textInput").select(); }
+  };
+  // text typed into an added element updates the insert itself
+  $("textInput").addEventListener("input", () => {
+    const id = SEL && SEL.dataset && SEL.dataset.pgInsert; if (!id) return;
+    const o = S.ops.find((x) => x.id === id); if (o) { o.text = $("textInput").value; S.ops = S.ops.filter((x) => !(x.type === "text" && x.sel.includes(id))); save(); applyOps(); renderChanges(); }
+  });
+  function startMove() { if (!SEL) return; moving = true; $("moveUi").hidden = false; $("moveBtn").classList.add("on"); setSelect(true); }
+  function cancelMove() { moving = false; $("moveUi").hidden = true; $("moveBtn").classList.remove("on"); drawBoxes(); }
+  function finishMove(target) {
+    if (!SEL || target === SEL || SEL.contains(target)) return;
+    snap(); S.ops.push({ type: "move", id: "m" + Date.now().toString(36), sel: uniqueSel(SEL), target: uniqueSel(target), where: $("moveWhere").value, what: describe(SEL), to: describe(target) });
+    cancelMove(); changed(); SEL_PATH = null; select(SEL);
+    // after moving, its unique path changes; keep the move keyed to where it was found
+  }
+  $("moveBtn").onclick = startMove; $("moveCancel").onclick = cancelMove;
+
+  /* ---------- style controls ---------- */
+  const FONTS = ["-apple-system, BlinkMacSystemFont, sans-serif", "ui-serif, Georgia, serif", "Georgia", "Iowan Old Style", "Charter", "Palatino",
+    "Baskerville", "Hoefler Text", "Avenir Next", "Helvetica Neue", "Gill Sans", "Optima", "Futura", "ui-rounded, -apple-system, sans-serif", "ui-monospace, Menlo, monospace"];
+  const SW = ["--ink", "--muted", "--accent", "--accent-d", "--panel", "--bg", "--chip", "--surface0", "--surface1", "--good", "--warn", "--red", "--mauve", "--yellow", "transparent"];
+  const GROUPS = [
+    ["Type", [["font-family", "Font", "font"], ["font-size", "Size", "len", 8, 64, 0.5, "px"], ["font-weight", "Weight", "pick", ["300", "400", "500", "600", "700", "800"]],
+      ["font-style", "Style", "pick", ["normal", "italic"]], ["letter-spacing", "Letter spacing", "len", -0.1, 0.3, 0.005, "em"], ["line-height", "Line height", "num", 0.8, 2.4, 0.05],
+      ["text-transform", "Case", "pick", ["none", "uppercase", "lowercase", "capitalize"]], ["text-align", "Align", "pick", ["left", "center", "right"]], ["color", "Color", "color"]]],
+    ["Box", [["background", "Background", "color"], ["padding", "Padding", "text"], ["margin", "Margin", "text"], ["border", "Border", "text"],
+      ["border-radius", "Corner radius", "len", 0, 40, 1, "px"], ["box-shadow", "Shadow", "text"], ["opacity", "Opacity", "num", 0, 1, 0.05]]],
+    ["Size and layout", [["width", "Width", "text"], ["height", "Height", "text"], ["display", "Display", "pick", ["block", "inline-block", "inline-flex", "flex", "grid", "none"]],
+      ["flex-direction", "Direction", "pick", ["row", "column"]], ["flex-wrap", "Wrap", "pick", ["wrap", "nowrap"]], ["justify-content", "Justify", "pick", ["flex-start", "center", "flex-end", "space-between"]],
+      ["align-items", "Align items", "pick", ["stretch", "flex-start", "center", "flex-end", "baseline"]], ["gap", "Gap", "len", 0, 48, 1, "px"], ["order", "Order", "num", -5, 10, 1]]],
+  ];
+  function setProp(sel, k, v, render) {
+    if (v === "" || v == null) { if (S.rules[sel]) { delete S.rules[sel][k]; if (!Object.keys(S.rules[sel]).length) delete S.rules[sel]; } }
+    else { (S.rules[sel] = S.rules[sel] || {})[k] = v; if (SEL) S.labels[sel] = S.labels[sel] || (scopeAll() ? "all " + likeSel(SEL) : describe(SEL)); }
+    save(); applyStyles(); drawBoxes(); renderChanges(); if (render) renderProps();
+  }
+  const escA = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  function renderProps() {
+    if (!SEL) return;
+    const sel = curSel(), rule = S.rules[sel] || {}, cs = W().getComputedStyle(SEL);
+    $("props").innerHTML = GROUPS.map(([title, props]) => `<div class="group"><h4>${title}</h4>` + props.map(([k, label, type, a, b, step, unit]) => {
+      const set = k in rule, v = set ? rule[k] : "", cur = cs.getPropertyValue(k);
+      let ctl;
+      if (type === "len" || type === "num") {
+        const rel = (unit === "em" || k === "line-height") && cur.endsWith("px");   // show em and line height relative to the font size
+        const n = parseFloat(set ? v : (rel ? (parseFloat(cur) / parseFloat(cs.fontSize)).toFixed(3) : cur)) || 0;
+        ctl = `<input type="range" min="${a}" max="${b}" step="${step}" value="${n}" data-k="${k}" data-unit="${unit || ""}"><input type="text" value="${escA(v)}" placeholder="${escA(cur)}" data-k="${k}">`;
+      } else if (type === "pick") {
+        ctl = `<select data-k="${k}"><option value="">${escA(cur)} (now)</option>${a.map((o) => `<option${o === v ? " selected" : ""}>${o}</option>`).join("")}</select>`;
+      } else if (type === "color") {
+        ctl = `<input type="color" value="${toHex(set ? resolveVar(v) : cur)}" data-k="${k}"><input type="text" value="${escA(v)}" placeholder="${escA(cur)}" data-k="${k}">`;
+      } else if (type === "font") {
+        ctl = `<input type="text" list="pg-fonts" value="${escA(v)}" placeholder="${escA(cur.split(",")[0])}" data-k="${k}">`;
+      } else ctl = `<input type="text" value="${escA(v)}" placeholder="${escA(cur)}" data-k="${k}">`;
+      return `<div class="prop${set ? " set" : ""}"><span>${label}</span><div class="ctl">${ctl}</div><button class="x" data-clear="${k}" title="Back to the app's own value">×</button>` +
+        (type === "color" ? `<div></div><div class="swatches">${SW.map((s) => `<button data-sw="${k}" data-v="${s === "transparent" ? s : `var(${s})`}" title="${s}" style="background:${s === "transparent" ? "repeating-conic-gradient(#888 0 25%,#ccc 0 50%) 0/8px 8px" : resolveVar(`var(${s})`)}"></button>`).join("")}</div>` : "") + `</div>`;
+    }).join("") + `</div>`).join("") + `<datalist id="pg-fonts">${FONTS.map((f) => `<option value="${escA(f)}">`).join("")}</datalist>`;
+  }
+  const props = $("props");
+  props.addEventListener("focusin", () => { snapped = null; });
+  props.addEventListener("input", (e) => {
+    const el = e.target, k = el.dataset.k; if (!k || !SEL) return;
+    snapOnce("prop:" + k);
+    let v = el.value;
+    if (el.type === "range") { v = v + (el.dataset.unit || ""); const t = el.parentElement.querySelector('input[type="text"]'); if (t) t.value = v; }
+    if (el.type === "color") { const t = el.parentElement.querySelector('input[type="text"]'); if (t) t.value = v; }
+    setProp(curSel(), k, v.trim(), false); el.closest(".prop").classList.toggle("set", !!v.trim());
+  });
+  props.addEventListener("change", (e) => { if (e.target.tagName === "SELECT") { snapped = null; renderProps(); } });
+  props.addEventListener("click", (e) => {
+    const c = e.target.closest("[data-clear]"); if (c) { snap(); setProp(curSel(), c.dataset.clear, "", true); return; }
+    const s = e.target.closest("[data-sw]"); if (s) { snap(); setProp(curSel(), s.dataset.sw, s.dataset.v, true); }
+  });
+  function resolveVar(v) {
+    const m = /^var\((--[\w-]+)\)$/.exec(String(v).trim()); if (!m) return v;
+    return W().getComputedStyle(D().documentElement).getPropertyValue(m[1]).trim() || v;
+  }
+  function toHex(c) {
+    c = String(c || "").trim(); if (/^#[0-9a-f]{6}$/i.test(c)) return c;
+    const cv = document.createElement("canvas").getContext("2d"); cv.fillStyle = "#000"; cv.fillStyle = c;
+    const f = cv.fillStyle; if (/^#[0-9a-f]{6}$/i.test(f)) return f;
+    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(f); return m ? "#" + [m[1], m[2], m[3]].map((x) => (+x | 0).toString(16).padStart(2, "0")).join("") : "#000000";
+  }
+
+  /* ---------- the Global pane ---------- */
+  const VARS = [["--accent", "Accent"], ["--bg", "Page"], ["--panel", "Panels and header"], ["--ink", "Text"], ["--muted", "Quiet text"], ["--line", "Lines"], ["--chip", "Chips"]];
+  function renderGlobals() {
+    const doc = D(); if (!doc || !doc.body) return;
+    const ts = doc.getElementById("themeSel");
+    const themes = ts ? [...ts.options].map((o) => [o.value, o.textContent]) : [];
+    $("gTheme").innerHTML = `<option value="">The app's own choice</option>` + themes.filter(([v]) => v && v !== "system").map(([v, t]) => `<option value="${escA(v)}"${S.globals.theme === v ? " selected" : ""}>${escA(t)}</option>`).join("");
+    const fontOpts = (cur) => `<option value="">The app's own</option>` + FONTS.map((f) => `<option${f === cur ? " selected" : ""} value="${escA(f)}">${escA(f.split(",")[0].replace(/^ui-/, "System ").replace("-apple-system", "System"))}</option>`).join("");
+    $("gBodyFont").innerHTML = fontOpts(S.globals.bodyFont); $("gHeadFont").innerHTML = fontOpts(S.globals.headFont);
+    const cs = W().getComputedStyle(doc.body), rs = W().getComputedStyle(doc.documentElement);
+    $("gBase").value = S.globals.baseSize || parseFloat(cs.fontSize); $("gBaseOut").textContent = $("gBase").value + "px";
+    $("gLine").value = S.globals.lineHeight || (parseFloat(cs.lineHeight) / parseFloat(cs.fontSize)).toFixed(2); $("gLineOut").textContent = $("gLine").value;
+    $("gRadius").value = parseFloat(S.vars["--radius"] || rs.getPropertyValue("--radius")) || 12; $("gRadius").nextElementSibling.textContent = $("gRadius").value + "px";
+    $("gVars").innerHTML = VARS.map(([k, label]) => `<label class="fld">${label}<span class="ctl"><input type="color" data-var="${k}" value="${toHex(S.vars[k] || rs.getPropertyValue(k))}"><input type="text" data-var="${k}" value="${escA(S.vars[k] || "")}" placeholder="${escA(rs.getPropertyValue(k).trim())}"><button class="x tbtn" data-varclear="${k}" title="Back to the theme's own" ${S.vars[k] ? "" : "disabled"}>×</button></span></label>`).join("");
+  }
+  const gp = document.querySelector('section.pane[data-pane="global"]');
+  gp.addEventListener("focusin", () => { snapped = null; });
+  gp.addEventListener("input", (e) => {
+    const el = e.target;
+    if (el.id === "gTheme") { snap(); S.globals.theme = el.value || undefined; if (!el.value) { frame.contentWindow.location.reload(); } changed(); if (el.value) renderGlobals(); return; }
+    if (el.dataset.global) { snapOnce("g:" + el.dataset.global); const v = el.value; S.globals[el.dataset.global] = v || undefined;
+      if (el.type === "range") el.nextElementSibling.textContent = v + (el.id === "gBase" ? "px" : ""); changed(); return; }
+    if (el.dataset.var) { snapOnce("v:" + el.dataset.var); const v = el.value.trim() + (el.type === "range" ? el.dataset.unit || "" : "");
+      if (v) S.vars[el.dataset.var] = v; else delete S.vars[el.dataset.var];
+      if (el.type === "range") el.nextElementSibling.textContent = v;
+      if (el.type === "color") { const t = el.parentElement.querySelector('input[type="text"]'); if (t) t.value = v; }
+      if (el.type === "text") { const c = el.parentElement.querySelector('input[type="color"]'); if (c && /^#[0-9a-f]{6}$/i.test(v)) c.value = v; }
+      changed(); }
+  });
+  gp.addEventListener("click", (e) => { const b = e.target.closest("[data-varclear]"); if (b) { snap(); delete S.vars[b.dataset.varclear]; changed(); renderGlobals(); } });
+  $("gReset").onclick = () => { snap(); const hadTheme = !!S.globals.theme; S.globals = {}; S.vars = {}; changed(); if (hadTheme) frame.contentWindow.location.reload(); else renderGlobals(); };
+
+  /* ---------- the Changes pane ---------- */
+  function changeItems() {
+    const items = [], g = S.globals;
+    const gl = { theme: "Theme", bodyFont: "Body font", headFont: "Heading font", baseSize: "Base size", lineHeight: "Line height" };
+    for (const k of Object.keys(gl)) if (g[k]) items.push({ what: `${gl[k]}: ${g[k]}${k === "baseSize" ? "px" : ""}`, where: "whole app", undo: () => { delete S.globals[k]; } });
+    for (const [k, v] of Object.entries(S.vars)) items.push({ what: `${k}: ${v}`, where: "shared setting", undo: () => { delete S.vars[k]; } });
+    for (const [sel, p] of Object.entries(S.rules)) for (const [k, v] of Object.entries(p))
+      items.push({ what: k === "display" && v === "none" ? "Hidden" : `${k}: ${v}`, where: (S.labels[sel] ? S.labels[sel] + " · " : "") + sel, undo: () => { delete S.rules[sel][k]; if (!Object.keys(S.rules[sel]).length) delete S.rules[sel]; } });
+    S.ops.forEach((o) => {
+      const rm = () => { S.ops = S.ops.filter((x) => x !== o); if (o.type === "insert") { const n = D().querySelector(`[data-pg-insert="${o.id}"]`); if (n) n.remove(); } };
+      if (o.type === "text") items.push({ what: `Text: “${o.from}” → “${o.text}”`, where: (o.all ? "all " : "") + o.sel, undo: rm });
+      if (o.type === "move") items.push({ what: `Moved ${o.what}`, where: `${o.where.replace("beforebegin", "before").replace("afterend", "after").replace("afterbegin", "inside, at the start of").replace("beforeend", "inside, at the end of")} ${o.to}`, undo: rm });
+      if (o.type === "insert") items.push({ what: `Added text “${o.text}”`, where: "after " + o.target, undo: rm });
+    });
+    return items;
+  }
+  let ITEMS = [];
+  function renderChanges() {
+    ITEMS = changeItems(); $("changeCount").textContent = ITEMS.length || "";
+    $("changeList").innerHTML = ITEMS.length ? ITEMS.map((c, i) => `<div class="chg"><div><div class="what">${escA(c.what)}</div><div class="where">${escA(c.where)}</div></div><button data-undo="${i}" title="Remove this change">×</button></div>`).join("")
+      : `<div class="empty">No changes yet.</div>`;
+  }
+  $("changeList").addEventListener("click", (e) => { const b = e.target.closest("[data-undo]"); if (!b) return; snap(); const reload = /^Theme/.test(ITEMS[+b.dataset.undo].what); ITEMS[+b.dataset.undo].undo(); changed(); renderGlobals(); if (reload) frame.contentWindow.location.reload(); });
+  $("clearBtn").onclick = () => { if (!ITEMS.length) return; snap(); S = blank(); changed(); frame.contentWindow.location.reload(); };
+
+  /* ---------- export ---------- */
+  function exportText() {
+    const g = S.globals, L = [];
+    L.push(`Reading List design changes (from the design playground, ${new Date().toISOString().slice(0, 10)})`, "");
+    const gl = [];
+    if (g.theme) gl.push(`- Theme while designing: ${g.theme} (for reference; the theme stays a per-device setting)`);
+    if (g.bodyFont) gl.push(`- Body font: ${g.bodyFont}`);
+    if (g.headFont) gl.push(`- Heading font (h1–h3): ${g.headFont}`);
+    if (g.baseSize) gl.push(`- Base text size: ${g.baseSize}px`);
+    if (g.lineHeight) gl.push(`- Line height: ${g.lineHeight}`);
+    for (const [k, v] of Object.entries(S.vars)) gl.push(`- Shared setting ${k}: ${v}`);
+    if (gl.length) L.push("Global", ...gl, "");
+    const rules = Object.entries(S.rules);
+    if (rules.length) {
+      L.push("Styles (selector, with what it was set on)", "```css");
+      for (const [sel, p] of rules) {
+        if (S.labels[sel]) L.push(`/* ${S.labels[sel]} */`);
+        L.push(`${sel} {`, ...Object.entries(p).map(([k, v]) => `  ${k}: ${v};`), "}");
+      }
+      L.push("```", "");
+    }
+    const t = S.ops.filter((o) => o.type === "text");
+    if (t.length) L.push("Text", ...t.map((o) => `- “${o.from}” → “${o.text}”  (${o.all ? "everywhere it appears: " : ""}${o.sel})`), "");
+    const m = S.ops.filter((o) => o.type !== "text");
+    if (m.length) L.push("Arrangement", ...m.map((o) => o.type === "move"
+      ? `- Move ${o.what} (${o.sel}) ${o.where.replace("beforebegin", "before").replace("afterend", "after").replace("afterbegin", "into the start of").replace("beforeend", "into the end of")} ${o.to} (${o.target})`
+      : `- Add text “${o.text}” after ${o.target}`), "");
+    if (L.length <= 2) L.push("No changes yet.");
+    return L.join("\n");
+  }
+  $("exportBtn").onclick = async () => {
+    const t = exportText(); $("exportText").value = t; $("exportDlg").hidden = false;
+    try { await navigator.clipboard.writeText(t); } catch (e) {}
+  };
+  $("exportCopy").onclick = async () => { $("exportText").select(); try { await navigator.clipboard.writeText($("exportText").value); } catch (e) { document.execCommand("copy"); } };
+  $("exportClose").onclick = () => { $("exportDlg").hidden = true; };
+
+  /* ---------- panel tabs ---------- */
+  function showPane(name) {
+    document.querySelectorAll(".ptab").forEach((b) => b.classList.toggle("on", b.dataset.pane === name));
+    document.querySelectorAll(".pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
+    if (name === "global") renderGlobals();
+  }
+  document.querySelector(".ptabs").addEventListener("click", (e) => { const b = e.target.closest(".ptab"); if (b) showPane(b.dataset.pane); });
+  renderChanges();
+})();

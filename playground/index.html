@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading List · Design playground</title>
+<link rel="stylesheet" href="playground.css">
+</head>
+<body>
+<div class="pg">
+  <div class="stage">
+    <div class="bar">
+      <b class="name">Design playground</b>
+      <button id="selectBtn" class="tbtn on" title="Select elements to edit (Esc turns it off, so the app can be used)">Select</button>
+      <div class="seg" id="viewport" role="group" aria-label="Window width">
+        <button data-w="1280" class="on">Mac</button><button data-w="834">iPad</button><button data-w="390">iPhone</button><button data-w="">Fill</button>
+      </div>
+      <button id="reloadBtn" class="tbtn" title="Reload the app (picks up changes to app/ and re-applies the playground's changes)">Reload app</button>
+      <span class="spacer"></span>
+      <button id="undoBtn" class="tbtn" title="Undo the last change (⌘Z)">Undo</button>
+      <button id="exportBtn" class="tbtn primary">Export changes</button>
+    </div>
+    <div class="frame-wrap"><iframe id="app" src="/app" title="Reading List app"></iframe></div>
+  </div>
+
+  <aside class="panel">
+    <div class="ptabs" role="tablist">
+      <button class="ptab on" data-pane="element">Element</button>
+      <button class="ptab" data-pane="global">Global</button>
+      <button class="ptab" data-pane="changes">Changes <span id="changeCount" class="count"></span></button>
+    </div>
+
+    <section class="pane" data-pane="element">
+      <div id="noSel" class="empty">With <b>Select</b> on, select any part of the app to edit it. Turn <b>Select</b> off (Esc) to use the app normally, for example to open a dialog, then turn it back on.</div>
+      <div id="selUi" hidden>
+        <div class="crumbs" id="crumbs"></div>
+        <div class="row scope">
+          <label><input type="radio" name="scope" value="one" checked> This element</label>
+          <label><input type="radio" name="scope" value="all"> All like it <span id="likeCount" class="muted"></span></label>
+        </div>
+        <code class="sel" id="selText"></code>
+
+        <div id="textBox" class="group">
+          <h4>Text</h4>
+          <textarea id="textInput" rows="2"></textarea>
+          <p class="hint" id="textHint"></p>
+        </div>
+
+        <div class="group">
+          <h4>Arrange</h4>
+          <div class="btns">
+            <button id="moveBtn" class="tbtn" title="Then select where it goes">Move…</button>
+            <button id="insertBtn" class="tbtn" title="Adds a new line of text after this element">Add text after</button>
+            <button id="hideBtn" class="tbtn">Hide</button>
+          </div>
+          <div id="moveUi" class="moveui" hidden>
+            <span>Select where it goes, then place it</span>
+            <select id="moveWhere"><option value="beforebegin">before</option><option value="afterend" selected>after</option><option value="afterbegin">inside, at the start</option><option value="beforeend">inside, at the end</option></select>
+            <button id="moveCancel" class="tbtn">Cancel</button>
+          </div>
+        </div>
+
+        <div id="props"></div>
+      </div>
+    </section>
+
+    <section class="pane" data-pane="global" hidden>
+      <div class="group">
+        <h4>Theme</h4>
+        <select id="gTheme"></select>
+        <p class="hint">The app's own color themes. A theme picked here applies only in the playground.</p>
+      </div>
+      <div class="group">
+        <h4>Type</h4>
+        <label class="fld">Body font <select id="gBodyFont" data-global="bodyFont"></select></label>
+        <label class="fld">Heading font <select id="gHeadFont" data-global="headFont"></select></label>
+        <label class="fld">Base size <span class="rng"><input type="range" min="12" max="19" step="0.5" id="gBase" data-global="baseSize"><output id="gBaseOut"></output></span></label>
+        <label class="fld">Line height <span class="rng"><input type="range" min="1.2" max="1.8" step="0.05" id="gLine" data-global="lineHeight"><output id="gLineOut"></output></span></label>
+      </div>
+      <div class="group">
+        <h4>Shape and color</h4>
+        <label class="fld">Corner radius <span class="rng"><input type="range" min="0" max="24" step="1" id="gRadius" data-var="--radius" data-unit="px"><output></output></span></label>
+        <div id="gVars"></div>
+        <p class="hint">These change the app's shared settings, so every part that uses them follows.</p>
+      </div>
+      <button id="gReset" class="tbtn">Reset global changes</button>
+    </section>
+
+    <section class="pane" data-pane="changes" hidden>
+      <div id="changeList"></div>
+      <div class="btns">
+        <button id="clearBtn" class="tbtn">Clear all</button>
+      </div>
+      <p class="hint">Changes are kept in this browser until cleared. <b>Export changes</b> gathers them into one block to hand over, so they can be built into the app.</p>
+    </section>
+  </aside>
+</div>
+
+<div class="dlg" id="exportDlg" hidden>
+  <div class="dlg-box">
+    <h3>Export changes</h3>
+    <p class="hint">Copied to the clipboard. Paste it into a message to have the changes built into the app.</p>
+    <textarea id="exportText" readonly></textarea>
+    <div class="btns right"><button id="exportCopy" class="tbtn">Copy again</button><button id="exportClose" class="tbtn primary">Done</button></div>
+  </div>
+</div>
+<script src="playground.js"></script>
+</body>
+</html>
