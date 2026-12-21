@@ -288,10 +288,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .toast.undo{pointer-events:auto;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px}
 .toast-undo{background:var(--accent);color:var(--crust);border:0;border-radius:16px;padding:5px 14px;font-weight:700;font-size:13px;cursor:pointer}
 .wp-name{font-weight:600;font-size:13.5px} .wp-desc{font-size:12px;color:var(--muted)}
-.wp-tile .wp-prev{height:120px;flex:none;margin-top:6px;pointer-events:none;overflow:hidden}
+.wp-tile .wp-prev{height:150px;flex:none;margin-top:6px;pointer-events:none;overflow:hidden;position:relative;display:block}
+.wp-pscale{position:absolute;top:0;left:0;transform-origin:0 0}
+.wp-pin{display:flex;flex-direction:column;position:relative}
 .wp-blank{margin:auto;font-size:34px;color:var(--muted);font-weight:300}
-.wp-empty .wp-prev{border:1.5px dashed var(--surface1);border-radius:8px}
-.wp-tile .waffle{gap:2px} .wp-tile .waffle-past{margin-top:4px;padding-top:4px} .wp-tile .wlegend,.wp-tile .wleg{display:none}
+.wp-empty .wp-prev{border:1.5px dashed var(--surface1);border-radius:8px;display:flex}
+.wp-tile .wlegend{display:none}
 .wp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .wp-stage{background:var(--surface0);border-radius:12px;padding:12px;overflow:auto}
 .wp-preview{display:flex;flex-direction:column;box-shadow:none;max-width:100%;min-width:220px;overflow:hidden}

@@ -158,7 +158,7 @@ function wpRefresh(){   // after a remove/undo while the menu is open: update th
 }
 function openWidgetPicker(){
   wpClear();wpState=null;
-  document.getElementById("wpTitle").textContent="Add or remove tiles";
+  document.getElementById("wpTitle").textContent="Add or Remove Tiles";
   document.getElementById("wpFoot").style.display="none";
   const ctx=dashCtx(),body=document.getElementById("wpBody");
   const mine=BOARD_INFO[BOARD].group, groups=Object.keys(WIDGET_GROUPS).sort((a,b)=>(b===mine)-(a===mine));
@@ -168,7 +168,14 @@ function openWidgetPicker(){
       <span class="wbody wp-prev"><span class="wp-blank">＋</span></span>`," wp-empty"):"")+
       Object.entries(WIDGETS).filter(([k,d])=>(d.group||"reading")===g&&tileFeatureOn(k)).map(([k,d])=>wpCell(k,`<span class="wp-name">${d.name}</span><span class="wp-desc">${d.desc}</span><span class="wbody wp-prev"></span>`)).join("")+`</div>`).join("");
   document.getElementById("widgetOverlay").classList.add("open");
-  body.querySelectorAll(".wp-tile:not(.wp-empty)").forEach(t=>{const c=drawWidget(t.querySelector(".wp-prev"),newTile(t.dataset.type),ctx);if(c)wpCharts.push(c);});
+  // each preview is drawn at a real tile size (2 columns × 2 rows), then scaled down to fit, so text keeps its proportions
+  const host=document.getElementById("dashCharts"),gw=(host&&host.clientWidth)||960;
+  const vw=Math.max(420,((gw-3*TILE_GAP)/4)*2+TILE_GAP),vh=2*TILE_ROW+TILE_GAP;
+  body.querySelectorAll(".wp-tile:not(.wp-empty)").forEach(t=>{const p=t.querySelector(".wp-prev");
+    p.innerHTML=`<span class="wp-pscale"><span class="wbody wp-pin" style="width:${vw}px;height:${vh}px"></span></span>`;
+    const s=Math.min(p.clientWidth/vw,p.clientHeight/vh),sc=p.firstChild;
+    sc.style.transform=`scale(${s})`;sc.style.left=((p.clientWidth-vw*s)/2)+"px";
+    const c=drawWidget(sc.firstChild,newTile(t.dataset.type),ctx);if(c)wpCharts.push(c);});
 }
 // Remove one tile; the message offers Undo, which puts it back in the same place with the same size and options.
 function removeTile(id){
