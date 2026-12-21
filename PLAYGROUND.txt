@@ -1,0 +1,17 @@
+Reading List design playground
+==============================
+
+1. In Terminal, start it from this folder:
+     cd ~/Developer/reading-list
+     npm run dev
+
+2. Open this address in your browser:
+     http://127.0.0.1:5178
+
+   The app by itself (no playground panel):
+     http://127.0.0.1:5178/app
+
+3. Stop it with Control-C in Terminal.
+
+If it says the port is already in use, it's already running:
+just open the address above.
