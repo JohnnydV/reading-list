@@ -411,13 +411,9 @@
     </header>
     <div class="body">
       <div class="psec">
-        <h4>User Definition</h4>
-        <label class="wordfield" style="max-width:170px;margin-bottom:8px"><span>Part of speech</span><input type="text" id="wordUPos" maxlength="30" placeholder="noun, verb…"></label>
-        <label class="wordfield"><span>Definition</span><textarea id="wordUDef" rows="2" placeholder="A definition in your own words (optional)"></textarea></label>
-      </div>
-      <div class="psec">
         <div class="wordhead"><h4>Dictionary <span class="muted" id="wordDictSrc"></span></h4>
           <button class="btn sm" type="button" id="wordLookup" title="Look up this word again in Wiktionary (or the Free Dictionary API)">📖 Look Up</button></div>
+        <div class="wordhint" id="wordFormOf" hidden></div>
         <div class="muted wordhint" id="wordSensesHint" hidden>Select a sense to show it in the word list.</div>
         <div id="wordSenses" class="wsenses"></div>
       </div>
@@ -425,15 +421,21 @@
         <h4>Origin</h4>
         <div id="wordRoots" class="wroots"></div>
         <p id="wordEtym" class="wetym"></p>
+        <div class="muted wordhint" id="wordOriginNone">Wiktionary has no etymology for this word.</div>
       </div>
       <div class="muted wcredit" id="wordCredit"></div>
       <div class="psec">
-        <h4>Notes</h4>
-        <textarea id="wordNote" class="wordnote" rows="3" placeholder="Where it came up, how it's used, related words…"></textarea>
-      </div>
-      <div class="psec">
         <h4>From <span class="muted" id="wordFromN"></span></h4>
         <div id="wordFrom"></div>
+      </div>
+      <div class="psec">
+        <h4>User Definition <span class="muted">· optional</span></h4>
+        <label class="wordfield" style="max-width:170px;margin-bottom:8px"><span>Part of speech</span><input type="text" id="wordUPos" maxlength="30" placeholder="noun, verb…"></label>
+        <label class="wordfield"><span>Definition</span><textarea id="wordUDef" rows="2" placeholder="A definition in your own words"></textarea></label>
+      </div>
+      <div class="psec">
+        <h4>Notes</h4>
+        <textarea id="wordNote" class="wordnote" rows="3" placeholder="Where it came up, how it's used, related words…"></textarea>
       </div>
     </div>
     <footer>

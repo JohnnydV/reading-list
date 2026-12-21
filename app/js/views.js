@@ -66,7 +66,9 @@ const NEEDS_NET="Looking up definitions requires internet access.";
 let DEFS_OFFLINE=false;   // the last look-up couldn't reach the internet
 const ROOT_LANGS={la:"Latin",grc:"Ancient Greek",el:"Greek",fro:"Old French",frm:"Middle French",fr:"French",xno:"Anglo-Norman",
   enm:"Middle English",ang:"Old English",non:"Old Norse",de:"German",nl:"Dutch",it:"Italian",es:"Spanish",ar:"Arabic",he:"Hebrew",sa:"Sanskrit"};
-function htmlText(html){const d=new DOMParser().parseFromString("<div>"+html+"</div>","text/html");return (d.body.textContent||"").replace(/\s+/g," ").trim();}
+function htmlText(html){const d=new DOMParser().parseFromString("<div>"+html+"</div>","text/html");
+  d.body.querySelectorAll("style,script,link,ol,ul,dl,sup.reference").forEach(n=>n.remove());   // styles, sub-senses, examples
+  return (d.body.textContent||"").replace(/\s+/g," ").trim();}
 async function wiktJson(url){const r=await fetch(url);if(r.status===404)return null;if(!r.ok)throw new Error(r.status);return r.json();}
 // Every English sense: [{pos,def}]; [] when Wiktionary has no English entry. Throws when unreachable.
 async function wiktSenses(word){
@@ -87,11 +89,12 @@ async function wiktEtymology(word){
   const tj=await wiktJson(api+`&prop=text&section=${idx}&disableeditsection=1&disabletoc=1`);
   const d=new DOMParser().parseFromString((tj&&tj.parse&&tj.parse.text)||"","text/html");
   const ps=[...d.querySelectorAll("p")];
-  const text=ps.map(p=>p.textContent.replace(/\s+/g," ").trim()).filter(Boolean).join(" ").slice(0,800);
+  const full=ps.map(p=>p.textContent.replace(/\[\d+\]/g,"").replace(/\s+/g," ").trim()).filter(Boolean).join(" ");
+  const text=full.length<=900?full:full.slice(0,900).replace(/[^.;]*$/,"").trim()+" …";
   const roots=[],bases=[],seen=new Set();
   ps.forEach(p=>p.querySelectorAll(".mention[lang]").forEach(m=>{const lang=m.getAttribute("lang"),term=m.textContent.trim();if(!term)return;
     if(lang==="en"){if(!/^-|-$/.test(term))bases.push(term);return;}
-    if(seen.has(lang+term)||roots.length>=6)return;seen.add(lang+term);
+    if(seen.has(lang)||roots.length>=5)return;seen.add(lang);   // one per language (skips spelling variants)
     const prev=m.previousElementSibling,name=prev&&prev.classList.contains("etyl")?prev.textContent.trim():(ROOT_LANGS[lang]||lang);
     let tr="",gloss="",n=m.nextElementSibling;
     for(let k=0;n&&k<6&&!n.classList.contains("mention");k++,n=n.nextElementSibling){
@@ -100,6 +103,10 @@ async function wiktEtymology(word){
     roots.push({lang:name,term,tr,gloss});}));
   return {text,roots,bases};
 }
+const LOOK_V=2;   // look-ups older than this are redone when the word is opened
+// "plural of peregrination" → "peregrination"
+function formOf(def){const m=String(def||"").match(/^(.{0,60}?)\bof ([\p{L}'’-]+)\s*\.?$/u);
+  return m&&/plural|past|participle|singular|comparative|superlative|form|spelling|inflection|gerund/i.test(m[1])?m[2]:null;}
 // One look-up: {ok,def,pos,src,senses,etym,roots,via,viaEtym,checked} or {offline:true}
 async function lookUpWord(word){
   const w=word.toLowerCase();
@@ -108,8 +115,14 @@ async function lookUpWord(word){
   try{senses=await wiktSenses(w);reached=true;}catch(e){}
   try{ety=await wiktEtymology(w);reached=true;}catch(e){}
   let out={ok:false};
-  if(senses&&senses.length)out={ok:true,def:senses[0].def,pos:senses[0].pos,src:"wiktionary",senses};
-  else{   // fallback: the Free Dictionary API
+  // An inflected or variant form ("plural of peregrination"): use the base word's senses and etymology
+  const base=senses&&senses.length&&senses.every(x=>formOf(x.def))?formOf(senses[0].def):null;
+  if(base&&base.toLowerCase()!==w){
+    try{const bs=await wiktSenses(base.toLowerCase());
+      if(bs.length){out={ok:true,def:bs[0].def,pos:bs[0].pos,src:"wiktionary",senses:bs,formOf:senses[0].def,lemma:base};
+        if(!ety||!(ety.text||ety.roots.length))ety=await wiktEtymology(base.toLowerCase()).catch(()=>ety);}}catch(e){}}
+  if(!out.ok&&senses&&senses.length)out={ok:true,def:senses[0].def,pos:senses[0].pos,src:"wiktionary",senses};
+  if(!out.ok){   // fallback: the Free Dictionary API
     try{const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(w));reached=true;
       if(r.ok){const j=await r.json(),ss=[];
         (Array.isArray(j)?j:[]).forEach(e=>(e.meanings||[]).forEach(m=>(m.definitions||[]).forEach(d=>{if(d.definition&&ss.length<12)ss.push({pos:m.partOfSpeech||"",def:d.definition});})));
@@ -124,15 +137,15 @@ async function lookUpWord(word){
     if(!ety.roots.length&&b&&b.toLowerCase()!==w){
       try{const be=await wiktEtymology(b.toLowerCase());
         if(be.roots.length||be.text){out.via=b;if(be.text)out.viaEtym=be.text;if(be.roots.length)out.roots=be.roots;}}catch(e){}}}
-  out.checked=Date.now();
+  out.checked=Date.now();out.v=LOOK_V;
   return out;
 }
-const LOOK_FIELDS=["ok","def","pos","src","senses","etym","roots","via","viaEtym","checked","picked"];
+const LOOK_FIELDS=["ok","def","pos","src","senses","etym","roots","via","viaEtym","formOf","lemma","checked","v","picked"];
 // Put a look-up into an entry. User definitions and notes are never changed; a sense the user picked is kept.
 function mergeLookup(old,found){old=old||{};
   if(!found||found.offline)return old;
   const e={};Object.keys(old).forEach(f=>{if(!LOOK_FIELDS.includes(f))e[f]=old[f];});
-  LOOK_FIELDS.forEach(f=>{if(found[f]!==undefined)e[f]=found[f];});
+  LOOK_FIELDS.forEach(f=>{if(found[f]!==undefined)e[f]=found[f];});   // old looked-up fields are dropped
   if(old.picked&&e.ok&&(e.senses||[]).some(x=>x.def===old.def)){e.def=old.def;e.pos=old.pos;e.picked=true;}
   return e;
 }
@@ -229,7 +242,7 @@ function openWord(word){
   $w("wordPrev").disabled=i<=0;$w("wordNext").disabled=i<0||i>=n-1;
   $w("wordOverlay").classList.add("open");
   $w("wordUDef").scrollTop=0;
-  if(!e.checked)lookUpWordInPane(true);   // senses and origin weren't looked for yet
+  if(!e.checked||(e.v||0)<LOOK_V)lookUpWordInPane(true);   // senses and origin weren't looked for yet (or by an older version)
 }
 // The Dictionary and Origin sections, from WORD.look. state: "busy" | "offline" | undefined
 function renderWordLook(state){if(!WORD)return;const L=WORD.look,senses=L.senses||(L.ok?[{pos:L.pos,def:L.def}]:[]);
@@ -239,8 +252,11 @@ function renderWordLook(state){if(!WORD)return;const L=WORD.look,senses=L.senses
     senses.length?senses.map((x,i)=>`<button type="button" class="wsense${x.def===L.def?" on":""}" data-sense="${i}"${senses.length>1?` title="Select to show this sense in the word list"`:""}>${posTag(x.pos)}${escapeHtml(x.def)}</button>`).join(""):
     `<span class="muted">${L.checked?"No entry in Wiktionary or the Free Dictionary API.":"Not looked up yet."}</span>`;
   $w("wordSensesHint").hidden=state==="busy"||senses.length<2;
+  $w("wordFormOf").hidden=state==="busy"||!L.formOf;
+  $w("wordFormOf").innerHTML=L.formOf?`<i>${escapeHtml(WORD.word)}</i>: ${escapeHtml(L.formOf)}. The senses and origin below are for <i>${escapeHtml(L.lemma||"")}</i>.`:"";
   const roots=L.roots||[],text=[L.etym,L.via&&L.viaEtym?`${L.via}: ${L.viaEtym}`:""].filter(Boolean).join(" ");
-  $w("wordOrigin").hidden=state==="busy"||!(roots.length||text);
+  $w("wordOrigin").hidden=state==="busy"||!(roots.length||text||L.checked);
+  $w("wordOriginNone").hidden=!!(roots.length||text);
   $w("wordRoots").innerHTML=(L.via&&roots.length?`<span class="muted">Through <i>${escapeHtml(L.via)}</i>:</span> `:"")+
     roots.map(r=>`<span class="rootchip"><span class="muted">${escapeHtml(r.lang)}</span> <b>${escapeHtml(r.term)}</b>`+
       `${r.tr&&r.tr!==r.term?` <span class="muted">(${escapeHtml(r.tr)})</span>`:""}${r.gloss?` <span class="rgloss">“${escapeHtml(r.gloss)}”</span>`:""}</span>`).join("");
