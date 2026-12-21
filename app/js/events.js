@@ -213,9 +213,10 @@ document.getElementById("vocabNav").addEventListener("click",e=>{
   VOCAB_SELECTED=it.dataset.key?decodeURIComponent(it.dataset.key):null;
   renderVocab();});
 document.getElementById("vocabLookupBtn").onclick=()=>{
-  const miss=w=>{const e=DEFS[w.toLowerCase()];return !e||(!e.ok&&!e.edited);};   // never looked up, or the dictionary had nothing last time
+  const miss=w=>{const e=DEFS[w.toLowerCase()];return !e||(!e.ok&&!e.udef);};   // no definition of either kind
   const missing=vocabItems().map(it=>it.word).filter(miss),n=new Set(missing.map(w=>w.toLowerCase())).size;
   if(!n){toast("All words already have definitions");return;}
+  if(navigator.onLine===false){toast(NEEDS_NET);return;}
   toast(`Looking up ${n} word${n!==1?"s":""}…`);
   fetchMissingDefs(missing,true);};
 // Word pane
@@ -226,6 +227,7 @@ document.getElementById("wordSave").onclick=saveWord;
 document.getElementById("wordCancel").onclick=closeWord;
 document.getElementById("wordClose").onclick=closeWord;
 document.getElementById("wordLookup").onclick=lookUpWordInPane;
+document.getElementById("wordSenses").addEventListener("click",e=>{const b=e.target.closest("[data-sense]");if(b)pickSense(+b.dataset.sense);});
 document.getElementById("wordPrev").onclick=()=>stepWord(-1);
 document.getElementById("wordNext").onclick=()=>stepWord(1);
 document.getElementById("wordOverlay").addEventListener("click",e=>{

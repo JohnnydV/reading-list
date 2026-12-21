@@ -63,7 +63,7 @@ let NOTES=[];                 // book notes: [{id,key,title,author,text,added}],
 let EXTRA={};                 // top-level keys this version doesn't know, written back unchanged
 let QUEUE=[];                 // reading list: books to read next (not in the library until started)
 let ALIASES={};               // Kindle title → library title (normalized key → title), for books Kindle names differently
-let DEFS={};                  // cached word definitions {wordLower:{ok,def,pos}} — persisted so they're offline after first fetch
+let DEFS={};                  // cached word definitions {wordLower:{ok,def,pos,src,senses,roots…, udef,upos,note}} (see views.js) — persisted so they're offline after first fetch
 let HL_UPDATED=null;          // ISO timestamp highlights were last changed (any source)
 let DATA_UPDATED=null;        // ISO timestamp shown in the "Updated …" pill (= last DATA edit, not import/open)
 let LIB_UPDATED=null;         // canonical "data last modified" — only bumped on real edits, round-trips in the file

@@ -288,48 +288,98 @@ function fillFromBook(src){
   toast("Details copied from the library");
 }
 
-/* ============ AUTO-FILL (Open Library + Wikidata) ============ */
+/* ============ AUTO-FILL ============
+   Open Library first; Google Books fills what it lacks (no match, pages or subjects); Wikidata gives the
+   author's birthplace (present-day country). The message credits the source of each detail. Only the title
+   and author are sent. */
+const FILL_OFFLINE="Auto-fill requires internet access. Fill in the details by hand, or try again when online.";
+// Network failures throw a TypeError (offline); an answer that isn't OK (a busy or rate-limited source) throws Error.
+class SourceDown extends Error{}
+async function getJson(url){const r=await fetch(url);if(!r.ok)throw new SourceDown(r.status);return r.json();}
+async function olSearch(title,author){
+  const params=new URLSearchParams({title,limit:"3",
+    fields:"title,subtitle,author_name,author_key,first_publish_year,number_of_pages_median,subject,key"});
+  if(author)params.set("author",author);
+  const data=await getJson("https://openlibrary.org/search.json?"+params.toString());
+  return (data.docs||[]).find(d=>d.number_of_pages_median)||(data.docs||[])[0]||null;
+}
+async function gbSearch(title,author){
+  const q=`intitle:${title}`+(author?` inauthor:${author}`:"");
+  const data=await getJson("https://www.googleapis.com/books/v1/volumes?"+new URLSearchParams({q,maxResults:"5",printType:"books",langRestrict:"en"}));
+  const vs=(data.items||[]).map(i=>i.volumeInfo||{});
+  return vs.find(v=>v.pageCount&&v.categories)||vs.find(v=>v.pageCount)||vs[0]||null;
+}
+// Wikidata's record of the book: {title,pages,year,fiction} or null
+async function wdBook(title,author){
+  const j=await getJson(WD+"action=wbsearchentities&type=item&language=en&limit=7&search="+encodeURIComponent(title));
+  const last=String(author||"").trim().split(/\s+/).pop().toLowerCase();
+  const hits=(j.search||[]).filter(x=>/novel|book|non-fiction|nonfiction|memoir|biography|novella|written work|literary work|essay/i.test(x.description||""));
+  const hit=hits.find(x=>last&&(x.description||"").toLowerCase().includes(last))||hits[0];if(!hit)return null;
+  const e=(await getJson(WD+`action=wbgetentities&ids=${hit.id}&props=claims|labels&languages=en`)).entities[hit.id];
+  const v=p=>{const c=(e.claims&&e.claims[p])||[];return c[0]&&c[0].mainsnak.datavalue?c[0].mainsnak.datavalue.value:null;};
+  const pages=v("P1104"),date=v("P577"),d=(hit.description||"").toLowerCase();
+  return {title:(e.labels.en||{}).value||hit.label,pages:pages?+String(pages.amount).replace("+",""):null,
+    year:date&&date.time?+date.time.slice(1,5):null,fiction:/novel|fiction|short stor/.test(d)&&!/non-?fiction/.test(d)?true:/non-?fiction|memoir|biography|history|essay/.test(d)?false:null};
+}
 async function autofill(){
   const title=document.getElementById("afTitle").value.trim();
   const author=document.getElementById("afAuthor").value.trim();
   const msg=document.getElementById("fillMsg");
-  if(!title){msg.className="fillmsg err";msg.textContent="Enter at least a title.";return;}
+  const fail=t=>{msg.className="fillmsg err";msg.textContent=t;};
+  if(!title){fail("Enter at least a title.");return;}
+  if(navigator.onLine===false){fail(FILL_OFFLINE);return;}
+  const src={};   // source name -> details it gave
+  const credit=(name,what)=>{(src[name]=src[name]||[]).push(what);};
   msg.className="fillmsg";msg.innerHTML='<span class="spinner"></span> Searching Open Library…';
-  try{
-    const params=new URLSearchParams({title,limit:"3",
-      fields:"title,subtitle,author_name,author_key,first_publish_year,number_of_pages_median,subject,key"});
-    if(author)params.set("author",author);
-    const res=await fetch("https://openlibrary.org/search.json?"+params.toString());
-    const data=await res.json();
-    const doc=(data.docs||[]).find(d=>d.number_of_pages_median)|| (data.docs||[])[0];
-    if(!doc){msg.className="fillmsg err";msg.textContent="No match found. Fill in the details yourself.";return;}
-    // names
-    const an=(doc.author_name&&doc.author_name[0])||author;
-    if(an){const parts=an.split(" ");document.getElementById("fLast").value=parts.slice(-1)[0];
-      document.getElementById("fFirst").value=parts.slice(0,-1).join(" ");}
-    // subtitle (only fill if empty, so we don't overwrite a manual entry)
-    if(doc.subtitle && !document.getElementById("fSubtitle").value)document.getElementById("fSubtitle").value=doc.subtitle;
-    // pages, published year
-    if(doc.number_of_pages_median)document.getElementById("fPages").value=doc.number_of_pages_median;
-    if(doc.first_publish_year && !document.getElementById("fPublished").value)document.getElementById("fPublished").value=doc.first_publish_year;
-    // genre guess
-    const subj=(doc.subject||[]).map(s=>s.toLowerCase());
-    const isFic=subj.some(s=>/fiction|novel|fantasy|sci-fi|science fiction|stories|literary/.test(s)) &&
-                !subj.some(s=>/non-?fiction|biography|history of/.test(s));
-    let genre=subj.length?(isFic?"Fiction":"Nonfiction"):"";
-    if(subj.some(s=>/biography|memoir/.test(s)))genre="Nonfiction";
-    document.getElementById("fGenreSel").value=genre;
-    setRowValue(document.getElementById("fSub"),guessSub(subj,genre));
-    // nationality via Wikidata
-    msg.innerHTML='<span class="spinner"></span> Looking up author origin…';
-    let country=null;
-    if(doc.author_key&&doc.author_key[0]){country=await authorCountry(doc.author_key[0]);}
-    if(country){document.getElementById("fCountry").value=country;
-      const reg=COUNTRY_REGION[country];if(reg)document.getElementById("fRegionSel").value=reg;}
-    const bits=[`${doc.number_of_pages_median||"?"} pages`, genre||"genre unknown", country?country:"country unknown"];
-    msg.className="fillmsg ok";
-    msg.textContent=`Filled from “${doc.title}”${doc.first_publish_year?" ("+doc.first_publish_year+")":""}: ${bits.join(" · ")}. Check the details, then save.`;
-  }catch(e){msg.className="fillmsg err";msg.textContent="Lookup failed. Check the internet connection, or fill in the details by hand.";}
+  let doc=null,gb=null,wd=null,reached=false;
+  const tryIt=async f=>{try{const r=await f();reached=true;return r;}catch(e){if(e instanceof SourceDown)reached=true;return null;}};
+  doc=await tryIt(()=>olSearch(title,author));
+  if(!doc||!doc.number_of_pages_median||!(doc.subject||[]).length){
+    msg.innerHTML='<span class="spinner"></span> Searching Google Books…';
+    gb=await tryIt(()=>gbSearch(title,author));
+  }
+  const need=()=>!((doc&&doc.number_of_pages_median)||(gb&&gb.pageCount))||!((doc&&(doc.subject||[]).length)||(gb&&(gb.categories||[]).length));
+  if(need()){msg.innerHTML='<span class="spinner"></span> Searching Wikidata…';wd=await tryIt(()=>wdBook(title,author));}
+  if(!reached){fail(FILL_OFFLINE);return;}
+  if(!doc&&!gb&&!wd){fail("No match in Open Library, Google Books or Wikidata. Fill in the details yourself.");return;}
+  const OL="Open Library",GB="Google Books";
+  // names
+  const an=author||(doc&&doc.author_name&&doc.author_name[0])||(gb&&gb.authors&&gb.authors[0])||"";   // a typed author wins (sources may give another script)
+  if(an){const parts=an.split(" ");document.getElementById("fLast").value=parts.slice(-1)[0];
+    document.getElementById("fFirst").value=parts.slice(0,-1).join(" ");
+    if(an!==author)credit(doc&&doc.author_name?OL:GB,"author");}
+  // subtitle (only fill if empty, so we don't overwrite a manual entry)
+  const sub=(doc&&doc.subtitle)||(gb&&gb.subtitle);
+  if(sub&&!document.getElementById("fSubtitle").value){document.getElementById("fSubtitle").value=sub;credit(doc&&doc.subtitle?OL:GB,"subtitle");}
+  // pages, published year (Google Books gives an edition's date, so Open Library's first-publication year comes first)
+  const WDN="Wikidata",pick=(...c)=>c.find(x=>x&&x[0])||[null,null];
+  const [pages,pagesSrc]=pick([doc&&doc.number_of_pages_median,OL],[gb&&gb.pageCount,GB],[wd&&wd.pages,WDN]);
+  if(pages){document.getElementById("fPages").value=pages;credit(pagesSrc,"pages");}
+  const gbYear=gb&&/^\d{4}/.test(gb.publishedDate||"")?+gb.publishedDate.slice(0,4):null;
+  const [year,yearSrc]=pick([doc&&doc.first_publish_year,OL],[wd&&wd.year,WDN],[gbYear,GB]);
+  if(year&&!document.getElementById("fPublished").value){document.getElementById("fPublished").value=year;credit(yearSrc,"year");}
+  // genre guess
+  const subjSrc=doc&&(doc.subject||[]).length?OL:(gb&&(gb.categories||[]).length?GB:null);
+  const subj=((subjSrc===OL?doc.subject:subjSrc===GB?gb.categories:[])||[]).map(s=>s.toLowerCase());
+  const isFic=subj.some(s=>/fiction|novel|fantasy|sci-fi|science fiction|stories|literary/.test(s)) &&
+              !subj.some(s=>/non-?fiction|biography|history of/.test(s));
+  let genre=subj.length?(isFic?"Fiction":"Nonfiction"):"";
+  if(subj.some(s=>/biography|memoir/.test(s)))genre="Nonfiction";
+  let genreSrc=subjSrc;
+  if(!genre&&wd&&wd.fiction!=null){genre=wd.fiction?"Fiction":"Nonfiction";genreSrc=WDN;}
+  document.getElementById("fGenreSel").value=genre;
+  setRowValue(document.getElementById("fSub"),guessSub(subj,genre));
+  if(genre)credit(genreSrc,"genre");
+  // country: where the author was born
+  msg.innerHTML='<span class="spinner"></span> Looking up where the author was born…';
+  const country=await authorCountry(doc&&doc.author_key&&doc.author_key[0],an);
+  if(country){document.getElementById("fCountry").value=country;credit("Wikidata","birthplace");
+    const reg=COUNTRY_REGION[country];if(reg)document.getElementById("fRegionSel").value=reg;}
+  const shown=(doc&&doc.title)||(gb&&gb.title)||(wd&&wd.title)||title;
+  const bits=[`${pages||"?"} pages`, genre||"genre unknown", country?"born in "+country:"birthplace unknown"];
+  msg.className="fillmsg ok";
+  msg.innerHTML=`${escapeHtml(`Filled from “${shown}”${year?" ("+year+")":""}: ${bits.join(" · ")}. Check the details, then save.`)}`+
+    `<div class="fillsrc">Sources: ${escapeHtml(Object.entries(src).map(([n,w])=>`${n} (${w.join(", ")})`).join(" · "))}</div>`;
 }
 function guessSub(subj,genre){
   const t=subj.join(" ");
@@ -344,16 +394,28 @@ function guessSub(subj,genre){
   if(genre==="Fiction")return "Literary Fiction";
   return "";
 }
-async function authorCountry(olKey){
+// The present-day country of the author's birthplace, from Wikidata (citizenship if no birthplace is recorded).
+// The Wikidata item comes from Open Library's author record, else a Wikidata search for the name.
+const WD="https://www.wikidata.org/w/api.php?format=json&origin=*&";
+async function wdClaims(qid,prop){const j=await getJson(WD+`action=wbgetclaims&entity=${qid}&property=${prop}`);return (j.claims&&j.claims[prop])||[];}
+const wdBest=cl=>{const cur=cl.filter(c=>c.rank!=="deprecated"&&!(c.qualifiers&&c.qualifiers.P582));
+  const c=cur.find(x=>x.rank==="preferred")||cur[0]||cl[0];return c&&c.mainsnak&&c.mainsnak.datavalue?c.mainsnak.datavalue.value.id:null;};
+async function authorCountry(olKey,name){
   try{
-    const a=await(await fetch(`https://openlibrary.org/authors/${olKey}.json`)).json();
-    const qid=a.remote_ids&&a.remote_ids.wikidata;if(!qid)return null;
-    const cl=await(await fetch(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${qid}&property=P27&format=json&origin=*`)).json();
-    const claims=(cl.claims&&cl.claims.P27)||[];if(!claims.length)return null;
-    const cqid=claims[0].mainsnak.datavalue.value.id;
-    const lab=await(await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${cqid}&props=labels&languages=en&format=json&origin=*`)).json();
-    let name=lab.entities[cqid].labels.en.value;
-    return COUNTRY_ALIAS[name]||name;
+    let qid=null;
+    if(olKey){try{const a=await getJson(`https://openlibrary.org/authors/${olKey}.json`);qid=a.remote_ids&&a.remote_ids.wikidata;}catch(e){}}
+    if(!qid&&name){const j=await getJson(WD+"action=wbsearchentities&type=item&language=en&limit=5&search="+encodeURIComponent(name));
+      const hit=(j.search||[]).find(x=>/writer|author|novelist|historian|journalist|poet|philosopher|scientist|economist|anthropologist|scholar|essayist|professor/i.test(x.description||""));
+      qid=hit&&hit.id;}
+    if(!qid)return null;
+    let cqid=null;
+    const place=wdBest(await wdClaims(qid,"P19"));
+    if(place)cqid=wdBest(await wdClaims(place,"P17"));
+    if(!cqid)cqid=wdBest(await wdClaims(qid,"P27"));
+    if(!cqid)return null;
+    const lab=await getJson(WD+`action=wbgetentities&ids=${cqid}&props=labels&languages=en`);
+    const name2=lab.entities[cqid].labels.en.value;
+    return COUNTRY_ALIAS[name2]||name2;
   }catch(e){return null;}
 }
 
@@ -386,11 +448,12 @@ async function lookupPublished(){
   const title=document.getElementById("afTitle").value.trim();
   const author=document.getElementById("afAuthor").value.trim()||`${document.getElementById("fFirst").value} ${document.getElementById("fLast").value}`.trim();
   if(!title){toast("Enter a title first");return;}
+  if(navigator.onLine===false){toast("Looking up the year requires internet access.");return;}
   const btn=document.getElementById("pubLookup"),old=btn.textContent;btn.textContent="…";
   try{
     const y=await lookupPubYear(title,author);
-    if(y){document.getElementById("fPublished").value=y;toast("Published "+y);}else toast("No year found");
-  }catch(e){toast("Lookup failed. Check the internet connection.");}
+    if(y){document.getElementById("fPublished").value=y;toast("Published "+y+" · from Open Library");}else toast("No year found in Open Library");
+  }catch(e){toast("Looking up the year requires internet access.");}
   btn.textContent=old;
 }
 

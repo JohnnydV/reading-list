@@ -17,6 +17,9 @@ function loadData(text){const o=JSON.parse(text);
   migrateReadingNotes();
   ALIASES=(o&&!Array.isArray(o)&&o.titleAliases&&typeof o.titleAliases==="object")?o.titleAliases:{};
   DEFS=(o&&!Array.isArray(o)&&o.definitions&&typeof o.definitions==="object")?o.definitions:{};
+  Object.values(DEFS).forEach(e=>{if(!e||typeof e!=="object")return;   // older files: a hand-edited definition becomes a user definition
+    if(e.edited){if(e.def){e.udef=e.def;if(e.pos)e.upos=e.pos;}delete e.def;delete e.pos;delete e.edited;delete e.ok;}
+    else if(e.ok&&!e.src)e.src="freedict";});
   CATS=(o&&!Array.isArray(o))?readCats(o.categories):null;refreshCategoryPickers();
   if(o&&!Array.isArray(o)&&o.dashboard&&(Array.isArray(o.dashboard.pages)||Array.isArray(o.dashboard.widgets)))setBoardRoot("dashboard",o.dashboard);
   if(o&&!Array.isArray(o)&&o.modelBoard&&Array.isArray(o.modelBoard.pages))setBoardRoot("model",o.modelBoard); // else keep the current layout
