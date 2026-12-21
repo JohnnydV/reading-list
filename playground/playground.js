@@ -172,7 +172,12 @@
   $("viewport").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
     $("viewport").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
     frame.style.width = b.dataset.w ? b.dataset.w + "px" : "100%"; setTimeout(drawBoxes, 50); });
-  $("reloadBtn").onclick = () => { frame.src = "/app?" + Date.now(); };
+  $("reloadBtn").onclick = async () => {
+    // check the server first: if it stopped, say so instead of loading an error page into the app's frame
+    try { const r = await fetch("/app", { method: "HEAD", cache: "no-store" }); if (!r.ok) throw new Error(r.status); }
+    catch { alert("The playground server isn't running, so the app can't reload.\n\nIn Terminal, go to the reading-list folder and run:  npm run dev\nThen select Reload app again. Your changes are kept."); return; }
+    frame.src = "/app?" + Date.now();
+  };
   function keys(e) {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "") && !selectOn;
     if (e.key === "Escape") { if (moving) cancelMove(); else setSelect(!selectOn); e.preventDefault(); }
