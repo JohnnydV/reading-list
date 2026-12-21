@@ -63,8 +63,12 @@
       let p = own(e);
       const par = e.parentElement, same = (s) => par ? [...par.children].filter((x) => x.matches(s)).length : 0;
       if (same(p) > 1) {   // tell it from its siblings: the app's own labels first (they survive reordering), else position
-        const a = ["data-view", "data-spane", "data-pane", "data-tab", "data-type", "data-k", "data-wid"].find((n) => e.hasAttribute(n) && same(`${p}[${n}="${esc(e.getAttribute(n))}"]`) === 1);
-        p += a ? `[${a}="${esc(e.getAttribute(a))}"]` : `:nth-child(${[...par.children].indexOf(e) + 1})`;
+        // any of the app's data- labels that tells it apart (name and value, or just the name: data-hlnext);
+        // position is the last resort, since it points at a different element once anything moves
+        const attr = (n) => { const v = e.getAttribute(n); return v ? `[${n}="${esc(v)}"]` : `[${n}]`; };
+        const a = [...e.attributes].map((x) => x.name).filter((n) => n.startsWith("data-") && !n.startsWith("data-pg"))
+          .map(attr).find((x) => same(p + x) === 1);
+        p += a || `:nth-child(${[...par.children].indexOf(e) + 1})`;
       }
       parts.unshift(p); e = par;
     }
