@@ -3,7 +3,7 @@
 // Choices are remembered per table by header label, and travel in library.json's settings
 // (so the iPad matches the Mac). The first column, and any header marked data-lock or
 // without a label (like the Reading List's buttons), always shows.
-const COL_DEFAULT_HIDDEN={library:["Author gender","Tags","Published"],reading:["Author gender","Tags","Published"],queue:["Published","Notes","Added"]};
+const COL_DEFAULT_HIDDEN={library:["Subgenre","Author gender","Country of origin","Region of origin","Tags","Published","Days"],reading:["Author gender","Tags","Published"],queue:["Published","Notes","Added"]};
 function hiddenColsAll(){return {...(LIB_SET.hiddenColumns||{})};}
 function hiddenColsFor(key){const o=hiddenColsAll();return new Set(Array.isArray(o[key])?o[key]:(COL_DEFAULT_HIDDEN[key]||[]));}
 function colHeads(table){
