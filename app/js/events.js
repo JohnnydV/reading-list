@@ -213,7 +213,7 @@ document.getElementById("vocabNav").addEventListener("click",e=>{
   VOCAB_SELECTED=it.dataset.key?decodeURIComponent(it.dataset.key):null;
   renderVocab();});
 document.getElementById("vocabLookupBtn").onclick=()=>{
-  const miss=w=>{const e=DEFS[w.toLowerCase()];return !e||(!e.ok&&!e.udef);};   // no definition of either kind
+  const miss=w=>{const e=DEFS[w.toLowerCase()];return !e||!e.ok;};   // no definition yet
   const missing=vocabItems().map(it=>it.word).filter(miss),n=new Set(missing.map(w=>w.toLowerCase())).size;
   if(!n){toast("All words already have definitions");return;}
   if(navigator.onLine===false){toast(NEEDS_NET);return;}

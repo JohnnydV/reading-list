@@ -57,7 +57,7 @@ function vocabItems(){
 /* ----- Looking up words. Wiktionary first (every sense, plus etymology and root words); the Free Dictionary
    API as a fallback for definitions. Only the word itself is sent. Each entry in DEFS keeps the two kinds apart:
      looked up:  ok, def, pos (the sense shown), src, senses[{pos,def}], etym, roots[{lang,term,tr,gloss}], via, viaEtym, checked
-     user:       udef, upos (a user definition, never touched by look-ups), note
+     user:       note (never touched by look-ups)
 ----- */
 const WIKT="https://en.wiktionary.org";
 const DICT_SRC={wiktionary:"Wiktionary",freedict:"Free Dictionary API"};
@@ -161,7 +161,7 @@ async function fetchDefinition(word,retry){
 let vocabFetching=false;
 // retry: also try again for words the dictionary didn't have last time (the Look Up Missing Definitions button).
 async function fetchMissingDefs(words,retry){
-  const need=[...new Set(words.map(w=>w.toLowerCase()))].filter(w=>{const e=DEFS[w];return !e||(e.ok===undefined&&!e.checked)||(retry&&!e.ok&&!e.udef);});
+  const need=[...new Set(words.map(w=>w.toLowerCase()))].filter(w=>{const e=DEFS[w];return !e||(e.ok===undefined&&!e.checked)||(retry&&!e.ok);});
   if(!need.length || vocabFetching)return;
   if(navigator.onLine===false){DEFS_OFFLINE=true;if(retry)toast(NEEDS_NET);return;}
   vocabFetching=true;DEFS_OFFLINE=false;
@@ -176,10 +176,9 @@ const posTag=p=>p?`<i class="vpos">${escapeHtml(p)}</i> `:"";
 function defText(word){
   const e=DEFS[word.toLowerCase()];
   const note=e&&e.note?`<div class="vnote">${escapeHtml(e.note)}</div>`:"";
-  const user=e&&e.udef?`<div class="vudef"><span class="vtag">User definition</span> ${posTag(e.upos)}${escapeHtml(e.udef)}</div>`:"";
   const look=e&&e.ok?`<div class="vlook">${posTag(e.pos)}${escapeHtml(e.def)} <span class="vsrc">— ${escapeHtml(DICT_SRC[e.src]||"Free Dictionary API")}</span></div>`:"";
   const roots=e&&e.roots&&e.roots.length?`<div class="vroots">${e.roots.slice(0,3).map(r=>`${escapeHtml(r.lang)} <i>${escapeHtml(r.term)}</i>`).join(" · ")}</div>`:"";
-  if(user||look)return user+look+roots+note;
+  if(look)return look+roots+note;
   if(!e)return `<span class="muted">${DEFS_OFFLINE||navigator.onLine===false?"Not looked up yet · requires internet access":"Looking up…"}</span>`;
   return `<span class="muted">No definition yet</span>${roots}${note}`;
 }
@@ -226,9 +225,7 @@ function openWord(word){
   const uses=vocabItems().filter(it=>it.word.toLowerCase()===k);
   const hls=HL.filter(h=>isVocabText(h.text)&&vocabWord(h.text).toLowerCase()===k);
   $w("wordTitle").textContent=word;
-  $w("wordSub").textContent=e.upos||e.pos||"";
-  $w("wordUPos").value=e.upos||"";
-  $w("wordUDef").value=e.udef||"";
+  $w("wordSub").textContent=e.pos||"";
   $w("wordNote").value=e.note||"";
   renderWordLook();
   $w("wordFromN").textContent=uses.length>1?`${uses.length} titles`:"";
@@ -241,7 +238,7 @@ function openWord(word){
   $w("wordPos").textContent=i>=0?`${i+1} of ${n}`:"";
   $w("wordPrev").disabled=i<=0;$w("wordNext").disabled=i<0||i>=n-1;
   $w("wordOverlay").classList.add("open");
-  $w("wordUDef").scrollTop=0;
+  document.querySelector("#wordOverlay .body").scrollTop=0;
   if(!e.checked||(e.v||0)<LOOK_V)lookUpWordInPane(true);   // senses and origin weren't looked for yet (or by an older version)
 }
 // The Dictionary and Origin sections, from WORD.look. state: "busy" | "offline" | undefined
@@ -267,12 +264,12 @@ function renderWordLook(state){if(!WORD)return;const L=WORD.look,senses=L.senses
 function pickSense(i){if(!WORD)return;const x=(WORD.look.senses||[])[i];if(!x||x.def===WORD.look.def)return;
   WORD.look={...WORD.look,def:x.def,pos:x.pos,picked:true};WORD.changed=true;renderWordLook();}
 function wordDirty(){if(!WORD)return false;const e=DEFS[WORD.word.toLowerCase()]||{};
-  return WORD.changed||$w("wordUDef").value.trim()!==(e.udef||"")||$w("wordUPos").value.trim()!==(e.upos||"")||$w("wordNote").value.trim()!==(e.note||"");}
+  return WORD.changed||$w("wordNote").value.trim()!==(e.note||"");}
 function saveWord(quiet){if(!WORD)return;
   const word=WORD.word,k=word.toLowerCase(),old=DEFS[k]||{};
   if(!wordDirty()){closeWord();return;}
-  const udef=$w("wordUDef").value.trim(),upos=$w("wordUPos").value.trim().slice(0,30),note=$w("wordNote").value.trim();
-  const e={...WORD.look};if(udef){e.udef=udef;if(upos)e.upos=upos;}if(note)e.note=note;
+  const note=$w("wordNote").value.trim();
+  const e={...WORD.look};if(note)e.note=note;
   DEFS[k]=e;persist();closeWord();renderVocab();if(!quiet)toast(`Saved “${word}”`);
 }
 function closeWord(){WORD=null;$w("wordOverlay").classList.remove("open");}
@@ -290,7 +287,7 @@ async function lookUpWordInPane(auto){if(!WORD)return;const btn=$w("wordLookup")
   WORD.look=lookOf(merged);
   if(auto===true&&!WORD.changed){DEFS[k]=mergeLookup(DEFS[k],r);persist();if(currentView==="vocab")renderVocab();}
   else{WORD.changed=true;if(!r.ok)toast(`No entry for “${word}” in Wiktionary or the Free Dictionary API`);}
-  $w("wordSub").textContent=$w("wordUPos").value.trim()||WORD.look.pos||"";
+  $w("wordSub").textContent=WORD.look.pos||"";
   renderWordLook();
 }
 // Left nav: every title with highlights (respects the ★ filter); click to focus one title.

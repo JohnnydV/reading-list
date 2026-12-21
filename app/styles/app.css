@@ -722,9 +722,6 @@ td,.ytable td{font-size:14px;font-weight:300}
 .wordfield textarea,.wordnote{resize:vertical;min-height:70px}
 .wordsrc{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .wordsrc:last-child{border-bottom:0}
-.vudef .vtag{font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:1px 5px;margin-right:2px}
-.vlook+.vlook,.vudef+.vlook{margin-top:3px}
-.vudef+.vlook{color:var(--muted)}
 .vsrc,.vroots{font-size:12px;color:var(--muted)}
 .vroots{margin-top:2px}
 .wordhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
