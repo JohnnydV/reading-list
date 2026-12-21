@@ -304,6 +304,33 @@ function renameTab(){
   inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();commit(true);}else if(e.key==="Escape"){e.preventDefault();commit(false);}e.stopPropagation();};
   inp.onblur=()=>commit(true);
 }
+// Drag a Tab to reorder it, like the Pages above (pointer events: HTML5 drag-and-drop is unreliable in the Mac app).
+let tabDragMoved=false;
+(function initTabDrag(){
+  const host=document.getElementById("dashTabs");let dragEl=null,startX=0,dragging=false;
+  const tabs=()=>[...host.querySelectorAll("[data-tab]")];
+  function onMove(e){
+    if(!dragEl)return;
+    if(!dragging){if(Math.abs(e.clientX-startX)<5)return;dragging=true;tabDragMoved=true;
+      dragEl.classList.add("page-dragging");document.body.style.userSelect="none";}
+    const target=tabs().filter(t=>t!==dragEl).find(t=>{const r=t.getBoundingClientRect();return e.clientX<r.left+r.width/2;});
+    host.insertBefore(dragEl,target||host.querySelector(".tab-tools,.tab-add"));e.preventDefault();
+  }
+  function onUp(){
+    document.removeEventListener("pointermove",onMove);document.removeEventListener("pointerup",onUp);
+    document.body.style.userSelect="";
+    if(dragging){const r=dashRoot(),ids=tabs().map(t=>t.dataset.tab),before=r.pages.map(p=>p.id).join();
+      r.pages.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
+      if(r.pages.map(p=>p.id).join()!==before)saveDash();
+      renderDashTabs();setTimeout(()=>{tabDragMoved=false;},0);}   // clear after the click that follows
+    dragEl=null;dragging=false;
+  }
+  host.addEventListener("pointerdown",e=>{const t=e.target.closest("[data-tab]");
+    if(!t||e.button!==0||tabs().length<2)return;
+    dragEl=t;startX=e.clientX;dragging=false;
+    document.addEventListener("pointermove",onMove);document.addEventListener("pointerup",onUp);});
+  host.addEventListener("click",e=>{if(tabDragMoved){e.stopPropagation();e.preventDefault();}},true);   // a drag isn't a click
+})();
 (function wirePages(){
   document.getElementById("dashTabs").addEventListener("click",e=>{
     const r=dashRoot(),pg=e.target.closest("[data-tab]");

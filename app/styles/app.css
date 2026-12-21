@@ -50,7 +50,7 @@ main{max-width:1180px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-le
 .page{border:none;background:none;padding:9px 14px;color:var(--muted);border-bottom:2px solid transparent;font-weight:600;white-space:nowrap;flex:none;cursor:grab}
 .page:active{cursor:grabbing}
 .page.active{color:var(--accent);border-bottom-color:var(--accent)}
-.page.page-dragging{opacity:.4}
+.page.page-dragging,#dashTabs .tab.page-dragging{opacity:.4}
 
 /* action buttons live on the tab row, right-aligned & compact — never wrap below */
 .pages .actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex:none;padding-bottom:4px}
