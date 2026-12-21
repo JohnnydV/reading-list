@@ -105,7 +105,6 @@ function openModal(book){
   document.getElementById("hlPaste").style.display="none";
   document.getElementById("hlText").value="";
   renderHlList(book);
-  updateEst();
   document.getElementById("overlay").classList.add("open");
 }
 function renderHlList(book){
@@ -200,13 +199,6 @@ function enterPopout(id){
   document.getElementById("popoutRoot").style.display="block";
 }
 function closeModal(){document.getElementById("overlay").classList.remove("open");editing=null;closeQueueForm();}
-function updateEst(){
-  const pages=+document.getElementById("fPages").value,genre=document.getElementById("fGenreSel").value;
-  const est=WORD_MODEL.est(pages,genre);
-  document.getElementById("fWordsEst").value=est?est.toLocaleString():"";
-  document.getElementById("estHint").textContent="Word count estimated from page count";
-}
-["fPages","fGenreSel"].forEach(id=>document.getElementById(id).addEventListener("input",updateEst));
 
 
 function saveBook(){
@@ -292,7 +284,7 @@ function fillFromBook(src){
   writeForm(src,true);   // book-scope fields only; reading-scope (dates/words/abandoned/notes) stay blank
   document.getElementById("afAuthor").value=[src.authorFirst,src.authorLast].filter(Boolean).join(" ");
   document.getElementById("acList").style.display="none";
-  updateEst(); toast("Details copied from the library");
+  toast("Details copied from the library");
 }
 
 /* ============ AUTO-FILL (Open Library + Wikidata) ============ */
@@ -333,7 +325,6 @@ async function autofill(){
     if(doc.author_key&&doc.author_key[0]){country=await authorCountry(doc.author_key[0]);}
     if(country){document.getElementById("fCountry").value=country;
       const reg=COUNTRY_REGION[country];if(reg)document.getElementById("fRegionSel").value=reg;}
-    updateEst();
     const bits=[`${doc.number_of_pages_median||"?"} pages`, genre||"genre unknown", country?country:"country unknown"];
     msg.className="fillmsg ok";
     msg.textContent=`Filled from “${doc.title}”${doc.first_publish_year?" ("+doc.first_publish_year+")":""}: ${bits.join(" · ")}. Check the details, then save.`;

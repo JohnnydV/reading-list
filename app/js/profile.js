@@ -407,7 +407,7 @@ function openQueueForm(item){
   document.getElementById("deleteBtn").style.display=item?"inline-flex":"none";
   document.getElementById("deleteBtn").textContent="Remove";
   document.getElementById("hlSection").style.display="none";
-  if(item){writeForm(item,false);document.getElementById("afAuthor").value=[item.authorFirst,item.authorLast].filter(Boolean).join(" ");updateEst();}
+  if(item){writeForm(item,false);document.getElementById("afAuthor").value=[item.authorFirst,item.authorLast].filter(Boolean).join(" ");}
   document.getElementById("fStart").value="";
 }
 function closeQueueForm(){
