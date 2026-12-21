@@ -2,7 +2,7 @@
    One window per book (all readings of the same title + author together): dates, size, pace, author,
    highlights and notes. "Edit details" changes book-level fields on every reading at once;
    "Edit a reading…" opens the full editor for one reading (dates, abandoned, notes). */
-const PROF={key:null,list:[],idx:0,hl:0,favOnly:false,editing:false,pushed:false,noteEdit:null};
+const PROF={key:null,list:[],idx:0,hl:0,favOnly:false,editing:false,pushed:false,noteEdit:null,tagFocus:false};
 
 function readingsOfKey(key){return BOOKS.filter(b=>bookKey(b)===key);}
 // The reading whose details represent the book: the most recent one.
@@ -32,12 +32,12 @@ function openProfile(book,list){
   }
 }
 function showProfileFor(book){
-  commitNoteEdit();PROF.key=bookKey(book);PROF.hl=0;PROF.editing=false;
+  commitNoteEdit();commitTagInput(false);PROF.key=bookKey(book);PROF.hl=0;PROF.editing=false;
   renderProfile();
   const b=document.getElementById("profBody");if(b)b.scrollTop=0;
 }
 function closeProfile(fromHistory){
-  commitNoteEdit();
+  commitNoteEdit();commitTagInput(false);
   const ov=document.getElementById("profileOverlay");
   if(!ov.classList.contains("open"))return;
   ov.classList.remove("open");PROF.editing=false;
@@ -114,7 +114,7 @@ function renderProfile(){
   const hlSec=`<div class="psec"><h4>Highlights <span class="muted">${hls.length}</span>`+
     (favs?`<label class="chk pfav"><input type="checkbox" id="profFavOnly"${PROF.favOnly?" checked":""}> Favorites only</label>`:"")+`</h4>`+
     (h?`<div class="hl-item phl"><div class="hl-text">${escapeHtml(String(h.text).trim())}</div>`+
-        `<div class="hl-meta">${hlMeta(h)}${h.fav?' · <span title="Favorite">★</span>':""}</div></div>`+
+        `<div class="hl-meta">${hlMeta(h)}${favBtn(h)}</div></div>`+
         `<div class="phl-nav">${pool.length>1?`<button class="btn sm" id="profHlPrev" aria-label="Previous highlight">‹</button>`+
           `<span class="muted">${PROF.hl+1} of ${pool.length}</span><button class="btn sm" id="profHlNext" aria-label="Next highlight">›</button>`:""}`+
           `<button class="btn sm ghost" id="profHlAll">Show all</button></div>`
@@ -137,7 +137,14 @@ function renderProfile(){
     return `<button class="pnote-add" data-note="${r.id}">＋ Add a note${multi?` for ${escapeHtml(when(r))}`:""}</button>`;};
   const notesSec=`<div class="psec"><h4>Notes</h4>${byDate.map(noteRow).join("")}</div>`;
 
-  document.getElementById("profBody").innerHTML=`<div class="pglance">${glance}</div>`+author+hlSec+vocabSec+notesSec;
+  const tagsSec=`<div class="psec"><h4>Tags</h4><div class="ptags">`+
+    bookTags(b).map(t=>`<span class="ptag"><button class="ptag-go" data-tagsearch="${escapeHtml(t)}" title="Show books tagged ${escapeHtml(t)}">${escapeHtml(t)}</button>`+
+      `<button class="ptag-x" data-tagdel="${escapeHtml(t)}" aria-label="Remove tag ${escapeHtml(t)}" title="Remove">×</button></span>`).join("")+
+    `<span class="ptag-in"><span class="ptag-ghost" id="profTagGhost" aria-hidden="true"></span>`+
+      `<input id="profTagInput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="profTagHint"`+
+      ` placeholder="${bookTags(b).length?"Add a tag":"Add tags, separated by commas"}"></span></div>`+
+    `<div class="ptag-hint muted" id="profTagHint" aria-live="polite"></div></div>`;
+  document.getElementById("profBody").innerHTML=`<div class="pglance">${glance}</div>`+tagsSec+author+hlSec+vocabSec+notesSec;
   document.getElementById("profFoot").innerHTML=
     `<button class="btn" id="profEditReading">${rs.length>1?"Edit a reading…":"Edit reading"}</button>`+
     `<span style="flex:1"></span><button class="btn" id="profEdit">Edit details</button><button class="btn primary" id="profDone">Done</button>`;
@@ -154,6 +161,7 @@ function renderProfile(){
   q("profDone").onclick=()=>closeProfile();
   q("profEditReading").onclick=e=>{let at=e.currentTarget;if(PROF.noteEdit!=null){commitNoteEdit();keepScroll(renderProfile);at=q("profEditReading");}editReadingFromProfile(rs,at);};
   document.querySelectorAll("#profBody [data-note]").forEach(x=>x.onclick=()=>{commitNoteEdit();PROF.noteEdit=+x.dataset.note;keepScroll(renderProfile);});
+  wireTagInput(b);
   const ta=q("profNoteText");
   if(ta){ta.focus({preventScroll:true});ta.setSelectionRange(ta.value.length,ta.value.length);
     const save=()=>keepScroll(()=>{commitNoteEdit();renderProfile();});
@@ -264,9 +272,104 @@ function toggleProfilePerennial(){
     if(!ov.classList.contains("open"))return;
     if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();
       if(PROF.noteEdit!=null){PROF.noteEdit=null;keepScroll(renderProfile);return;}
+      if(e.target.id==="profTagInput"&&e.target.value){e.target.value="";updateTagHint(e.target);return;}
       if(PROF.editing){PROF.editing=false;renderProfile();}else closeProfile();return;}
     if(PROF.editing||(e.target.closest&&e.target.closest("input,textarea,select")))return;
     if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopImmediatePropagation();stepProfile(e.key==="ArrowLeft"?-1:1);}
   },true);
   window.addEventListener("popstate",()=>{if(ov.classList.contains("open"))closeProfile(true);});
 })();
+
+/* --- Tags: book-level labels, kept on every reading of the book --- */
+function cleanTag(t){return String(t||"").replace(/\s+/g," ").trim().slice(0,40);}
+// A book's tags: every tag on any of its readings (a new reading of a tagged book still shows them).
+function bookTags(b){const out=[],seen=new Set();
+  readingsOfKey(bookKey(b)).concat([b]).forEach(r=>(Array.isArray(r.tags)?r.tags:[]).forEach(t=>{const k=t.toLowerCase();if(!seen.has(k)){seen.add(k);out.push(t);}}));
+  return out;}
+// Every tag in the library, with how many books use it (lowercase → {tag, n}).
+function allTags(){const m=new Map(),done=new Set();
+  BOOKS.forEach(b=>{const k=bookKey(b);if(done.has(k))return;done.add(k);
+    bookTags(b).forEach(t=>{const x=m.get(t.toLowerCase());if(x)x.n++;else m.set(t.toLowerCase(),{tag:t,n:1});});});
+  return m;}
+function editDistance(a,b){const d=Array.from({length:a.length+1},(_,i)=>[i]);
+  for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return d[a.length][b.length];}
+// The existing tag that best matches what's being typed: one that starts with it, then one with a word
+// starting with it or containing it, then a near-miss spelling. Tags the book already has are skipped.
+function suggestTag(typed,have){
+  const t=cleanTag(typed).toLowerCase();if(!t)return null;
+  const skip=new Set(have.map(x=>x.toLowerCase()));
+  const all=[...allTags().values()].filter(x=>!skip.has(x.tag.toLowerCase()));
+  const best=list=>list.sort((x,y)=>y.n-x.n||x.tag.localeCompare(y.tag))[0];
+  const exact=all.find(x=>x.tag.toLowerCase()===t);
+  if(exact)return exact.tag===cleanTag(typed)?null:{tag:exact.tag,prefix:true};   // same tag, different capitals
+  let m=best(all.filter(x=>x.tag.toLowerCase().startsWith(t)));if(m)return {tag:m.tag,prefix:true};
+  m=best(all.filter(x=>x.tag.toLowerCase().split(/[\s-]+/).some(w=>w.startsWith(t))||(t.length>=3&&x.tag.toLowerCase().includes(t))));
+  if(m)return {tag:m.tag,prefix:false};
+  if(t.length<3)return null;
+  const lim=t.length>=6?2:1;
+  m=best(all.filter(x=>editDistance(t,x.tag.toLowerCase())<=lim));
+  return m?{tag:m.tag,prefix:false}:null;
+}
+function splitTags(s){return String(s).split(/[,;]/).map(cleanTag).filter(Boolean);}
+// Add tags to every reading of the open book; an existing tag's spelling wins over a new capitalization.
+function addTags(list){
+  const rs=readingsOfKey(PROF.key);if(!rs.length||!list.length)return false;
+  const known=allTags(),cur=bookTags(rs[0]),have=new Set(cur.map(x=>x.toLowerCase()));let added=0;
+  list.forEach(t=>{const k=t.toLowerCase();if(have.has(k))return;have.add(k);cur.push(known.has(k)?known.get(k).tag:t);added++;});
+  if(!added)return false;
+  rs.forEach(r=>{r.tags=cur.slice();});
+  touchData();persist();render();return true;
+}
+function removeTag(tag){
+  const rs=readingsOfKey(PROF.key),k=tag.toLowerCase();
+  rs.forEach(r=>{if(!Array.isArray(r.tags))return;r.tags=r.tags.filter(x=>x.toLowerCase()!==k);if(!r.tags.length)delete r.tags;});
+  touchData();persist();render();
+}
+// Save whatever is typed in the tag box (on Enter, a comma, switching books or closing).
+function commitTagInput(rerender){
+  const inp=document.getElementById("profTagInput");if(!inp||!inp.value.trim()||!PROF.key)return;
+  const list=splitTags(inp.value);inp.value="";
+  if(addTags(list)&&rerender){PROF.tagFocus=true;keepScroll(renderProfile);}
+}
+function tagTyped(inp){const v=inp.value,i=Math.max(v.lastIndexOf(","),v.lastIndexOf(";"));return {head:v.slice(0,i+1),tok:v.slice(i+1)};}
+function updateTagHint(inp){
+  const ghost=document.getElementById("profTagGhost"),hint=document.getElementById("profTagHint");if(!ghost||!hint)return null;
+  const {tok}=tagTyped(inp),s=suggestTag(tok,bookTags(readingsOfKey(PROF.key)[0]||{}));
+  const lead=tok.replace(/^\s+/,"");
+  // inline prediction: the rest of the tag, drawn after what you've typed
+  ghost.innerHTML=s&&s.prefix&&lead&&s.tag.toLowerCase().startsWith(lead.toLowerCase())
+    ?`<span class="ptag-typed">${escapeHtml(inp.value)}</span>${escapeHtml(s.tag.slice(lead.length))}`:"";
+  hint.innerHTML=s?`Press <kbd>Tab</kbd> for <b>${escapeHtml(s.tag)}</b>`:"";
+  inp._sugg=s;return s;
+}
+function wireTagInput(b){
+  const inp=document.getElementById("profTagInput");if(!inp)return;
+  const ghost=document.getElementById("profTagGhost");
+  inp.addEventListener("scroll",()=>{ghost.scrollLeft=inp.scrollLeft;});
+  inp.oninput=()=>{
+    // a comma or semicolon finishes the tags before it
+    const {head,tok}=tagTyped(inp);
+    if(head&&splitTags(head).length){const list=splitTags(head);inp.value=tok.replace(/^\s+/,"");
+      if(addTags(list)){PROF.tagFocus=true;keepScroll(renderProfile);const n=document.getElementById("profTagInput");n.value=inp.value;updateTagHint(n);return;}}
+    updateTagHint(inp);};
+  inp.onkeydown=e=>{
+    if(e.key==="Tab"&&!e.shiftKey&&inp._sugg){e.preventDefault();
+      const {head}=tagTyped(inp);inp.value=head+(head?" ":"")+inp._sugg.tag;updateTagHint(inp);return;}
+    if(e.key==="Enter"){e.preventDefault();commitTagInput(true);}};
+  inp.onblur=()=>{setTimeout(()=>{const n=document.getElementById("profTagInput");
+    if(n===inp&&document.activeElement!==inp&&inp.value.trim())commitTagInput(true);
+    const h=document.getElementById("profTagHint");if(h&&!inp.value)h.innerHTML="";if(ghost)ghost.innerHTML="";},0);};
+  document.querySelectorAll("#profBody [data-tagdel]").forEach(x=>x.onclick=()=>{removeTag(x.dataset.tagdel);PROF.tagFocus=true;keepScroll(renderProfile);});
+  document.querySelectorAll("#profBody [data-tagsearch]").forEach(x=>x.onclick=()=>showTagInLibrary(x.dataset.tagsearch));
+  if(PROF.tagFocus){PROF.tagFocus=false;inp.focus({preventScroll:true});}
+}
+// A tag's chip opens the Library, searched for that tag.
+function showTagInLibrary(tag){
+  closeProfile();
+  const s=document.getElementById("search");s.value="#"+tag;
+  ["fYear","fGenre","fRegion"].forEach(id=>{document.getElementById(id).value="";});
+  const t=document.querySelector('.tab[data-view="library"]');if(t)t.click();else render();
+}

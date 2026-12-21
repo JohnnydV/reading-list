@@ -596,3 +596,18 @@ label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase
 .colmenu label{text-transform:none;letter-spacing:0;font-weight:400;font-size:13px;margin:0;display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;color:var(--ink)}
 .colmenu label:hover{background:var(--surface0,var(--surface1))}
 .colmenu .btn{display:block;width:calc(100% - 8px);margin:6px 4px 0;padding:5px}
+
+/* tags (book profile) */
+.ptags{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ptag{display:inline-flex;align-items:center;border-radius:20px;background:var(--chip);font-size:12.5px;overflow:hidden}
+.ptag button{border:0;background:none;color:var(--text);font:inherit;cursor:pointer;padding:3px 4px 3px 10px}
+.ptag .ptag-x{color:var(--muted);padding:3px 9px 3px 4px;font-size:14px;line-height:1}
+.ptag .ptag-go:hover{text-decoration:underline}.ptag .ptag-x:hover{color:var(--red)}
+.ptag-in{position:relative;flex:1;min-width:180px;display:inline-block}
+.ptag-in input{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:4px 10px;margin:0;border:1px dashed var(--line);border-radius:14px;background:transparent;color:var(--text)}
+.ptag-in input:focus{border-style:solid;outline:none;border-color:var(--accent)}
+.ptag-ghost{position:absolute;inset:0;padding:5px 11px;font-size:13px;color:var(--muted);white-space:pre;overflow:hidden;pointer-events:none;opacity:.75}
+.ptag-ghost .ptag-typed{visibility:hidden}
+.ptag-hint{font-size:12px;min-height:16px;margin-top:4px}
+.ptag-hint kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.wq-acts .hl-fav{margin:0 4px 0 0;font-size:18px}

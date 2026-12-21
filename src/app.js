@@ -547,6 +547,20 @@ function toggleFav(id){
   else { FAV=FAV.filter(f=>f.sig!==sig); }
   touchData();persist();archiveFavorites();
 }
+// The ☆/★ button shown with a highlight. One handler below covers every place it appears.
+function favBtn(h){const on=h.fav===true;
+  return `<button class="hl-fav${on?" on":""}" data-fav="${escapeHtml(String(h.id))}" aria-pressed="${on}" title="${on?"Favorite · click to remove":"Add to favorites"}" aria-label="${on?"Remove from favorites":"Add to favorites"}">${on?"★":"☆"}</button>`;}
+document.addEventListener("click",e=>{
+  const b=e.target.closest(".hl-fav[data-fav]");if(!b)return;
+  if(typeof DASH_EDIT!=="undefined"&&DASH_EDIT&&b.closest("#dashCharts"))return;   // editing the layout: a click selects the tile
+  e.preventDefault();e.stopPropagation();
+  const id=b.dataset.fav;toggleFav(id);
+  const h=HL.find(x=>String(x.id)===id);if(!h)return;
+  document.querySelectorAll(".hl-fav[data-fav]").forEach(x=>{if(x.dataset.fav===id)x.outerHTML=favBtn(h);});
+  toast(h.fav?"★ Added to favorites":"Removed from favorites");
+  if(currentView==="highlights")renderHighlightsView();   // its counts and Favorites filter
+  if(document.getElementById("profileOverlay").classList.contains("open")&&!PROF.editing&&PROF.noteEdit==null)keepScroll(renderProfile);
+});
 // Best-effort separate copy of the favorites archive (never touched by Kindle imports).
 async function archiveFavorites(){
   const data=JSON.stringify({favorites:FAV,updatedAt:new Date().toISOString()},null,2);
@@ -712,6 +726,8 @@ const COLUMNS=[
   {k:"gender",label:"Gender",cls:"hide-m",render:b=>escapeHtml(personGender(b.gender))},
   {k:"country",label:"Country",cls:"hide-m"},
   {k:"region",label:"Region",cls:"hide-m"},
+  {k:"tags",label:"Tags",cls:"hide-m",get:b=>bookTags(b).join(", ").toLowerCase(),
+    render:b=>bookTags(b).map(t=>`<span class="tag">${escapeHtml(t)}</span>`).join(" ")},
   {k:"published",label:"Published",cls:"num hide-m",get:b=>b.published||0,render:b=>b.published?pubLabel(b.published):""},
   {k:"pages",label:"Pages",cls:"num"},
   {k:"words",label:"Words (est.)",cls:"num",get:b=>wordsOf(b),
@@ -804,9 +820,15 @@ function fillSelect(id,vals,all){const s=document.getElementById(id);const cur=s
 function applyFilters(arr){
   const q=document.getElementById("search").value.trim().toLowerCase();
   const y=document.getElementById("fYear").value,g=document.getElementById("fGenre").value,r=document.getElementById("fRegion").value;
+  const tagOnly=q.startsWith("#")?q.slice(1).trim():null, words=tagOnly==null?q.split(/\s+/).filter(Boolean):[];
+  const tagsOf=new Map();   // book → its tags (shared by all readings), worked out once per search
+  const tags=b=>{const k=bookKey(b);if(!tagsOf.has(k))tagsOf.set(k,bookTags(b).map(t=>t.toLowerCase()));return tagsOf.get(k);};
   return arr.filter(b=>{
     if(currentView==="reading" && ((b.completed!==false && b.dateFinished) || b.abandoned))return false;
-    if(q){const hay=`${b.title||""} ${b.subtitle||""} ${b.authorFirst||""} ${b.authorLast||""}`.toLowerCase();if(!hay.includes(q))return false;}
+    if(tagOnly!=null){if(tagOnly&&!tags(b).includes(tagOnly))return false;}
+    else if(words.length){const hay=[b.title,b.subtitle,b.authorFirst,b.authorLast,b.genre,b.subgenre,b.country,b.region,b.published,yearOf(b),b.notes,...tags(b)]
+        .filter(x=>x!=null&&x!=="").join(" ").normalize("NFC").toLowerCase();
+      if(!words.every(w=>hay.includes(w.normalize("NFC"))))return false;}
     if(y&&String(yearOf(b))!==y)return false;
     if(g&&b.genre!==g)return false;
     if(r&&b.region!==r)return false;
@@ -886,7 +908,7 @@ function renderHlList(book){
   const meta=hlMeta;
   document.getElementById("hlList").innerHTML=items.length?items.map(h=>`
     <div class="hl-item"><div class="hl-text">${escapeHtml(h.text)}</div>
-      <div class="hl-meta">${meta(h)}<button class="hl-fav ${h.fav?"on":""}" data-fav="${h.id}" title="Favorite">${h.fav?"★":"☆"}</button><button class="hl-del" data-id="${h.id}" title="Delete">×</button></div></div>`).join("")
+      <div class="hl-meta">${meta(h)}${favBtn(h)}<button class="hl-del" data-id="${h.id}" title="Delete">×</button></div></div>`).join("")
     :`<div class="muted" style="font-size:12.5px">No highlights yet — Kindle ones arrive via the importer; add hardcopy ones with ＋ Add.</div>`;
 }
 // drag a panel by a handle (move freely within the window)
@@ -922,10 +944,10 @@ function makeResizable(panel,grip){
   window.addEventListener("mouseup",()=>{if(res){res=false;document.body.style.userSelect="";}});
 }
 // Build the highlight list HTML for a book (shared by the float window and the native pop-out)
-function hlItemsHtml(items){
+function hlItemsHtml(items,readOnly){
   const meta=hlMeta;
   return items.length?items.map(h=>
-    `<div class="hl-item"><div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}</div></div>`).join("")
+    `<div class="hl-item"><div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}${readOnly?(h.fav===true?'<span class="hl-fav on" title="Favorite">★</span>':""):favBtn(h)}</div></div>`).join("")
     :`<div class="muted" style="font-size:12.5px">No highlights for this book yet.</div>`;
 }
 // Dispatcher: in the Mac app TRY a real OS window (draggable outside the app). If that isn't permitted
@@ -968,7 +990,7 @@ function enterPopout(id){
   const items=book?highlightsFor(book):[];
   document.title=(book?book.title:"Highlights")+" — Highlights";
   document.getElementById("poTitle").textContent=`${book?book.title:"Highlights"} — ${items.length} highlight${items.length!==1?"s":""}`;
-  document.getElementById("poBody").innerHTML=hlItemsHtml(items);
+  document.getElementById("poBody").innerHTML=hlItemsHtml(items,true);   // this window can't save: star in the main window
   document.getElementById("popoutRoot").style.display="block";
 }
 function closeModal(){document.getElementById("overlay").classList.remove("open");editing=null;closeQueueForm();}
@@ -1670,7 +1692,7 @@ function renderHighlightsView(){
       <h3 style="text-transform:none;color:var(--ink)">${bookForHighlightKey(k)?`<span class="hl-booklink" data-hlkey="${encodeURIComponent(k)}" title="Open the book's profile">${escapeHtml(g0.title||k)}</span>`:escapeHtml(g0.title||k)}
         <span class="cardsub">${escapeHtml(g0.author||"")}${g0.author?" · ":""}${arr.length}</span></h3>
       <div class="hl-list" style="max-height:none">${arr.map(h=>`<div class="hl-item">
-        <div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}<button class="hl-fav ${h.fav?"on":""}" data-fav="${h.id}" title="Favorite">${h.fav?"★":"☆"}</button></div></div>`).join("")}</div></div>`;
+        <div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}${favBtn(h)}</div></div>`).join("")}</div></div>`;
   }).join(""):(HL.length?`<div class="empty">No highlights match.</div>`
     :`<div class="empty">No highlights yet. Import them from your Kindle, or add your own from a book’s editor.</div>`);
 }
@@ -1708,8 +1730,6 @@ document.getElementById("hlSaveBtn").onclick=()=>{
   document.getElementById("hlText").value="";document.getElementById("hlPaste").style.display="none";
   renderHlList(editing);render();toast(`Added ${parsed.length} highlight${parsed.length!==1?"s":""}`);};
 document.getElementById("hlList").addEventListener("click",e=>{
-  const fav=e.target.closest(".hl-fav");
-  if(fav){toggleFav(fav.dataset.fav);renderHlList(editing);return;}
   const btn=e.target.closest(".hl-del");if(!btn||!editing)return;
   deleteHighlight(btn.dataset.id);renderHlList(editing);render();});
 // highlights window + draggable/resizable panels
@@ -1885,9 +1905,6 @@ document.getElementById("hlNav").addEventListener("click",e=>{
   const it=e.target.closest(".navitem"); if(!it)return;
   HL_SELECTED=it.dataset.key?decodeURIComponent(it.dataset.key):null;
   renderHighlightsView();});
-document.getElementById("hlGroups").addEventListener("click",e=>{
-  const fav=e.target.closest(".hl-fav"); if(!fav)return;
-  toggleFav(fav.dataset.fav); renderHighlightsView();});
 document.getElementById("exportConfirm").onclick=confirmExport;
 document.getElementById("exportCancel").onclick=()=>document.getElementById("exportOverlay").classList.remove("open");
 document.getElementById("exportClose").onclick=()=>document.getElementById("exportOverlay").classList.remove("open");

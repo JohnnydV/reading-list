@@ -375,8 +375,8 @@ function renderRandomHl(el,inst){
   HL_PICK[inst.id]=h.id;
   const key=h.key||normTitle(h.title||""), n=HL.filter(x=>(x.key||normTitle(x.title||""))===key).length;
   el.innerHTML=`<div class="wquote"><blockquote>${escapeHtml(String(h.text).trim())}</blockquote>`+
-    `<div class="wq-src">— <b${bookForHighlightKey(key)?` class="hl-booklink" data-hlkey="${encodeURIComponent(key)}" title="Open the book's profile"`:""}>${escapeHtml(h.title||"")}</b>${h.author?`, ${escapeHtml(h.author)}`:""}${h.page?` · p. ${escapeHtml(String(h.page))}`:""}${h.fav===true?' · <span title="Favorite">★</span>':""}</div>`+
-    `<div class="wq-acts"><button class="btn sm" data-hlnext>↻ Another</button>`+
+    `<div class="wq-src">— <b${bookForHighlightKey(key)?` class="hl-booklink" data-hlkey="${encodeURIComponent(key)}" title="Open the book's profile"`:""}>${escapeHtml(h.title||"")}</b>${h.author?`, ${escapeHtml(h.author)}`:""}${h.page?` · p. ${escapeHtml(String(h.page))}`:""}</div>`+
+    `<div class="wq-acts">${favBtn(h)}<button class="btn sm" data-hlnext>↻ Another</button>`+
     (n>1?`<button class="btn sm ghost" data-hlbook>All ${n} from this book</button>`:"")+`</div></div>`;
   el.querySelector("[data-hlnext]").onclick=e=>{e.stopPropagation();
     let nx=h;if(pool.length>1)while(nx===h)nx=pool[Math.floor(Math.random()*pool.length)];

@@ -4,7 +4,7 @@
 // (so the iPad matches the Mac). The first column, and any header marked data-lock or
 // without a label (like the Reading List's buttons), always shows.
 const COLS_KEY="readingListHiddenCols";
-const COL_DEFAULT_HIDDEN={library:["Gender","Country","Published"],reading:["Gender","Country","Published"],queue:["Country","Region"]};
+const COL_DEFAULT_HIDDEN={library:["Gender","Country","Tags","Published"],reading:["Gender","Country","Tags","Published"],queue:["Country","Region"]};
 function hiddenColsAll(){try{const o=JSON.parse(localStorage.getItem(COLS_KEY));return o&&typeof o==="object"&&!Array.isArray(o)?o:{};}catch(e){return {};}}
 function hiddenColsFor(key){const o=hiddenColsAll();return new Set(Array.isArray(o[key])?o[key]:(COL_DEFAULT_HIDDEN[key]||[]));}
 function colHeads(table){
