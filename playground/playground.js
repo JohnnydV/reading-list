@@ -28,12 +28,14 @@
     s.v = VERSION; return s;
   }
   let S = (() => { try { return migrate(Object.assign(blank(), { v: 1 }, JSON.parse(localStorage.getItem(KEY)))); } catch (e) { return blank(); } })();
-  const HIST = [];
+  const HIST = [], FUTURE = [];   // undo and redo stacks of saved states
   let selectOn = true, SEL = null, SEL_PATH = null, moving = false, hoverEl = null;
 
   /* ---------- state, undo ---------- */
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-  function snap() { HIST.push(JSON.stringify(S)); if (HIST.length > 300) HIST.shift(); $("undoBtn").disabled = false; }
+  function historyBtns() { $("undoBtn").disabled = !HIST.length; $("redoBtn").disabled = !FUTURE.length; }
+  // a new change starts a new branch of history, so what was undone can no longer be redone
+  function snap() { HIST.push(JSON.stringify(S)); if (HIST.length > 300) HIST.shift(); FUTURE.length = 0; historyBtns(); }
   let snapped = null;   // one undo step per control edit (typing, dragging a slider)
   function snapOnce(key) { if (snapped !== key) { snap(); snapped = key; } }
   function changed() {
@@ -42,12 +44,15 @@
     if (doc && [...doc.querySelectorAll("[data-pg-moved]")].some((n) => !live.has(n.dataset.pgMoved))) { frame.src = "/app?" + Date.now(); renderChanges(); return; }
     applyAll(); renderChanges(); if (SEL) renderProps();
   }
-  function undo() {
-    if (!HIST.length) return;
-    S = JSON.parse(HIST.pop()); snapped = null; $("undoBtn").disabled = !HIST.length;
+  function restore(json) {
+    const hadTheme = S.globals.theme;
+    S = JSON.parse(json); snapped = null; historyBtns();
     D().querySelectorAll("[data-pg-insert]").forEach((n) => { if (!S.ops.some((o) => o.id === n.dataset.pgInsert)) n.remove(); });
+    if (hadTheme && !S.globals.theme) { save(); frame.src = "/app?" + Date.now(); renderChanges(); renderGlobals(); return; }   // back to the app's own theme
     changed(); if (SEL_PATH) reselect(); renderGlobals();
   }
+  function undo() { if (!HIST.length) return; FUTURE.push(JSON.stringify(S)); restore(HIST.pop()); }
+  function redo() { if (!FUTURE.length) return; HIST.push(JSON.stringify(S)); restore(FUTURE.pop()); }
 
   /* ---------- selectors ---------- */
   // classes that only mark a passing state; selectors leave them out
@@ -260,11 +265,15 @@
   function keys(e) {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "") && !selectOn;
     if (e.key === "Escape") { if (moving) cancelMove(); else setSelect(!selectOn); e.preventDefault(); }
-    else if ((e.metaKey || e.ctrlKey) && e.key === "z" && !e.shiftKey && !typing && (selectOn || e.view === window) &&
-             !(e.view === window && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))) { undo(); e.preventDefault(); }
+    else if ((e.metaKey || e.ctrlKey) && /^[zy]$/i.test(e.key) && !typing && (selectOn || e.view === window) &&
+             !(e.view === window && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))) {
+      // ⌘Z undoes; ⌘⇧Z (or ⌘Y) redoes
+      if (e.key.toLowerCase() === "y" || e.shiftKey) redo(); else undo();
+      e.preventDefault();
+    }
   }
   window.addEventListener("keydown", keys);
-  $("undoBtn").onclick = undo; $("undoBtn").disabled = true;
+  $("undoBtn").onclick = undo; $("redoBtn").onclick = redo; historyBtns();
 
   /* ---------- the Element pane ---------- */
   function scopeAll() { return document.querySelector('input[name="scope"]:checked').value === "all"; }
