@@ -164,6 +164,55 @@ function renderWorldMap(el,inst,ctx){
   return null;
 }
 
+
+/* --- tile: timeline, one dot per title, stacked by publication year or by month finished --- */
+const TL_COLOR={genre:"Genre",subgenre:"Subgenre",region:"Author's region",gender:"Author gender"};
+function renderTimeline(el,inst,ctx){
+  const o=inst.opts,pub=o.by==="published",colorDim=DIMS[o.colorBy]||DIMS.genre;
+  const yOf=b=>{if(pub)return Number.isFinite(+b.published)&&b.published!==""&&b.published!=null?+b.published:null;
+    const d=String(b.dateFinished||"");return /^\d{4}-\d{2}/.test(d)?+d.slice(0,4)+(+d.slice(5,7)-1)/12:null;};
+  const books=ctx.list.filter(b=>yOf(b)!=null),missing=ctx.list.length-books.length;
+  if(!books.length){el.innerHTML=`<div class="wempty">No titles${scopeWord(ctx)} have ${pub?"a publication year":"a finish date"} yet.</div>`;return null;}
+  // bins: a year (or a decade when published years span centuries), a month for finish dates
+  const ys=books.map(yOf),lo=Math.min(...ys),hi=Math.max(...ys),dec=pub&&hi-lo>400;
+  const binOf=y=>pub?(dec?Math.floor(y/10)*10+5:y):Math.round(y*12)/12;
+  const colorOf=b=>{const v=colorDim.vals(b)[0];return v?dimColor(colorDim,v,ctx.C.blue):hexToRgba(cssVar("--muted"),.6);};
+  const order=catList(o.colorBy==="subgenre"?"subgenre":(o.colorBy||"genre")),rank=b=>{const v=colorDim.vals(b)[0];const i=order.indexOf(v);return i<0?999:i;};
+  const bins=new Map();books.forEach(b=>{const k=binOf(yOf(b));(bins.get(k)||bins.set(k,[]).get(k)).push(b);});
+  const pts=[];let maxStack=1;
+  bins.forEach((bs,k)=>{bs.sort((a,b)=>rank(a)-rank(b)||String(a.title).localeCompare(String(b.title)));
+    maxStack=Math.max(maxStack,bs.length);bs.forEach((b,i)=>pts.push({x:k,y:i+0.5,b}));});
+  // dot size from the tile: as big as fits both the tallest stack and the spacing between bins
+  const H=Math.max(60,el.clientHeight-(o.legend==="hide"?36:62)),Wd=Math.max(120,el.clientWidth-30);
+  const binW=pub?(dec?10:1):1/12,nBins=(hi-lo)/binW+1;
+  const r=Math.max(1.6,Math.min(6,H/maxStack/2.3,Wd/nBins/2.3));
+  const used=[...new Set(books.map(b=>colorDim.vals(b)[0]||""))];
+  const legendItems=order.filter(v=>used.includes(v)).concat(used.filter(v=>v&&!order.includes(v))).map(v=>({text:v,fillStyle:dimColor(colorDim,v,ctx.C.blue),strokeStyle:"transparent",pointStyle:"circle",fontColor:cssVar("--muted")}));
+  const fmtX=x=>pub?(dec?pubLabel(x-5,true):pubLabel(Math.round(x),false)):`${MON[Math.round((x-Math.floor(x))*12)%12]} ${Math.floor(x+1e-9)}`;
+  el.innerHTML=`<div class="cfill"><canvas></canvas></div>`+(missing?`<div class="tl-note">${missing} title${missing===1?"":"s"} without ${pub?"a publication year":"a finish date"} not shown</div>`:"");
+  const muted=cssVar("--muted");
+  return new Chart(el.querySelector("canvas"),{type:"scatter",
+    data:{datasets:[{data:pts,pointRadius:r,pointHoverRadius:r+2.5,pointBackgroundColor:pts.map(p=>colorOf(p.b)),
+      pointBorderColor:hexToRgba(ctx.panel,.9),pointBorderWidth:r>3?1:0.5}]},
+    options:{maintainAspectRatio:false,animation:false,layout:{padding:{top:4,bottom:missing?14:0}},
+      onClick:(e,els)=>{if(els.length&&!DASH_EDIT){const b=pts[els[0].index].b;openProfile(b,books);}},
+      onHover:(e,els)=>{e.native.target.style.cursor=els.length?"pointer":"default";},
+      plugins:{legend:{display:o.legend!=="hide",position:"bottom",labels:{usePointStyle:true,boxWidth:8,boxHeight:8,font:{size:11},color:muted,generateLabels:()=>legendItems},onClick:()=>{}},
+        tooltip:{displayColors:false,callbacks:{
+          title:i=>{const b=pts[i[0].dataIndex].b;return b.title||"Untitled";},
+          label:c=>{const b=pts[c.dataIndex].b,au=authorLine(b),bits=[];
+            if(au)bits.push(au);
+            bits.push([b.published!=null&&b.published!==""?"Published "+pubLabel(+b.published,false):"",b.dateFinished?"Finished "+String(b.dateFinished).slice(0,10):""].filter(Boolean).join(" · "));
+            bits.push([b.genre,b.subgenre].filter(Boolean).join(" › ")+(b.pages?` · ${fmt(b.pages)} pages`:""));
+            return bits.filter(Boolean);}}}},
+      scales:{x:{type:"linear",min:binOf(lo)-binW,max:binOf(hi)+binW,grid:{color:hexToRgba(muted,.12)},border:{display:false},
+          ticks:{color:muted,maxRotation:0,autoSkipPadding:14,stepSize:!pub&&hi-lo<2?1/12:undefined,
+            callback:v=>{if(pub)return pubLabel(Math.round(v),false);
+              if(hi-lo<2){const m=Math.round((v-Math.floor(v+1e-6))*12)%12;return m===0?"Jan "+Math.round(v):MON[m];}   // a short span: month names
+              return Math.abs(v-Math.round(v))<1e-6?String(Math.round(v)):"";}}},
+        y:{display:false,min:0,max:Math.max(maxStack+0.5,H/(r*2.3))}}}});
+}
+
 Object.assign(WIDGETS,{
   topGroups:{name:"Top authors and categories",desc:"Most-read authors, subgenres, countries, tags… by books, pages or words",
     size:[2,3],defOpts:{by:"author",metric:"books",top:"10",color:""},scoped:true,
@@ -181,6 +230,12 @@ Object.assign(WIDGETS,{
     opts:[{k:"by",label:"Rows",choices:()=>dimChoices()},{k:"sort",label:"Sort by",choices:GT_COLS.map(c=>[c.k,c.label])},TOP_OPT],
     title:o=>`${dimOf(o,"by").label} summary <span class="cardsub">· select a row to see its titles</span>`,
     render:renderGroupTable},
+  timeline:{name:"Timeline",desc:"A dot for every title, by year published or month finished, colored by genre",
+    size:[4,3],defOpts:{by:"published",colorBy:"genre",legend:"show"},scoped:true,catColors:true,
+    opts:[{k:"by",label:"Place titles by",choices:[["published","Year published"],["finished","Date finished"]]},
+      {k:"colorBy",label:"Color by",choices:Object.entries(TL_COLOR)},LEGEND_OPT],
+    title:o=>`Timeline <span class="cardsub">· ${o.by==="finished"?"by date finished":"by year published"}, one dot per title; select a dot to open it</span>`,
+    render:renderTimeline},
   worldMap:{name:"World map",desc:"Countries shaded by titles, pages or words read (author's country of birth)",
     size:[4,4],defOpts:{metric:"books",color:""},html:true,scoped:true,opts:[MEASURE_OPT,COLOR_OPT],
     title:o=>`Reading around the world <span class="cardsub">· ${METRIC_NAME[o.metric||"books"].toLowerCase()} by author's country of birth</span>`,

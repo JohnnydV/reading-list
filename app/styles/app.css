@@ -756,3 +756,4 @@ td,.ytable td{font-size:14px;font-weight:300}
 .wmap-tip{position:absolute;pointer-events:none;background:var(--crust);color:var(--ink);border:1px solid var(--surface1);border-radius:7px;padding:5px 9px;font-size:12px;line-height:1.4;box-shadow:var(--shadow);z-index:5;white-space:nowrap}
 .dash-editing .wmap{pointer-events:none}
 .wbody>.colhost{flex:1;min-height:0}   /* a tile table with a column picker: let its scroll area fill the tile */
+.tl-note{position:absolute;left:0;bottom:0;font-size:11px;color:var(--muted)}
