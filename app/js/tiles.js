@@ -255,11 +255,13 @@ function renderDashboard(){
   const ws=getDash().widgets;
   if(DASH_SEL&&!ws.some(x=>x.id===DASH_SEL))DASH_SEL=null;
   host.classList.add("tilegrid"); host.classList.toggle("dash-editing",DASH_EDIT); host.classList.toggle("overview",dashOverview());
-  document.getElementById("dashEditBtn").textContent=DASH_EDIT?"Done":"Edit layout";
+  // one entry point: Edit layout; while editing, + Add tiles opens the gallery and each tile has its own ✕
+  const eb=document.getElementById("dashEditBtn");eb.textContent=DASH_EDIT?"Done":"Edit layout";eb.classList.toggle("primary",DASH_EDIT);
+  document.getElementById("dashAddBtn").hidden=!DASH_EDIT;
   const zb=document.getElementById("dashZoomBtn");zb.hidden=!DASH_EDIT;zb.textContent=DASH_ZOOM==="overview"?"Show charts":"Zoom out";
   document.getElementById("dashEditHint").hidden=!DASH_EDIT;
   host.innerHTML=ws.map(tileHtml).join("")+
-    (!ws.length?`<div class="card wcard wempty-card" style="grid-column:1/-1">This tab is empty. Use <b>Add or remove tiles</b> to add one.</div>`:"");
+    (!ws.length?`<div class="card wcard wempty-card" style="grid-column:1/-1">This tab is empty. <button class="btn sm" data-addtiles>+ Add tiles</button></div>`:"");
   if(!dashOverview())ws.forEach(inst=>{if(!tileFeatureOn(inst.type))return;const el=host.querySelector(`[data-wid="${inst.id}"] .wbody`);const c=drawWidget(el,inst,ctx);if(c)charts[inst.id]=c;});
   if(!dashOverview()&&matchMedia("(max-width:760px)").matches)fitPhoneTiles(host);
   const scoped=ws.some(x=>x.type&&WIDGETS[x.type].scoped);

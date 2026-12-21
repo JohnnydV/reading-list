@@ -13,6 +13,7 @@ function justDragged(){DASH_JUST_DRAGGED=true;setTimeout(()=>{DASH_JUST_DRAGGED=
   document.addEventListener("keydown",dashKey);
   document.getElementById("dashAddBtn").onclick=()=>openWidgetPicker();
   host.addEventListener("click",e=>{
+    if(e.target.closest("[data-addtiles]")){openWidgetPicker();return;}   // the empty Tab's own button
     if(DASH_EDIT&&!e.target.closest(".wcard")){DASH_SEL=null;host.querySelectorAll(".wsel").forEach(x=>x.classList.remove("wsel"));}
     const b=e.target.closest("[data-wact]");
     if(!b){if(!DASH_EDIT||DASH_JUST_DRAGGED||e.target.closest("button,a,input,select,.wgrip"))return;
@@ -132,7 +133,7 @@ let wpCharts=[], wpState=null;
 function wpClear(){wpCharts.forEach(c=>{try{c.destroy();}catch(e){}});wpCharts=[];}
 function closeWidgetPicker(){const recolor=wpState&&wpState.catChanged;wpClear();wpState=null;document.getElementById("widgetOverlay").classList.remove("open");
   if(recolor){if(typeof render==="function")render();if(isBoardView())renderDashboard();}}
-// "Add or remove tiles": your current tiles (each with its own ✕), then a gallery with live previews to add more.
+// "+ Add tiles" (while editing the layout): your current tiles (each with its own ✕), then a gallery with live previews to add more.
 function tileLabel(t){const def=t.type&&WIDGETS[t.type];
   if(!def)return "Empty tile";
   const d=document.createElement("div");d.innerHTML=def.title(t.opts);d.querySelectorAll(".cardsub").forEach(x=>x.remove());
