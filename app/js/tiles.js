@@ -82,7 +82,7 @@ const SHARE_NAME={genre:"Genre mix",gender:"Author gender",region:"Region mix"};
 // Stat ribbon: which numbers it can show. f(st) → [value, small note]
 const STAT_DEFS=[
   {k:"books",label:"Books finished",f:st=>[fmt(st.books)]},
-  {k:"words",label:"Words read",f:st=>[fmtK(st.words),"≈ "+fmt(st.words)]},
+  {k:"words",label:"Words read",f:st=>[fmtK(st.words)]},
   {k:"pages",label:"Pages",f:st=>[fmt(st.pages)]},
   {k:"ppd",label:"Pages / day",f:st=>[st.pagesPerDay!=null?st.pagesPerDay.toFixed(1):"—"]},
   {k:"fic",label:"Fiction / Nonfiction",f:st=>[st.fiction+" / "+st.nonfiction]},
@@ -118,8 +118,9 @@ const WIDGETS={
   wordsYear:chartWidget("wordsYear","Words read per calendar or publication year",[4,3],"mauve",true),
   waffle:{name:"Monthly activity grid",desc:"Reading history by calendar year and month",
     size:[4,4],defOpts:{basis:"finished",metric:"books",color:""},html:true,scoped:true,
-    opts:[{k:"basis",label:"Count by",choices:[["finished","Date finished"],["started","Date started"]]},METRIC_OPT,COLOR_OPT],
-    title:o=>`${METRIC_NAME[o.metric]} ${o.basis==="started"?"started":"finished"} by month`,
+    opts:[{k:"basis",label:"Count by",choices:[["finished","Date finished"],["started","Date started"]]},METRIC_OPT,
+      {k:"colorBy",label:"Color by",choices:()=>[["","Count only"],...dimChoices("author","newAuthor")]},COLOR_OPT],
+    title:o=>`${METRIC_NAME[o.metric]} ${o.basis==="started"?"started":"finished"} by month${o.colorBy&&DIMS[o.colorBy]?` <span class="cardsub">· colored by ${DIMS[o.colorBy].label.toLowerCase()}</span>`:""}`,
     render:renderWaffle},
   yearVsAvg:{name:"Reading trend",desc:"Running total this year versus the average year and last year",
     size:[4,3],defOpts:{metric:"books",color:""},scoped:true,opts:[METRIC_OPT,COLOR_OPT],
@@ -224,13 +225,17 @@ function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p
 /* --- in-tile view dropdowns: quick, temporary changes to a tile's settings (memory only; back to the saved
    settings on restart, in Edit Layout, or when the tile is saved under ⚙) --- */
 const TILE_VIEW={};
-const QUICK={stats:["period"],booksYear:["by"],wordsYear:["by"],waffle:["metric"],yearVsAvg:["metric"],hlBooks:["count"],
+const QUICK={stats:["period"],booksYear:["by"],wordsYear:["by"],waffle:["metric","colorBy"],yearVsAvg:["metric"],hlBooks:["count"],
   yearTable:["by"],modelFit:["source","colorBy"],modelCalib:["groupBy"],modelShare:["compare"],
-  topGroups:["by","metric"],mixYear:["split","metric","scale"],groupTable:["by","sort"],timeline:["colorBy","by"],worldMap:["metric"]};
+  topGroups:["by","metric"],groupTrend:["split","metric","values"],mixYear:["split","metric","scale"],groupTable:["by","sort"],timeline:["colorBy","by"],worldMap:["metric"]};
+// the options shown as dropdowns in a tile's header: the tile's own pick (⚙ → "Show in tile"), else the defaults above
+function quickKeys(inst){const def=inst.type&&WIDGETS[inst.type];if(!def)return [];
+  const ks=Array.isArray(inst.quick)?inst.quick:(QUICK[inst.type]||[]);
+  return (def.opts||[]).filter(f=>f.choices&&ks.includes(f.k)).map(f=>f.k);}
 function viewInst(inst){const v=!DASH_EDIT&&TILE_VIEW[inst.id];return v?{...inst,opts:{...inst.opts,...v}}:inst;}
 function quickHtml(inst){
-  const def=inst.type&&WIDGETS[inst.type],keys=QUICK[inst.type];
-  if(!def||!keys||DASH_EDIT||dashOverview())return "";
+  const def=inst.type&&WIDGETS[inst.type],keys=quickKeys(inst);
+  if(!def||!keys.length||DASH_EDIT||dashOverview())return "";
   const o=viewInst(inst).opts;
   const sels=keys.map(k=>{const f=def.opts.find(x=>x.k===k);if(!f||!f.choices)return "";
     const ch=typeof f.choices==="function"?f.choices(o):f.choices,cur=String(o[k]??"");
@@ -252,7 +257,7 @@ function redrawTile(inst){
   const v=viewInst(inst),def=WIDGETS[inst.type];
   card.querySelector(".whead h3").innerHTML=def.title(v.opts);
   const q=card.querySelector(".wquick"),t=document.createElement("div");t.innerHTML=quickHtml(inst);
-  if(q&&t.firstChild)q.replaceWith(t.firstChild);
+  if(q&&t.firstChild)q.replaceWith(t.firstChild);else if(q)q.remove();
   const el=card.querySelector(".wbody");el.innerHTML="";el.onclick=el.onkeydown=null;
   const c=drawWidget(el,v,dashCtx());if(c)charts[inst.id]=c;
 }
@@ -616,6 +621,25 @@ function renderWaffle(el,inst,ctx){
   const cuts=o.metric==="books"?[1,2,4,6]:[q(.2),q(.4),q(.6),q(.8)];   // books: fixed buckets; pages/words: quintiles
   const lvl=v=>v<=0?0:v<=cuts[0]?1:v<=cuts[1]?2:v<=cuts[2]?3:v<=cuts[3]?4:5;
   const unit={books:"book",pages:"page",words:"word"}[o.metric];
+  // Color by: each month is split into stripes, one per group, sized by its share (top 3 groups, the rest as Other);
+  // the shading still shows how much was read
+  const dim=o.colorBy&&typeof DIMS!=="undefined"&&DIMS[o.colorBy],SHADE=[0,28,48,68,86,100];
+  let mixCol=null,legendGroups=[];
+  if(dim){const tot=groupBy(src,dim,val).sort((a,b)=>b.v-a.v),keep=tot.slice(0,8).map(g=>g.name);
+    const ord=dim.cat?[...catList(o.colorBy==="subgenre"?"subgenre":o.colorBy),...keep].filter((v,i,a)=>keep.includes(v)&&a.indexOf(v)===i):keep;
+    const colOf=k=>k==="Other"?cssVar("--muted"):dimColor(dim,k,ctx.palette[ord.indexOf(k)%ctx.palette.length]);
+    legendGroups=[...ord,...(tot.length>keep.length?["Other"]:[])].map(k=>[k,colOf(k)]);
+    Object.values(cells).forEach(c=>{const m=new Map();
+      c.books.forEach(b=>{const vs=dim.vals(b),w=val(b)/(vs.length||1);vs.forEach(v=>{const k=keep.includes(v)?v:"Other";m.set(k,(m.get(k)||0)+w);});});
+      let parts=[...m.entries()].filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
+      if(parts.length>4){const rest=parts.slice(3).reduce((t,e)=>t+e[1],0);parts=parts.slice(0,3);const oi=parts.findIndex(e=>e[0]==="Other");
+        if(oi>=0)parts[oi][1]+=rest;else parts.push(["Other",rest]);}
+      c.mix=parts;});
+    mixCol=(c,l)=>{const sum=c.mix.reduce((t,e)=>t+e[1],0)||1;let at=0;
+      const stops=c.mix.map(([k,v])=>{const a=at;at+=v/sum*100;const col=`color-mix(in srgb, ${colOf(k)} ${SHADE[l]}%, var(--surface0))`;
+        return `${col} ${a.toFixed(1)}% ${at.toFixed(1)}%`;});
+      return stops.length===1?stops[0].replace(/ [\d.]+% [\d.]+%$/,""):`linear-gradient(90deg,${stops.join(",")})`;};}
+  const mixTip=c=>c&&c.mix&&c.mix.length?" — "+c.mix.map(([k,v])=>`${k} ${o.metric==="books"?fmt(Math.round(v*10)/10):o.metric==="words"?fmtK(v):fmt(Math.round(v))}`).join(", "):"";
   // fit: fill the tile's width, then drop the oldest years (and finally shrink tiles) until it fits its height
   const W=(el.clientWidth||600)-8, H=(el.clientHeight||400)-10, compact=W<420, mini=W<300;   // mini: narrow tiles drop the totals column
   const gap=mini?2:compact?3:6, labW=mini?28:compact?58:84, totW=mini?0:compact?(o.metric==="books"?28:42):48, fixed=labW+totW+(mini?12:13)*gap;
@@ -623,8 +647,9 @@ function renderWaffle(el,inst,ctx){
   const row=(y,cur)=>{let t=0;
     const tiles=MON.map((m,i)=>{const k=`${y}-${String(i+1).padStart(2,"0")}`,v=cells[k]?cells[k].v:0;
       const future=cur&&i>CM, live=cur&&i===CM; t+=v;
-      const tip=future?`${m} ${y}: not yet`:`${m} ${y}: ${fmt(v)} ${unit}${v===1?"":"s"}${live?" so far (month in progress)":""}`;
-      return `<span class="wf ${future?"future":"wf-l"+lvl(v)}${live?" live":""}" data-k="${k}" title="${tip}"></span>`;}).join("");
+      const tip=future?`${m} ${y}: not yet`:`${m} ${y}: ${fmt(v)} ${unit}${v===1?"":"s"}${live?" so far (month in progress)":""}${mixCol?mixTip(cells[k]):""}`;
+      const bg=mixCol&&!future&&v>0&&cells[k].mix&&cells[k].mix.length?` style="background:${mixCol(cells[k],lvl(v))}"`:"";
+      return `<span class="wf ${future?"future":"wf-l"+lvl(v)}${live?" live":""}" data-k="${k}" title="${escapeHtml(tip)}"${bg}></span>`;}).join("");
     const tot=o.metric==="words"?fmtK(t):fmt(t);
     if(mini)return `<span class="ylab" title="${cur?"Current year":y}: ${tot}">${cur?"Now":"’"+String(y).slice(2)}</span>${tiles}`;
     return `<span class="ylab">${cur?(compact?"This year":"Current year"):y}</span>${tiles}<span class="tot">${tot}</span>`;};
@@ -637,7 +662,8 @@ function renderWaffle(el,inst,ctx){
       `<div class="waffle cur" style="${cols}">${noHead?"":`<span></span>${MON.map(m=>`<span class="mh">${m[0]}</span>`).join("")}`+
       `${mini?"":'<span class="tot mh">Total</span>'}`}${row(CY,true)}</div>`+
       (pastAll?`<div class="waffle-past"><div class="waffle" style="${cols}">${past}</div></div>`:"")+
-      (showLegend?`<div class="wlegend">Fewer ${[0,1,2,3,4,5].map(l=>`<span class="sw wf-l${l}"></span>`).join("")} More</div>`:"")+`</div>`;};
+      (showLegend?`<div class="wlegend">${legendGroups.length?`<span class="wf-groups">${legendGroups.map(([k,c])=>`<span class="wf-g"><span class="sw" style="background:${c}"></span>${escapeHtml(k)}</span>`).join("")}</span>`:""}`+
+        `<span class="wf-ramp">Fewer ${[0,1,2,3,4,5].map(l=>`<span class="sw wf-l${l}"${dim?` style="background:color-mix(in srgb, var(--muted) ${SHADE[l]}%, var(--surface0))"`:""}></span>`).join("")} More</span></div>`:"")+`</div>`;};
   let c=Math.max(6,Math.min(100,(W-fixed)/12));
   draw(c);
   if(el.clientHeight){            // only measurable once on screen

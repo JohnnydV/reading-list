@@ -257,7 +257,8 @@ function wpForm(){
         `<optgroup label="${WIDGET_GROUPS[g]}">`+Object.entries(WIDGETS).filter(([,x])=>(x.group||"reading")===g).map(([k,x])=>
           `<option value="${k}"${d.type===k?" selected":""}>${x.name}</option>`).join("")+`</optgroup>`).join("")+`</select></div>`+
     opts.filter(f=>f.choices).map(f=>{const ch=typeof f.choices==="function"?f.choices(d.opts):f.choices;
-      return sel("o."+f.k,f.label,ch,ch.some(c=>c[0]===d.opts[f.k])?d.opts[f.k]:ch[0][0]);}).join("")+
+      return sel("o."+f.k,f.label,ch,ch.some(c=>c[0]===d.opts[f.k])?d.opts[f.k]:ch[0][0]).replace(/<\/div>$/,
+        `<label class="wp-qshow" title="Show this as a dropdown in the tile, for quick changes that aren’t saved"><input type="checkbox" data-qshow="${f.k}"${quickKeys(d).includes(f.k)?" checked":""}> Show in tile</label></div>`);}).join("")+
     (!wpState.isNew&&dashRoot().pages.length>1?sel("page","Tab",dashRoot().pages.map(p=>[p.id,p.name]),wpState.page||getDash().id):"")+`</div>`+
     opts.filter(f=>f.multi).map(f=>`<div class="field wp-multi"><label>${f.label} <span class="wp-note">check to show · drag ⋮⋮ or use ↑ ↓ to reorder</span></label>${wpMultiHtml(f)}</div>`).join("")+
     opts.filter(f=>f.color).map(f=>`<div class="field wp-multi"><label>${f.label}</label>${wpColorHtml(f)}</div>`).join("")+
@@ -321,8 +322,10 @@ function wpPreview(){
     const ol=e.target.closest(".wp-order");
     if(ol){wpMultiCommit(ol.dataset.multi);e.target.closest(".wp-orow").classList.toggle("on",e.target.checked);wpPreview();return;}
     if(e.target.closest("input[data-cat]")){const rs=e.target.closest(".wp-catcol");if(rs&&!rs.querySelector("[data-catreset]"))wpForm();return;}
+    const qs=e.target.closest("input[data-qshow]");
+    if(qs){wpState.draft.quick=[...document.querySelectorAll("#wpBody input[data-qshow]:checked")].map(i=>i.dataset.qshow);return;}
     const s=e.target.closest("select[data-k]");if(!s)return;const k=s.dataset.k,d=wpState.draft,def0=d.type&&WIDGETS[d.type];
-    if(k==="type"){d.type=s.value||null;d.opts=defOpts(d.type);wpState.order={};
+    if(k==="type"){d.type=s.value||null;d.opts=defOpts(d.type);delete d.quick;wpState.order={};
       if(wpState.isNew&&d.type){[d.w,d.h]=WIDGETS[d.type].size;}}   // a new tile takes the content's natural size; an existing one keeps its size
     else if(k.startsWith("o.")){d.opts[k.slice(2)]=s.value;   // options that change other choices or the color list redraw the form
       if(def0)def0.opts.forEach(f=>{if(typeof f.choices!=="function")return;const cs=f.choices(d.opts);   // keep dependent options valid

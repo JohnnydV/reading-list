@@ -133,7 +133,7 @@ function statRow(label,scope,st){
     <div class="statrow-head">${label}<span>${scope}</span></div>
     <div class="stats">
       ${stat("Books finished",fmt(st.books))}
-      ${stat("Words read",fmtK(st.words),"≈ "+fmt(st.words))}
+      ${stat("Words read",fmtK(st.words))}
       ${stat("Pages",fmt(st.pages))}
       ${stat("Pages / day",st.pagesPerDay!=null?st.pagesPerDay.toFixed(1):"—")}
       ${stat("Fiction / Nonfiction",st.fiction+" / "+st.nonfiction)}

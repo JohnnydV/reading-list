@@ -213,7 +213,40 @@ function renderTimeline(el,inst,ctx){
         y:{display:false,min:0,max:Math.max(maxStack+0.5,H/(r*2.3))}}}});
 }
 
+/* --- tile: a line for each genre, subgenre, author… across years --- */
+const TREND_VALUES=[["year","Per year"],["running","Running total"],["share","Share of each year"]];
+function renderGroupTrend(el,inst,ctx){
+  const o=inst.opts,dim=dimOf(o,"split"),measure=metricVal(o),mode=o.values||"year";
+  const {labels,groups}=yearGroups({...ctx,by:o.rows||"read"});
+  if(!labels.length){el.innerHTML=`<div class="wempty">No titles${scopeWord(ctx)} to show.</div>`;return null;}
+  const tot=groupBy(ctx.list,dim,measure).sort((a,b)=>b.v-a.v),keep=tot.slice(0,+o.top||6).map(g=>g.name);
+  const keys=dim.cat?[...catList(o.split==="subgenre"?"subgenre":o.split),...keep].filter((v,i,a)=>keep.includes(v)&&a.indexOf(v)===i):keep;
+  const cols=groups.map(bs=>{const g={};keys.forEach(k=>g[k]=[]);bs.forEach(b=>dim.vals(b).forEach(v=>{if(g[v])g[v].push(b);}));return g;});
+  const colTot=groups.map(bs=>bs.reduce((t,b)=>t+measure(b),0)),muted=cssVar("--muted");
+  const datasets=keys.map((k,i)=>{const raw=cols.map(g=>g[k].reduce((t,b)=>t+measure(b),0));let run=0;
+    const data=mode==="running"?raw.map(v=>run+=v):mode==="share"?raw.map((v,r)=>colTot[r]?v/colTot[r]*100:0):raw;
+    const c=dimColor(dim,k,ctx.palette[i%ctx.palette.length]);
+    return {label:k,data,_raw:raw,_books:cols.map(g=>g[k]),_labels:labels.map(l=>`${l} · ${k}`),borderColor:c,backgroundColor:c,
+      borderWidth:2,pointRadius:labels.length>40?0:2.5,pointHoverRadius:5,tension:.25};});
+  const fmtV=v=>mode==="share"?Math.round(v)+"%":o.metric==="words"?fmtK(v):fmt(Math.round(v));
+  return new Chart(fillCanvas(el),{type:"line",data:{labels,datasets},
+    options:{maintainAspectRatio:false,onClick:barBooksOnClick,onHover:barBooksHover,interaction:{mode:"nearest",intersect:false},
+      plugins:{legend:{display:o.legend!=="hide",position:"bottom",labels:{usePointStyle:true,boxWidth:8,boxHeight:8,font:{size:11},color:muted}},
+        tooltip:{callbacks:{title:cs=>cs[0]?`${cs[0].label} · ${cs[0].dataset.label}`:"",
+          label:c=>{const raw=c.dataset._raw[c.dataIndex];
+            return " "+(mode==="running"?measureText(o.metric,c.parsed.y)+" so far · "+measureText(o.metric,raw)+" that year"
+              :measureText(o.metric,raw)+(mode==="share"?` (${Math.round(c.parsed.y)}%)`:""));}}}},
+      scales:{x:{grid:{display:false},border:{display:false},ticks:{color:muted,maxRotation:0,autoSkipPadding:12}},
+        y:{beginAtZero:true,max:mode==="share"?100:undefined,grid:{color:hexToRgba(muted,.12)},border:{display:false},ticks:{color:muted,callback:fmtV,maxTicksLimit:6}}}}});
+}
+
 Object.assign(WIDGETS,{
+  groupTrend:{name:"Trends by category",desc:"A line for each genre, subgenre, author or other category, year by year",
+    size:[4,3],defOpts:{split:"genre",metric:"books",rows:"read",values:"year",top:"6",legend:"show"},scoped:true,catColors:true,
+    opts:[{k:"split",label:"Line for each",choices:()=>dimChoices()},MEASURE_OPT,{k:"values",label:"Values",choices:TREND_VALUES},
+      {...YEAR_BY_OPT,k:"rows",label:"Across"},{k:"top",label:"Lines",choices:[["4","Top 4"],["6","Top 6"],["8","Top 8"],["12","Top 12"]]},LEGEND_OPT],
+    title:o=>`${dimOf(o,"split").label} trends ${BY_TITLE[o.rows]||"by year"} <span class="cardsub">· ${{year:"",running:"running total of ",share:"share of "}[o.values||"year"]}${METRIC_NAME[o.metric||"books"].toLowerCase()}</span>`,
+    render:renderGroupTrend},
   topGroups:{name:"Top authors and categories",desc:"Most-read authors, subgenres, countries, tags… by books, pages or words",
     size:[2,3],defOpts:{by:"author",metric:"books",top:"10",color:""},scoped:true,
     opts:[{k:"by",label:"Group by",choices:()=>dimChoices()},MEASURE_OPT,TOP_OPT,COLOR_OPT],
