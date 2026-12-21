@@ -64,6 +64,8 @@ textarea{resize:vertical}
 .chg .where{font-size:11px;color:var(--muted);word-break:break-all}
 .chg button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px}
 .chg button:hover{color:var(--warn)}
+.here{margin:8px 0 4px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.here h4{margin:0 0 2px}
 .dlg{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:10}
 .dlg[hidden]{display:none}
 .dlg-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(720px,92vw)}

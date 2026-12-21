@@ -25,6 +25,7 @@
       s.rules = keys(s.rules); s.labels = Object.fromEntries(Object.entries(keys(s.labels)).map(([k, v]) => [k, fix(String(v))]));
       (s.ops || []).forEach((o) => { if (o.sel) o.sel = fix(o.sel); if (o.target) o.target = fix(o.target); });
     }
+    (s.ops || []).forEach((o, i) => { if (!o.id) o.id = o.type[0] + "old" + i; });   // older text changes had no id
     s.v = VERSION; return s;
   }
   let S = (() => { try { return migrate(Object.assign(blank(), { v: 1 }, JSON.parse(localStorage.getItem(KEY)))); } catch (e) { return blank(); } })();
@@ -41,7 +42,9 @@
   function changed() {
     save();
     const doc = D(), live = new Set(S.ops.map((o) => o.id));
-    if (doc && [...doc.querySelectorAll("[data-pg-moved]")].some((n) => !live.has(n.dataset.pgMoved))) { frame.src = "/app?" + Date.now(); renderChanges(); return; }
+    // a move or rename that was taken away: reload the app so its own layout and words come back (the rest re-apply)
+    if (doc && ([...doc.querySelectorAll("[data-pg-moved]")].some((n) => !live.has(n.dataset.pgMoved)) ||
+                [...doc.querySelectorAll("[data-pg-text]")].some((n) => !live.has(n.dataset.pgText)))) { frame.src = "/app?" + Date.now(); renderChanges(); return; }
     applyAll(); renderChanges(); if (SEL) renderProps();
   }
   function restore(json) {
@@ -179,6 +182,7 @@
         for (const el of (o.all ? q(o.sel) : q(o.sel).slice(0, 1))) {
           if (o.own) { const t = directText(el); if (t && t.data.trim() !== o.text) t.data = t.data.replace(t.data.trim(), o.text); }
           else if (el.textContent !== o.text) el.textContent = o.text;
+          el.dataset.pgText = o.id;
         }
       } else if (o.type === "move") {
         // a moved element is tagged, so later re-applies find it even though its path changed
@@ -302,6 +306,7 @@
     $("crumbs").innerHTML = chain.slice(-6).map((x, i, a) => `<button data-i="${chain.length - a.length + i}" class="${x === SEL ? "cur" : ""}" title="${describe(x).replace(/"/g, "&quot;")}">${own(x).replace(/\.(.*)/, (m, c) => "." + c.split(".")[0])}</button>`).join("");
     $("crumbs").onclick = (ev) => { const b = ev.target.closest("button"); if (b) select(chain[+b.dataset.i]); };
     $("selText").textContent = curSel() + (scopeAll() ? `  · ${q(curSel()).length} elements` : "");
+    renderHere();
     const kids = SEL.children.length, dt = directText(SEL);
     $("textBox").hidden = !(kids === 0 || dt);
     $("textInput").value = kids === 0 ? SEL.textContent.trim() : dt ? dt.data.trim() : "";
@@ -313,7 +318,7 @@
     if (!SEL) return; snapOnce("text");
     const sel = curSel(), all = scopeAll(), ownOnly = SEL.children.length > 0, text = $("textInput").value;
     let o = S.ops.find((x) => x.type === "text" && x.sel === sel);
-    if (!o) { const dt = directText(SEL); o = { type: "text", sel, all, own: ownOnly, from: ownOnly ? (dt ? dt.data.trim() : "") : SEL.textContent.trim(), text }; S.ops.push(o); S.labels[sel] = describe(SEL); }
+    if (!o) { const dt = directText(SEL); o = { type: "text", id: "t" + Date.now().toString(36), sel, all, own: ownOnly, from: ownOnly ? (dt ? dt.data.trim() : "") : SEL.textContent.trim(), text }; S.ops.push(o); S.labels[sel] = describe(SEL); }
     o.text = text; if (o.text === o.from) S.ops.splice(S.ops.indexOf(o), 1);
     save(); applyOps(); renderChanges();
   });
@@ -449,21 +454,32 @@
     for (const k of Object.keys(gl)) if (g[k]) items.push({ what: `${gl[k]}: ${g[k]}${k === "baseSize" ? "px" : ""}`, where: "whole app", undo: () => { delete S.globals[k]; } });
     for (const [k, v] of Object.entries(S.vars)) items.push({ what: `${k}: ${v}`, where: "shared setting", undo: () => { delete S.vars[k]; } });
     for (const [sel, p] of Object.entries(S.rules)) for (const [k, v] of Object.entries(p))
-      items.push({ what: k === "display" && v === "none" ? "Hidden" : k === "text-transform" ? `Capitals: ${nice(k, v)}` : `${k}: ${v}`, where: (S.labels[sel] ? S.labels[sel] + " · " : "") + sel, undo: () => { delete S.rules[sel][k]; if (!Object.keys(S.rules[sel]).length) delete S.rules[sel]; } });
+      items.push({ hits: (el) => { try { return el.matches(sel); } catch (e) { return false; } },
+        what: k === "display" && v === "none" ? "Hidden" : k === "text-transform" ? `Capitals: ${nice(k, v)}` : `${k}: ${v}`, where: (S.labels[sel] ? S.labels[sel] + " · " : "") + sel, undo: () => { delete S.rules[sel][k]; if (!Object.keys(S.rules[sel]).length) delete S.rules[sel]; } });
     S.ops.forEach((o) => {
       const rm = () => { S.ops = S.ops.filter((x) => x !== o); if (o.type === "insert") { const n = D().querySelector(`[data-pg-insert="${o.id}"]`); if (n) n.remove(); } };
-      if (o.type === "text") items.push({ what: `Text: “${o.from}” → “${o.text}”`, where: (o.all ? "all " : "") + o.sel, undo: rm });
-      if (o.type === "move") items.push({ what: `Moved ${o.what}`, where: `${o.where.replace("beforebegin", "before").replace("afterend", "after").replace("afterbegin", "inside, at the start of").replace("beforeend", "inside, at the end of").replace("newline", "on a new line below")} ${o.to}`, undo: rm });
-      if (o.type === "insert") items.push({ what: `Added text “${o.text}”`, where: "after " + o.target, undo: rm });
+      const hits = o.type === "text" ? (el) => (o.all ? q(o.sel) : q(o.sel).slice(0, 1)).includes(el)
+        : o.type === "move" ? (el) => el.dataset.pgMoved === o.id || q(o.sel)[0] === el : (el) => el.dataset.pgInsert === o.id;
+      if (o.type === "text") items.push({ hits, what: `Text: “${o.from}” → “${o.text}”`, where: (o.all ? "all " : "") + o.sel, undo: rm });
+      if (o.type === "move") items.push({ hits, what: `Moved ${o.what}`, where: `${o.where.replace("beforebegin", "before").replace("afterend", "after").replace("afterbegin", "inside, at the start of").replace("beforeend", "inside, at the end of").replace("newline", "on a new line below")} ${o.to}`, undo: rm });
+      if (o.type === "insert") items.push({ hits, what: `Added text “${o.text}”`, where: "after " + o.target, undo: rm });
     });
     return items;
   }
-  let ITEMS = [];
+  var ITEMS = [];   // var: the Element panel can ask for it before this line has run
+  const chgRow = (c, i) => `<div class="chg"><div><div class="what">${escA(c.what)}</div><div class="where">${escA(c.where)}</div></div><button data-undo="${i}" title="Remove this change">×</button></div>`;
   function renderChanges() {
     ITEMS = changeItems(); $("changeCount").textContent = ITEMS.length || "";
-    $("changeList").innerHTML = ITEMS.length ? ITEMS.map((c, i) => `<div class="chg"><div><div class="what">${escA(c.what)}</div><div class="where">${escA(c.where)}</div></div><button data-undo="${i}" title="Remove this change">×</button></div>`).join("")
-      : `<div class="empty">No changes yet.</div>`;
+    $("changeList").innerHTML = ITEMS.length ? ITEMS.map(chgRow).join("") : `<div class="empty">No changes yet.</div>`;
+    renderHere();
   }
+  // the changes that reach the selected element, wherever they were made (also ones made on look-alikes)
+  function renderHere() {
+    const here = SEL && SEL.isConnected ? (ITEMS || []).map((c, i) => [c, i]).filter(([c]) => c.hits && c.hits(SEL)) : [];
+    $("hereBox").hidden = !here.length;
+    $("hereList").innerHTML = here.map(([c, i]) => chgRow(c, i)).join("");
+  }
+  $("hereList").addEventListener("click", (e) => { const b = e.target.closest("[data-undo]"); if (!b) return; snap(); ITEMS[+b.dataset.undo].undo(); changed(); renderGlobals(); });
   $("changeList").addEventListener("click", (e) => { const b = e.target.closest("[data-undo]"); if (!b) return; snap(); const reload = /^Theme/.test(ITEMS[+b.dataset.undo].what); ITEMS[+b.dataset.undo].undo(); changed(); renderGlobals(); if (reload) frame.contentWindow.location.reload(); });
   $("clearBtn").onclick = () => { if (!ITEMS.length) return; snap(); S = blank(); changed(); frame.contentWindow.location.reload(); };
 
