@@ -229,7 +229,7 @@ function tileHtml(inst){
   const ov=dashOverview(), sel=DASH_EDIT&&DASH_SEL===inst.id;
   return `<div class="card wcard${def?"":" wtile-empty"}${def&&!tileFeatureOn(inst.type)?" feat-hidden":""}${inst.w===1?" w1":""}${sel?" wsel":""}" data-wid="${inst.id}" data-type="${inst.type||""}"${DASH_EDIT?' tabindex="0"':""} style="grid-column:span ${inst.w};grid-row:span ${inst.h}">
     <div class="whead"><h3>${ov?escapeHtml(tileLabel(inst))+(inst.h===1?` <span class="wov-size">· ${inst.w} × 1</span>`:""):def?def.title(inst.opts):"Empty tile"}</h3>${tools}</div>
-    <div class="wbody">${ov?(inst.h===1?"":`<span class="wov-size">${inst.w} × ${inst.h}</span>`):def?"":`<button class="btn" data-wact="edit">Choose what to show</button>`}</div>
+    <div class="wbody">${ov?(inst.h===1?"":`<span class="wov-size">${inst.w} × ${inst.h}</span>`):def?"":`<button class="btn" data-wact="edit">Choose What to Show</button>`}</div>
     ${DASH_EDIT?'<div class="wgrip" title="Drag to resize"></div>':""}</div>`;
 }
 // Draws one tile's content into `el`; returns a Chart (to destroy later) or null.
@@ -258,7 +258,7 @@ function renderDashboard(){
   // one entry point: Edit layout; while editing, + Add tiles opens the gallery and each tile has its own ✕
   const eb=document.getElementById("dashEditBtn");eb.textContent=DASH_EDIT?"Done":"Edit Layout";eb.classList.toggle("primary",DASH_EDIT);
   document.getElementById("dashAddBtn").hidden=!DASH_EDIT;
-  const zb=document.getElementById("dashZoomBtn");zb.hidden=!DASH_EDIT;zb.textContent=DASH_ZOOM==="overview"?"Show charts":"Zoom out";
+  const zb=document.getElementById("dashZoomBtn");zb.hidden=!DASH_EDIT;zb.textContent=DASH_ZOOM==="overview"?"Show Charts":"Zoom Out";
   document.getElementById("dashEditHint").hidden=!DASH_EDIT;
   host.innerHTML=ws.map(tileHtml).join("")+
     (!ws.length?`<div class="card wcard wempty-card" style="grid-column:1/-1">This tab is empty. <button class="btn sm" data-addtiles>+ Add Tiles</button></div>`:"");
@@ -292,7 +292,7 @@ function renderDashTabs(){
       `<button class="tab-act" data-tabact="rename" title="Rename this tab">Rename</button>`+
       (r.pages.length>1?`<button class="tab-act" data-tabact="left" title="Move this tab left"${cur===0?" disabled":""}>‹</button>`+
         `<button class="tab-act" data-tabact="right" title="Move this tab right"${cur===r.pages.length-1?" disabled":""}>›</button>`+
-        `<button class="tab-act" data-tabact="remove" title="Remove this tab">Remove tab</button>`:"")+
+        `<button class="tab-act" data-tabact="remove" title="Remove this tab">Remove Tab</button>`:"")+
       `</span>`:"")+
     `<button class="tab tab-add" data-tabact="add" title="Add a tab">+ New Tab</button>`;
 }
@@ -388,7 +388,7 @@ function renderRandomHl(el,inst,ctx){
   el.innerHTML=`<div class="wquote"><blockquote>${escapeHtml(String(h.text).trim())}</blockquote>`+
     `<div class="wq-src">— <b${bookForHighlightKey(key)?` class="hl-booklink" data-hlkey="${encodeURIComponent(key)}" title="Open the book's profile"`:""}>${escapeHtml(h.title||"")}</b>${h.author?`, ${escapeHtml(h.author)}`:""}${h.page?` · p. ${escapeHtml(String(h.page))}`:""}</div>`+
     `<div class="wq-acts"><button class="btn sm" data-hlnext>↻ Refresh</button>`+
-    (n>1?`<button class="btn sm ghost" data-hlbook>See all ${n} highlights from this title</button>`:"")+favBtn(h)+`</div></div>`;
+    (n>1?`<button class="btn sm ghost" data-hlbook>See All ${n} Highlights from This Title</button>`:"")+favBtn(h)+`</div></div>`;
   el.querySelector("[data-hlnext]").onclick=e=>{e.stopPropagation();
     let nx=h;if(pool.length>1)while(nx===h)nx=pool[Math.floor(Math.random()*pool.length)];
     HL_PICK[pk]=nx.id;if(!scoped)setDailyHl(inst.id,nx.id);renderRandomHl(el,inst,ctx);};

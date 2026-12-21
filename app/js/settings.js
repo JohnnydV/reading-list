@@ -3,7 +3,9 @@
 // Choices are remembered per table by header label, and travel in library.json's settings
 // (so the iPad matches the Mac). The first column, and any header marked data-lock or
 // without a label (like the Reading List's buttons), always shows.
-const COL_DEFAULT_HIDDEN={library:["Subgenre","Author gender","Country of origin","Region of origin","Tags","Published","Days"],reading:["Author gender","Tags","Published"],queue:["Published","Notes","Added"]};
+// Bookshelf, Currently Reading and the Perennial Shelf share the Bookshelf's columns and these defaults.
+const BOOK_COLS_HIDDEN=["Subgenre","Author gender","Country of origin","Region of origin","Tags","Published","Days"];
+const COL_DEFAULT_HIDDEN={library:BOOK_COLS_HIDDEN,reading:BOOK_COLS_HIDDEN,perennial:BOOK_COLS_HIDDEN,queue:["Published","Notes","Added"]};
 function hiddenColsAll(){return {...(LIB_SET.hiddenColumns||{})};}
 function hiddenColsFor(key){const o=hiddenColsAll();return new Set(Array.isArray(o[key])?o[key]:(COL_DEFAULT_HIDDEN[key]||[]));}
 function colHeads(table){
@@ -21,7 +23,7 @@ function colToggle(table,key){
   [...table.rows].forEach(r=>{if(r.cells.length!==ths.length)return;   // skip rows that span columns
     [...r.cells].forEach((c,i)=>c.classList.toggle("colhid",off.has(i)));});
   const shown=ths.filter((th,i)=>!off.has(i));ths.forEach(th=>th.classList.toggle("collast",th===shown[shown.length-1]));   // room for the ⋮ button
-  if(table.closest("#tablewrap")){fitColumns(table);return;}   // Bookshelf: the toolbar's Columns button opens the menu
+  if(table.closest(".booktable")){fitColumns(table);return;}   // book tables: a Columns button opens the menu
   // The button sits outside the scrolling box (.tablewrap), in a wrapper, so it stays put when the table scrolls sideways.
   const box=table.closest(".tablewrap")||table.parentElement;
   let host=box.parentElement;
@@ -38,7 +40,7 @@ function colToggle(table,key){
 // Bookshelf: when the columns are wider than the window, the table scrolls sideways with Title frozen
 // on the left; .hscroll adds a divider after the frozen column.
 function fitColumns(table){
-  const wrap=table.closest("#tablewrap");if(!wrap||!wrap.offsetParent)return;
+  const wrap=table.closest(".booktable");if(!wrap||!wrap.offsetParent)return;
   wrap.classList.toggle("hscroll",wrap.scrollWidth>wrap.clientWidth+1);
   moreRight(wrap);
   if(!wrap.dataset.scrollWired){wrap.dataset.scrollWired="1";wrap.addEventListener("scroll",()=>moreRight(wrap),{passive:true});}
@@ -46,7 +48,7 @@ function fitColumns(table){
 // Fade the right edge while more columns are off to the right (Mac scroll bars stay hidden until used).
 function moreRight(wrap){wrap.classList.toggle("more-right",wrap.scrollLeft+wrap.clientWidth<wrap.scrollWidth-2);}
 let FIT_T=0;
-window.addEventListener("resize",()=>{cancelAnimationFrame(FIT_T);FIT_T=requestAnimationFrame(()=>{const t=document.querySelector("#tablewrap table");if(t)fitColumns(t);});});
+window.addEventListener("resize",()=>{cancelAnimationFrame(FIT_T);FIT_T=requestAnimationFrame(()=>document.querySelectorAll(".booktable table").forEach(fitColumns));});
 document.getElementById("colsBtn").onclick=e=>{const b=e.currentTarget;e.stopPropagation();
   if(COL_MENU&&COL_MENU.btn===b){closeColMenu();return;}
   openColMenu(document.querySelector("#tablewrap table"),currentView,b);};
@@ -60,7 +62,8 @@ function openColMenu(table,key,btn){
   const m=document.createElement("div");m.className="colmenu";
   m.innerHTML=`<div class="colmenu-h">Columns</div>`+
     opts.map(l=>`<label><input type="checkbox" data-col="${escapeHtml(l)}"${hid.has(l)?"":" checked"}><span>${escapeHtml(l)}</span></label>`).join("")+
-    `<button type="button" class="btn" data-colall>Show all</button>`;
+    `<div class="colmenu-btns"><button type="button" class="btn" data-colall>Show All</button>`+
+    `<button type="button" class="btn" data-coldef title="The columns a new library starts with">Default</button></div>`;
   const save=()=>{const now=new Set([...m.querySelectorAll("input[data-col]")].filter(x=>!x.checked).map(x=>x.dataset.col));
     // keep choices for columns this table isn't showing right now
     hid.forEach(l=>{if(!opts.includes(l))now.add(l);});
@@ -69,6 +72,9 @@ function openColMenu(table,key,btn){
     colToggle(table,key);saveDash();};
   m.addEventListener("change",save);
   m.querySelector("[data-colall]").onclick=()=>{m.querySelectorAll("input[data-col]").forEach(x=>x.checked=true);save();};
+  m.querySelector("[data-coldef]").onclick=()=>{const o=hiddenColsAll();delete o[key];setLibSet("hiddenColumns",Object.keys(o).length?o:null);
+    const d=hiddenColsFor(key);m.querySelectorAll("input[data-col]").forEach(x=>x.checked=!d.has(x.dataset.col));
+    colToggle(table,key);saveDash();};
   document.body.appendChild(m);
   const r=btn.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
   m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+"px";   // right edge lines up with the button
@@ -234,7 +240,7 @@ function catPaletteHtml(){
   const cur=catColor(catSel), ov=getCatColors()[catSel];
   return `<div class="catpalette">
     <div class="pphead">Color for “${escapeHtml(catSel)}”
-      <span style="float:right"><button class="btn ghost" id="catUseDefault" style="padding:2px 7px">Use default</button>
+      <span style="float:right"><button class="btn ghost" id="catUseDefault" style="padding:2px 7px">Use Default</button>
       <button class="btn ghost" id="catPaletteClose" style="padding:2px 7px">Done</button></span></div>
     <div class="pplabel">Catppuccin (follows the theme)</div>
     <div class="swrow">${CPP_SWATCHES.map(n=>`<button class="swatch ${ov==='cat:'+n?'active':''}" title="${n}" data-set="cat:${n}" style="background:${cssVar('--'+n)}"></button>`).join("")}</div>
@@ -243,7 +249,7 @@ function catPaletteHtml(){
     <div class="hexrow">
       <input type="color" class="nativecol" id="catNative" value="${/^#/.test(cur)?cur:'#888888'}" title="Custom color">
       <input type="text" id="catHex" placeholder="#rrggbb" value="${/^#/.test(cur)?cur:''}">
-      <button class="btn" id="catHexApply">Apply hex</button>
+      <button class="btn" id="catHexApply">Apply Hex</button>
     </div></div>`;
 }
 function setCatColor(value){

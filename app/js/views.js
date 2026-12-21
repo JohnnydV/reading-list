@@ -8,8 +8,9 @@ function renderPerennialShelf(){
   const groups={};
   BOOKS.filter(b=>b.perennial).forEach(b=>{const k=bookKey(b);(groups[k]=groups[k]||[]).push(b);});
   const rows=Object.values(groups).map(readings=>{
-    const b0=readings[0];
     const finishedDates=readings.map(r=>r.dateFinished).filter(Boolean).sort();
+    // the row shows the latest reading (its year, status and so on)
+    const b0=readings.slice().sort((x,y)=>(x.dateFinished||"9999")<(y.dateFinished||"9999")?-1:1).slice(-1)[0];
     return {b:b0, title:b0.title||"Untitled",
       author:authorLine(b0),
       times:timesRead(b0), last:finishedDates.slice(-1)[0]||""};
@@ -24,15 +25,18 @@ function renderPerennialShelf(){
   const summary=`<div class="shelf-summary"><b>${rows.length}</b> perennial title${rows.length!==1?"s":""} · `+
     `<b>${totalReads}</b> total reading${totalReads!==1?"s":""}`+
     (top&&top.times>1?` · most read: <b>${escapeHtml(top.title)}</b> (${top.times}×)`:"")+`</div>`;
-  const body=rows.map(r=>`<tr data-id="${r.b.id}">
-      <td class="title">${escapeHtml(r.title)}</td>
-      <td>${escapeHtml(r.author)}</td>
-      <td class="num">${r.times>1?`<strong>${r.times}</strong>`:1}</td>
-      <td>${r.last?escapeHtml(r.last):'<span class="muted">—</span>'}</td></tr>`).join("");
-  host.innerHTML=summary+`<div class="tablewrap"><table>
-      <thead><tr><th>Title</th><th>Author</th><th class="num">Times read</th><th>Last read</th></tr></thead>
+  // The Bookshelf's columns, one row per title
+  const cols=libColumns();
+  const body=rows.map(r=>`<tr data-id="${r.b.id}">`+cols.map(c=>`<td${c.cls?` class="${c.cls}"`:""}>${c.render?c.render(r.b):escapeHtml(String(val(r.b,c)??""))}</td>`).join("")+`</tr>`).join("");
+  host.innerHTML=`<div class="shelf-head">${summary}<button class="btn" type="button" id="perenColsBtn" title="Show or hide columns">Columns</button></div>`+
+    `<div class="tablewrap booktable"><table>
+      <thead><tr>${cols.map(c=>`<th${(c.cls||"").replace("title","").trim()?` class="${(c.cls||"").replace("title","").trim()}"`:""}>${c.label}</th>`).join("")}</tr></thead>
       <tbody id="shelfRows">${body}</tbody></table></div>`;
-  colToggle(host.querySelector("table"),"perennial");
+  const table=host.querySelector("table");
+  colToggle(table,"perennial");
+  document.getElementById("perenColsBtn").onclick=e=>{const b=e.currentTarget;e.stopPropagation();
+    if(COL_MENU&&COL_MENU.btn===b){closeColMenu();return;}
+    openColMenu(table,"perennial",b);};
   host.querySelectorAll("#shelfRows tr").forEach(tr=>{
     tr.classList.add("perennial-row");
     tr.onclick=()=>{const bk=BOOKS.find(b=>String(b.id)===tr.dataset.id);if(bk)openProfile(bk,rows.map(r=>r.b));};});

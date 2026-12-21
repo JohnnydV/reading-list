@@ -6,7 +6,7 @@
     <div class="actions">
       <button class="btn primary" id="addBtn">⊕ Add Title</button>
       <button class="btn" id="reloadBtn" title="Load latest saved library.">↻ Load Latest</button>
-      <button class="btn" id="connectBtn" title="Choose the library.json file to save changes to automatically.">Connect file</button>
+      <button class="btn" id="connectBtn" title="Choose the library.json file to save changes to automatically.">Connect File</button>
       <button class="btn" id="settingsBtn" title="Settings">⚙ App Settings</button>
     </div>
   </div>
@@ -37,7 +37,7 @@
     <button class="btn" type="button" id="colsBtn" title="Show or hide columns">Columns</button>
   </div>
 
-  <div class="tablewrap" id="tablewrap">
+  <div class="tablewrap booktable" id="tablewrap">
     <table>
       <thead><tr id="headrow"></tr></thead>
       <tbody id="rows"></tbody>
@@ -48,7 +48,7 @@
   <div id="perennialShelf" style="display:none"></div>
   <section id="queue" style="display:none">
     <div class="queue-head"><h2 class="viewtitle">Queue</h2><span class="muted" id="queueCount"></span>
-      <button class="btn primary" id="queueAddBtn">Add to Queue</button></div>
+      <button class="btn primary" id="queueAddBtn">⊕ Add Title to Queue</button></div>
     <div id="queueBody"></div>
   </section>
 
@@ -66,7 +66,7 @@
       </select>
       <span class="dash-scopehint" id="dashScopeHint">Filter data by attribute</span>
       <div class="dash-actions">
-        <button class="btn" id="dashZoomBtn" hidden>Show charts</button>
+        <button class="btn" id="dashZoomBtn" hidden>Show Charts</button>
         <button class="btn" id="dashAddBtn" hidden>+ Add Tiles</button>
         <button class="btn" id="dashEditBtn">Edit Layout</button>
       </div>
@@ -84,7 +84,7 @@
     <div class="toolbar">
       <input type="search" id="hlSearch" placeholder="Search highlights or titles…">
       <label class="chk" style="white-space:nowrap"><input type="checkbox" id="hlFavOnly"> ★ Favorites only</label>
-      <button class="btn" id="hlDedupeBtn" title="Finds repeated highlights of the same passage and keeps the longest. A backup is saved first.">Remove duplicates</button>
+      <button class="btn" id="hlDedupeBtn" title="Finds repeated highlights of the same passage and keeps the longest. A backup is saved first.">Remove Duplicates</button>
       <button class="btn" id="kindleBtn" style="display:none" title="Choose My Clippings.txt from a Kindle">Import from Kindle</button>
       <span class="count" id="hlViewCount"></span>
     </div>
@@ -99,7 +99,7 @@
   <section id="vocab" style="display:none">
     <div class="toolbar">
       <input type="search" id="vocabSearch" placeholder="Search words or titles…">
-      <button class="btn" id="vocabLookupBtn" title="Look up words that don't have a definition yet">📖 Look up definitions</button>
+      <button class="btn" id="vocabLookupBtn" title="Look up words that don't have a definition yet">📖 Look Up Definitions</button>
       <span class="count" id="vocabCount"></span>
     </div>
     <p class="dashnote" style="margin:-4px 0 12px">Single-word Kindle highlights, with definitions.</p>
@@ -204,7 +204,7 @@
       <div class="set-pane" data-spane="theme">
         <label class="setlabel">Display theme</label>
         <div id="themeList" class="themelist" role="radiogroup" aria-label="Display theme"></div>
-        <button class="btn" type="button" id="themeNewBtn" style="margin-top:10px">+ New theme</button>
+        <button class="btn" type="button" id="themeNewBtn" style="margin-top:10px">+ New Theme</button>
         <div id="themeSysRow" class="themesys" hidden>
           <label>Light mode<select id="themeLightSel" class="setselect"></select></label>
           <label>Dark mode<select id="themeDarkSel" class="setselect"></select></label>
@@ -230,19 +230,19 @@
         <label class="setlabel">Default layout</label>
         <p class="hint" style="margin:2px 0 6px">Shared by all libraries. New libraries can start from it.</p>
         <div class="hexrow" style="margin:0 0 16px;flex-wrap:wrap">
-          <button class="btn" id="layoutSaveDefaultBtn">Save this layout as the default</button>
-          <button class="btn" id="layoutUseDefaultBtn">Use the default layout</button>
+          <button class="btn" id="layoutSaveDefaultBtn">Save This Layout as the Default</button>
+          <button class="btn" id="layoutUseDefaultBtn">Use the Default Layout</button>
         </div>
         <label class="setlabel">Copy a layout from another library</label>
         <p class="hint" style="margin:2px 0 6px">Replaces this library's layout. Titles, highlights and notes don't change.</p>
         <div class="hexrow" style="margin:0 0 6px">
           <select id="layoutFromSel" class="setselect" style="flex:1"></select>
-          <button class="btn" id="layoutCopyBtn">Copy layout</button>
+          <button class="btn" id="layoutCopyBtn">Copy Layout</button>
         </div>
         <p class="hint" id="layoutFromMsg" style="margin:0 0 16px"></p>
         <label class="setlabel">Built-in tiles</label>
         <p class="hint" style="margin:2px 0 6px">Change tiles with <b>Edit layout</b> on the Dashboard and Model.</p>
-        <button class="btn" id="dashResetBtn">Reset Dashboard to built-in tiles</button> <button class="btn" id="modelResetBtn">Reset Model to built-in tiles</button>
+        <button class="btn" id="dashResetBtn">Reset Dashboard to Built-in Tiles</button> <button class="btn" id="modelResetBtn">Reset Model to Built-in Tiles</button>
       </div>
 
       <div class="set-pane" data-spane="libraries" hidden>
@@ -255,14 +255,14 @@
         <label class="setlabel">New library</label>
         <p class="hint" style="margin:2px 0 6px">Starts an empty library with a choice of layout. The current library is kept in the Switch library list.</p>
         <div class="hexrow" style="margin:0 0 16px">
-          <button class="btn" id="libNewBtn">New library…</button>
+          <button class="btn" id="libNewBtn">New Library…</button>
         </div>
 
         <label class="setlabel">Save a copy as a new library</label>
         <p class="hint" style="margin:2px 0 6px">Saves a copy under a new name and switches to it.</p>
         <div class="hexrow" style="margin:0 0 16px">
           <input type="text" id="libName" placeholder="New library name…" style="flex:1">
-          <button class="btn" id="libSaveBtn">Save as</button>
+          <button class="btn" id="libSaveBtn">Save As</button>
         </div>
 
         <label class="setlabel">Switch library</label>
@@ -284,7 +284,7 @@
       <div class="set-pane" data-spane="cats" hidden>
         <p class="hint" style="margin:0 0 12px">The choices offered when adding or editing a title. Select an entry to change its color, used in all charts and on the Bookshelf. Each library keeps its own lists and colors, and a new library starts with the current ones. An entry can be removed when no title uses it.</p>
         <div id="catEditor"></div>
-        <button class="btn ghost" id="catColorReset">Reset all colors</button>
+        <button class="btn ghost" id="catColorReset">Reset All Colors</button>
       </div>
 
     </div>
@@ -333,9 +333,9 @@
       <p class="hint" style="margin:12px 0 0">The app shows your changes as you make them. Borders and in-between shades are worked out from the page colors. Themes are saved on this device.</p>
     </div>
     <footer>
-      <button class="btn ghost" id="themeEdDelete" style="margin-right:auto;color:var(--red)" hidden>Delete theme</button>
+      <button class="btn ghost" id="themeEdDelete" style="margin-right:auto;color:var(--red)" hidden>Delete Theme</button>
       <button class="btn" id="themeEdCancel">Cancel</button>
-      <button class="btn primary" id="themeEdSave">Save theme</button>
+      <button class="btn primary" id="themeEdSave">Save Theme</button>
     </footer>
   </div>
 </div>

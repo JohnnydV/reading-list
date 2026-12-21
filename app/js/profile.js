@@ -120,7 +120,7 @@ function renderProfile(){
         `<div class="hl-meta">${hlMeta(h)}${favBtn(h)}</div></div>`+
         `<div class="phl-nav">${pool.length>1?`<button class="btn sm" id="profHlPrev" aria-label="Previous highlight">‹</button>`+
           `<span class="muted">${PROF.hl+1} of ${pool.length}</span><button class="btn sm" id="profHlNext" aria-label="Next highlight">›</button>`:""}`+
-          `<button class="btn sm ghost" id="profHlAll">Show all</button></div>`
+          `<button class="btn sm ghost" id="profHlAll">Show All</button></div>`
       :`<p class="muted">${hls.length?"No favorites yet.":"No highlights yet."}</p>`)+`</div>`;
 
   // vocabulary from this book
@@ -139,7 +139,7 @@ function renderProfile(){
     `<div class="pnote-meta">${n.added?escapeHtml(fmtDate(n.added)):""}<button class="pnote-del${PROF.noteDel===n.id?" sure":""}" data-notedel="${escapeHtml(n.id)}"`+
       ` title="Delete this note" aria-label="Delete this note">${PROF.noteDel===n.id?"Delete?":"×"}</button></div></div>`;
   const notesSec=`<div class="psec"><h4>Notes${notes.length?` <span class="muted">${notes.length}</span>`:""}</h4>${notes.map(noteRow).join("")}`+
-    (PROF.noteEdit==="new"?editor("new",""):`<button class="pnote-add" data-note="new">Add a note</button>`)+`</div>`;
+    (PROF.noteEdit==="new"?editor("new",""):`<button class="pnote-add" data-note="new">Add a Note</button>`)+`</div>`;
 
   const tagsSec=`<div class="psec"><h4>Tags</h4><div class="ptags">`+
     bookTags(b).map(t=>`<span class="ptag"><button class="ptag-go" data-tagsearch="${escapeHtml(t)}" title="Show books tagged ${escapeHtml(t)}">${escapeHtml(t)}</button>`+
@@ -151,8 +151,8 @@ function renderProfile(){
   document.getElementById("profBody").innerHTML=`<div class="pglance">${glance}</div>`+(featureOn("tags")?tagsSec:"")+author+
     (featureOn("highlights")?hlSec:"")+(featureOn("vocab")?vocabSec:"")+(featureOn("notes")?notesSec:"");
   document.getElementById("profFoot").innerHTML=
-    `<button class="btn" id="profEditReading">${rs.length>1?"Edit a reading…":"Edit reading"}</button>`+
-    `<span style="flex:1"></span><button class="btn" id="profEdit">Edit details</button><button class="btn primary" id="profDone">Done</button>`;
+    `<button class="btn" id="profEditReading">${rs.length>1?"Edit a Reading…":"Edit Reading"}</button>`+
+    `<span style="flex:1"></span><button class="btn" id="profEdit">Edit Details</button><button class="btn primary" id="profDone">Done</button>`;
 
   // wire up
   const q=id=>document.getElementById(id);
@@ -402,7 +402,7 @@ function openQueueForm(item){
   openModal(null);
   QUEUE_FORM={item:item||null};
   document.getElementById("editModal").classList.add("queue-form");
-  document.getElementById("modalTitle").textContent=item?"Edit queued title":"Add to Queue";
+  document.getElementById("modalTitle").textContent=item?"Edit queued title":"Add Title to Queue";
   document.getElementById("saveBtn").textContent=item?"Save":"Add to list";
   document.getElementById("deleteBtn").style.display=item?"inline-flex":"none";
   document.getElementById("deleteBtn").textContent="Remove";
@@ -430,7 +430,7 @@ function saveQueueItem(){
 function removeQueueItem(){
   const it=QUEUE_FORM&&QUEUE_FORM.item; if(!it)return;
   const btn=document.getElementById("deleteBtn");
-  if(!delArmed){delArmed=true;btn.textContent="Select again to remove";
+  if(!delArmed){delArmed=true;btn.textContent="Select Again to Remove";
     clearTimeout(delTimer);delTimer=setTimeout(()=>{resetDelete();btn.textContent="Remove";},4000);return;}
   resetDelete();
   QUEUE=QUEUE.filter(x=>x!==it);touchData();persist();closeModal();render();toast("Removed from Queue");

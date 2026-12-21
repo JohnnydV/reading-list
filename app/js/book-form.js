@@ -229,7 +229,7 @@ function deleteBook(){
   if(QUEUE_FORM){removeQueueItem();return;}
   if(!editing)return;
   const btn=document.getElementById("deleteBtn");
-  if(!delArmed){delArmed=true;btn.textContent="Select again to delete";
+  if(!delArmed){delArmed=true;btn.textContent="Select Again to Delete";
     clearTimeout(delTimer);delTimer=setTimeout(resetDelete,4000);return;}
   resetDelete();
   BOOKS=BOOKS.filter(b=>b!==editing);touchData();persist();render();closeModal();toast("Deleted");
@@ -255,7 +255,7 @@ function maybeSuggestSplit(){
   if(g && !subFilled && sugg.dataset.dismissed!==titleEl.value){
     sugg.innerHTML=`<span>Looks like a subtitle. Split into <b>“${escapeHtml(g.title)}”</b> + subtitle <b>“${escapeHtml(g.subtitle)}”</b>?</span>
       <span class="ss-actions"><button type="button" class="btn primary" id="splitApply">Split</button>
-      <button type="button" class="btn" id="splitDismiss">Keep as is</button></span>`;
+      <button type="button" class="btn" id="splitDismiss">Keep as Is</button></span>`;
     sugg.style.display="flex";
     document.getElementById("splitApply").onclick=()=>{
       titleEl.value=g.title;document.getElementById("fSubtitle").value=g.subtitle;sugg.style.display="none";};

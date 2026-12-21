@@ -275,7 +275,7 @@ if(!isNative && location.protocol==="https:" && "serviceWorker" in navigator){
 
 /* ---- smart Title Case for tile headings and table headers (CSS can't do it). Small words stay lowercase
    unless first, last, or after a colon, dash or "·"; mixed-case words and acronyms (iCloud, USA) stay as written. ---- */
-const TC_MINOR=new Set(("a an the and but or nor for so yet as at by in of off on per to up via vs vs. v. "+
+const TC_MINOR=new Set(("a an the and but or nor for so yet as at by in of off on per to via vs vs. v. "+
   "from into onto upon with over than till like near past versus").split(" "));
 function titleCase(s){
   const words=[...s.matchAll(/[A-Za-z\u00C0-\u024F'’.]+(?:-[A-Za-z\u00C0-\u024F'’.]+)*/g)];if(!words.length)return s;
@@ -292,7 +292,8 @@ function titleCaseEl(el){   // the whole element is one title, across its inner 
   const nodes=[],tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);while(tw.nextNode())nodes.push(tw.currentNode);
   const all=nodes.map(n=>n.data).join(""),tc=titleCase(all);if(tc===all)return;
   let at=0;nodes.forEach(n=>{const p=tc.slice(at,at+n.data.length);at+=n.data.length;if(p!==n.data)n.data=p;});}
-function titleCaseHeads(){document.querySelectorAll(".whead h3, th").forEach(titleCaseEl);}
+// Tile headings, table headers and every action button (.btn) read in Title Case, wherever they're made.
+function titleCaseHeads(){document.querySelectorAll(".whead h3, th, .btn, .tab-act, .tab-add, .pnote-add").forEach(titleCaseEl);}
 let tcQueued=false;
 new MutationObserver(()=>{if(tcQueued)return;tcQueued=true;requestAnimationFrame(()=>{tcQueued=false;titleCaseHeads();});})
   .observe(document.body,{childList:true,subtree:true});   // text edits made here are characterData, so this never loops
