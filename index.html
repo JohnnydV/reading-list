@@ -655,6 +655,22 @@ label{font-size:13px;color:var(--muted);font-weight:600}
 .featrow b{display:block;font-weight:600}
 .featrow .muted{font-size:12.5px;display:block}
 .featrow.blocked{opacity:.6;cursor:default}
+/* Model tab: estimate-error box plots */
+.errbox{display:block;font-family:inherit}
+.errbox .eb-band{fill:color-mix(in srgb,var(--accent) 10%,transparent)}
+.errbox .eb-grid{stroke:var(--line);stroke-width:1}
+.errbox .eb-zero{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4}
+.errbox .eb-sm{fill:var(--muted);font-size:11px}
+.errbox .eb-lab{fill:var(--ink);font-size:12px}
+.errbox .eb-all .eb-lab{font-weight:600}
+.errbox .eb-hit{fill:transparent}
+.errbox .eb-row:hover .eb-hit{fill:color-mix(in srgb,var(--ink) 5%,transparent)}
+.errbox .eb-wh{stroke:var(--overlay1);stroke-width:1.5}
+.errbox .eb-box{fill:color-mix(in srgb,var(--overlay1) 28%,transparent);stroke:var(--overlay1);stroke-width:1.5}
+.errbox .eb-out{fill:none;stroke:var(--overlay1);stroke-width:1.2}
+.errbox .eb-all .eb-wh,.errbox .eb-all .eb-out{stroke:var(--accent)}
+.errbox .eb-all .eb-box{fill:color-mix(in srgb,var(--accent) 32%,transparent);stroke:var(--accent)}
+.errbox .eb-med{stroke:var(--ink);stroke-width:2}
 </style>
 </head>
 <body>
@@ -2617,6 +2633,9 @@ function drawPill(g,label,x,y,maxW,ink,pill,weight){
 // Model tab tile options (used by the catalog below)
 const MODEL_SRC={k:"source",label:"Data",choices:[["mine","My library (estimates)"],["training","Training data (true counts)"]]};
 const MODEL_COLOR={k:"colorBy",label:"Color by",choices:o=>o.source==="training"?[["topic","Topic"],["fiction","Fiction / Nonfiction"]]:[["subgenre","Subgenre"],["genre","Genre"]]};
+const cap1=s=>s?s[0].toUpperCase()+s.slice(1):s, known=v=>v&&v!=="unknown"?v:null;   // books with no known value sit out that grouping
+const ERR_GROUPS=[{k:"topic",label:"Topic",f:t=>cap1(t.g)},{k:"fiction",label:"Fiction or nonfiction",f:t=>t.f?"Fiction":"Nonfiction"},
+  {k:"region",label:"Author's region",f:t=>known(t.r)},{k:"gender",label:"Author gender",f:t=>known(t.gn)}];
 const LEGEND_OPT={k:"legend",label:"Legend",choices:[["show","Show"],["hide","Hide"]]};
 const SHARE_KEYS={genre:()=>["Fiction","Nonfiction"],gender:()=>["Men","Women","Non-binary"],region:()=>REGIONS};
 const SHARE_NAME={genre:"Genre mix",gender:"Author gender",region:"Region mix"};
@@ -2691,12 +2710,13 @@ const WIDGETS={
     size:[4,3],defOpts:{},html:true,title:()=>`Regression statistics <span class="cardsub">· training books</span>`,render:renderModelStats},
   modelFit:{group:"model",name:"Words vs pages",desc:"Each book's word count against its pages, with the model's curve",
     size:[2,3],defOpts:{source:"mine",colorBy:"subgenre",legend:"show"},opts:[MODEL_SRC,MODEL_COLOR,LEGEND_OPT],catColors:true,
-    title:o=>o.source==="training"?`Predicted vs actual word count <span class="cardsub">· by page count: points = actual (training books), line = predicted</span>`
+    title:o=>o.source==="training"?`Word count by page count <span class="cardsub">· training books: points = actual words, line = the model's estimate</span>`
       :`Predicted words vs pages <span class="cardsub">· the model's estimate for each of your books</span>`,render:renderModelFit},
-  modelCalib:{group:"model",name:"Estimate accuracy",desc:"How close the model gets on books with true word counts",
-    size:[2,3],defOpts:{source:"training",colorBy:"topic",legend:"hide"},opts:[{...MODEL_COLOR,choices:()=>MODEL_COLOR.choices({source:"training"})},LEGEND_OPT],catColors:true,
-    title:()=>`Estimate accuracy <span class="cardsub">· predicted against actual words; on the diagonal = perfect</span>`,render:renderModelCalib},
-  modelShare:{group:"model",name:"Your reading vs training sample",desc:"Genre, gender or region mix compared with the model's training books",
+  // (key kept from the old "Estimate accuracy" scatter, so saved layouts pick up this chart)
+  modelCalib:{group:"model",name:"Estimate error",desc:"How far off word-count estimates are, as box plots by group",
+    size:[4,3],defOpts:{groupBy:"topic"},opts:[{k:"groupBy",label:"Group by",choices:ERR_GROUPS.map(g=>[g.k,g.label])}],html:true,
+    title:o=>`Estimate error <span class="cardsub">· by ${(ERR_GROUPS.find(g=>g.k===(o&&o.groupBy))||ERR_GROUPS[0]).label.toLowerCase()}, training books; right: share within ±20%</span>`,render:renderModelErr},
+  modelShare:{name:"Your reading vs training sample",desc:"Genre, gender or region mix compared with the model's training books",
     size:[2,2],defOpts:{compare:"genre",legend:"show"},opts:[{k:"compare",label:"Compare",choices:[["genre","Genre"],["gender","Author gender"],["region","Region"]]},LEGEND_OPT],catColors:true,
     title:o=>`${SHARE_NAME[o.compare]||"Genre mix"} <span class="cardsub">· your reading vs training sample</span>`,render:renderModelShare},
 };
@@ -2947,7 +2967,6 @@ function mAxis(title,k){const mut=cssVar("--muted");
   return {grid:{display:false},ticks:{color:mut,font:{size:LABEL_MIN},callback:k?(v=>fmtK(v)):(v=>v)},title:{display:true,text:title,color:mut,font:{size:LABEL_MIN+1}}};}
 const mTip=fn=>({callbacks:{label:c=>`${c.raw.t?String(c.raw.t).slice(0,40):c.dataset.label}: ${fn(c.raw)}`}});
 const mLegend=o=>o.legend==="hide"?{display:false}:{position:"bottom",labels:{boxWidth:10,font:{size:LABEL_MIN},filter:i=>i.text!=="perfect"}};
-const mDiag=max=>({label:"perfect",type:"line",data:[{x:0,y:0},{x:max,y:max}],borderColor:cssVar("--muted"),borderWidth:1,borderDash:[5,5],pointRadius:0,fill:false,order:99});
 function renderModelSummary(el,inst){
   const wm=WORD_MODEL,o=inst.opts;
   if(o.source==="training"){
@@ -3006,13 +3025,46 @@ function renderModelFit(el,inst){
     options:{maintainAspectRatio:false,scales:{x:mAxis("Pages",false),y:mAxis(train?"Words (true)":"Predicted words",true)},
       plugins:{legend:mLegend(o),tooltip:mTip(r=>train?`${fmt(Math.round(r.y))} w @ ${Math.round(r.x)} pp`:`${fmtK(Math.round(r.y))} w @ ${Math.round(r.x)} pp`)}}});
 }
-function renderModelCalib(el,inst){
-  const wm=WORD_MODEL,o={...inst.opts,source:"training"},m=modelPts(o);
-  if(!m.withW.length){el.innerHTML=`<div class="wempty">No training data.</div>`;return null;}
-  const wmax=Math.max(...m.withW.map(x=>x.w))*1.02;
-  return new Chart(fillCanvas(el),{type:"scatter",data:{datasets:[...modelSets(m,m.withW,x=>x.w,x=>wm.est(x.p)),mDiag(wmax)]},
-    options:{maintainAspectRatio:false,scales:{x:mAxis("Actual words",true),y:mAxis("Predicted words",true)},
-      plugins:{legend:mLegend(o),tooltip:mTip(r=>`pred ${fmtK(Math.round(r.y))} vs actual ${fmtK(Math.round(r.x))}`)}}});
+// Estimate error = estimate ÷ true word count − 1, for each training book; box plots per group.
+function quantile(s,p){const k=(s.length-1)*p,f=Math.floor(k);return s[f]+((s[Math.min(f+1,s.length-1)]-s[f])*(k-f));}
+function boxStats(v){const s=v.slice().sort((a,b)=>a-b),q1=quantile(s,.25),med=quantile(s,.5),q3=quantile(s,.75),iqr=q3-q1;
+  const lo=s.find(x=>x>=q1-1.5*iqr),hi=[...s].reverse().find(x=>x<=q3+1.5*iqr);
+  return {n:s.length,q1,med,q3,lo,hi,out:s.filter(x=>x<lo||x>hi),w20:Math.round(s.filter(x=>Math.abs(x)<=20).length/s.length*100)};}
+function renderModelErr(el,inst){
+  const g=ERR_GROUPS.find(x=>x.k===inst.opts.groupBy)||ERR_GROUPS[0];
+  const pts=TRAIN_DATA.filter(t=>t.p&&t.w).map(t=>({e:(WORD_MODEL.est(t.p)/t.w-1)*100,grp:g.f(t)}));
+  if(!pts.length){el.innerHTML=`<div class="wempty">No training data.</div>`;return null;}
+  const by=new Map();pts.forEach(p=>{if(p.grp){if(!by.has(p.grp))by.set(p.grp,[]);by.get(p.grp).push(p.e);}});
+  const small=[...by].filter(([,v])=>v.length<5).map(([k])=>k);   // too few books for a box
+  const rows=[["All books",boxStats(pts.map(p=>p.e)),true],
+    ...[...by].filter(([,v])=>v.length>=5).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).map(([k,v])=>[k,boxStats(v),false])];
+  const W=Math.max(260,el.clientWidth),H=Math.max(160,el.clientHeight);
+  const all=pts.map(p=>p.e),lo=Math.max(-100,Math.floor(Math.min(-50,...all)/25)*25),hi=Math.min(200,Math.ceil(Math.max(100,...all)/25)*25);
+  const L=Math.min(170,Math.max(84,Math.max(...rows.map(r=>r[0].length+String(r[1].n).length+1))*6.6+14)),R=44,top=22,bot=small.length?46:34;
+  const rh=Math.max(16,Math.min(34,(H-top-bot)/(rows.length+0.5))),sep=rh*0.5,x=v=>L+(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*(W-L-R);
+  const yOf=i=>top+i*rh+(i?sep:0)+rh/2,yEnd=yOf(rows.length-1)+rh/2;
+  const step=hi-lo>150?50:25,ticks=[];for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)ticks.push(v);
+  const pct=v=>(v>0?"+":v<0?"−":"")+Math.abs(Math.round(v))+"%";
+  let s=`<svg class="errbox" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Box plots of estimate error by ${escapeHtml(g.label.toLowerCase())}">`+
+    `<rect x="${x(-20)}" y="${top-6}" width="${x(20)-x(-20)}" height="${yEnd-top+6}" class="eb-band"/>`+
+    `<text x="${(x(-20)+x(20))/2}" y="${top-10}" class="eb-sm" text-anchor="middle">within ±20%</text>`+
+    ticks.map(v=>`<line x1="${x(v)}" x2="${x(v)}" y1="${top-6}" y2="${yEnd}" class="eb-grid"/><text x="${x(v)}" y="${yEnd+14}" class="eb-sm" text-anchor="middle">${pct(v)}</text>`).join("")+
+    `<line x1="${x(0)}" x2="${x(0)}" y1="${top-6}" y2="${yEnd}" class="eb-zero"/>`+
+    `<text x="${(L+W-R)/2}" y="${yEnd+29}" class="eb-sm" text-anchor="middle">← estimate too low · estimate too high →</text>`+
+    (small.length?`<text x="${(L+W-R)/2}" y="${yEnd+43}" class="eb-sm" text-anchor="middle">Not shown (under 5 books): ${escapeHtml(small.join(", "))}</text>`:"")+
+    `<line x1="8" x2="${W-6}" y1="${yOf(0)+rh/2+sep/2}" y2="${yOf(0)+rh/2+sep/2}" class="eb-grid"/>`;
+  rows.forEach(([name,b,em],i)=>{const y=yOf(i),h=Math.min(em?16:13,rh-5);
+    const tip=`${name}: ${b.n} books · median ${pct(b.med)} · middle half ${pct(b.q1)} to ${pct(b.q3)} · ${b.w20}% within ±20%`;
+    s+=`<g class="eb-row${em?" eb-all":""}"><title>${escapeHtml(tip)}</title><rect x="0" y="${y-rh/2}" width="${W}" height="${rh}" class="eb-hit"/>`+
+      `<text x="${L-10}" y="${y+4}" text-anchor="end" class="eb-lab">${escapeHtml(name)} <tspan class="eb-sm">${b.n}</tspan></text>`+
+      `<line x1="${x(b.lo)}" x2="${x(b.q1)}" y1="${y}" y2="${y}" class="eb-wh"/><line x1="${x(b.q3)}" x2="${x(b.hi)}" y1="${y}" y2="${y}" class="eb-wh"/>`+
+      `<line x1="${x(b.lo)}" x2="${x(b.lo)}" y1="${y-4}" y2="${y+4}" class="eb-wh"/><line x1="${x(b.hi)}" x2="${x(b.hi)}" y1="${y-4}" y2="${y+4}" class="eb-wh"/>`+
+      `<rect x="${x(b.q1)}" y="${y-h/2}" width="${Math.max(1,x(b.q3)-x(b.q1))}" height="${h}" rx="3" class="eb-box"/>`+
+      `<line x1="${x(b.med)}" x2="${x(b.med)}" y1="${y-h/2}" y2="${y+h/2}" class="eb-med"/>`+
+      b.out.map(o=>`<circle cx="${x(o)}" cy="${y}" r="2.6" class="eb-out"/>`).join("")+
+      `<text x="${W-R+8}" y="${y+4}" class="eb-lab">${b.w20}%</text></g>`;});
+  el.innerHTML=s+`</svg>`;
+  return null;
 }
 function renderModelShare(el,inst){
   const o=inst.opts,what=SHARE_KEYS[o.compare]?o.compare:"genre",mut=cssVar("--muted");
@@ -3400,7 +3452,7 @@ function toHex(c){c=String(c||"").trim();if(/^#[0-9a-f]{6}$/i.test(c))return c.t
 // which categories a categorical chart is coloring right now
 function catsFor(type,opts){
   if(type==="modelShare")return (SHARE_KEYS[(opts||{}).compare]||SHARE_KEYS.genre)();
-  if(type==="modelFit"||type==="modelCalib"){const o={...(opts||{})};if(type==="modelCalib")o.source="training";
+  if(type==="modelFit"){const o={...(opts||{})};
     const m=modelPts(o);return m.cb==="topic"?[]:m.cats.slice(0,40);}
   const list=dashCtx().list,count=(f)=>{const m={};list.forEach(b=>{const k=f(b);if(k)m[k]=(m[k]||0)+1;});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);};
   if(type==="genre")return ["Fiction","Nonfiction",...count(b=>(b.genre==="Fiction"||b.genre==="Nonfiction")&&(b.subgenre||"(unspecified)"))];
@@ -4157,6 +4209,7 @@ function renderFeatureSettings(){
   host.querySelectorAll("[data-feat]").forEach(x=>x.onchange=()=>setFeature(x.dataset.feat,x.checked));
 }
 // Dashboard tiles that belong to a feature that's off are hidden (and left out of the tile gallery).
+// The model's own charts go with the Model tab; "your reading vs training sample" is about your reading, so it stays.
 const TILE_FEATURE={hlBooks:"highlights",randomHl:"highlights"};
 function tileFeatureOn(type){const def=type&&WIDGETS[type];
   if(TILE_FEATURE[type])return featureOn(TILE_FEATURE[type]);

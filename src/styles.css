@@ -640,3 +640,19 @@ label{font-size:13px;color:var(--muted);font-weight:600}
 .featrow b{display:block;font-weight:600}
 .featrow .muted{font-size:12.5px;display:block}
 .featrow.blocked{opacity:.6;cursor:default}
+/* Model tab: estimate-error box plots */
+.errbox{display:block;font-family:inherit}
+.errbox .eb-band{fill:color-mix(in srgb,var(--accent) 10%,transparent)}
+.errbox .eb-grid{stroke:var(--line);stroke-width:1}
+.errbox .eb-zero{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4}
+.errbox .eb-sm{fill:var(--muted);font-size:11px}
+.errbox .eb-lab{fill:var(--ink);font-size:12px}
+.errbox .eb-all .eb-lab{font-weight:600}
+.errbox .eb-hit{fill:transparent}
+.errbox .eb-row:hover .eb-hit{fill:color-mix(in srgb,var(--ink) 5%,transparent)}
+.errbox .eb-wh{stroke:var(--overlay1);stroke-width:1.5}
+.errbox .eb-box{fill:color-mix(in srgb,var(--overlay1) 28%,transparent);stroke:var(--overlay1);stroke-width:1.5}
+.errbox .eb-out{fill:none;stroke:var(--overlay1);stroke-width:1.2}
+.errbox .eb-all .eb-wh,.errbox .eb-all .eb-out{stroke:var(--accent)}
+.errbox .eb-all .eb-box{fill:color-mix(in srgb,var(--accent) 32%,transparent);stroke:var(--accent)}
+.errbox .eb-med{stroke:var(--ink);stroke-width:2}

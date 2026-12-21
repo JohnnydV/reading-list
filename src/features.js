@@ -50,6 +50,7 @@ function renderFeatureSettings(){
   host.querySelectorAll("[data-feat]").forEach(x=>x.onchange=()=>setFeature(x.dataset.feat,x.checked));
 }
 // Dashboard tiles that belong to a feature that's off are hidden (and left out of the tile gallery).
+// The model's own charts go with the Model tab; "your reading vs training sample" is about your reading, so it stays.
 const TILE_FEATURE={hlBooks:"highlights",randomHl:"highlights"};
 function tileFeatureOn(type){const def=type&&WIDGETS[type];
   if(TILE_FEATURE[type])return featureOn(TILE_FEATURE[type]);
