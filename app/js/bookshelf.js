@@ -89,7 +89,7 @@ function renderRows(v){
       td.innerHTML=c.render?c.render(b):escapeHtml(String(val(b,c)??""));tr.appendChild(td);});
     tb.appendChild(tr);});
   document.getElementById("empty").style.display=list.length?"none":"block";
-  document.getElementById("count").textContent=`${list.length} of ${BOOKS.length}`;
+  document.getElementById("count").textContent=`${list.length} of ${BOOKS.length} Titles`;
   colToggle(document.querySelector("#tablewrap table"),v);
 }
 // Gender is stored as the chart's group name ("Women"); a single book's author reads better as "Woman".

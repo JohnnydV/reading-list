@@ -75,7 +75,8 @@ main{max-width:1180px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-le
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .toolbar input[type=search],.toolbar select{border:1px solid var(--surface1);background:var(--surface0);color:var(--ink);padding:8px 10px;border-radius:9px}
 .toolbar input[type=search]{flex:1;min-width:170px}
-.count{color:var(--muted);font-size:13px;margin-left:auto}
+.count{color:var(--muted);font-size:13px;margin:0}
+#colsBtn{margin:0 0 0 auto}
 
 /* Table */
 .tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow-x:auto;box-shadow:var(--shadow)}

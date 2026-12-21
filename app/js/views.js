@@ -28,7 +28,7 @@ function renderPerennialShelf(){
   // The Bookshelf's columns, one row per title
   const cols=libColumns();
   const body=rows.map(r=>`<tr data-id="${r.b.id}">`+cols.map(c=>`<td${c.cls?` class="${c.cls}"`:""}>${c.render?c.render(r.b):escapeHtml(String(val(r.b,c)??""))}</td>`).join("")+`</tr>`).join("");
-  host.innerHTML=`<div class="shelf-head">${summary}<button class="btn" type="button" id="perenColsBtn" title="Show or hide columns">Columns</button></div>`+
+  host.innerHTML=`<div class="shelf-head">${summary}<button class="btn" type="button" id="perenColsBtn" title="Show or hide columns">Edit Columns</button></div>`+
     `<div class="tablewrap booktable"><table>
       <thead><tr>${cols.map(c=>`<th${(c.cls||"").replace("title","").trim()?` class="${(c.cls||"").replace("title","").trim()}"`:""}>${c.label}</th>`).join("")}</tr></thead>
       <tbody id="shelfRows">${body}</tbody></table></div>`;
