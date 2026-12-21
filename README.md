@@ -11,6 +11,21 @@ live in iCloud Drive → **Reading List App**:
 | `archive/` | Timestamped backups, raw Kindle highlight imports, deleted libraries |
 | `tools/` | Canonical `lib.rs` + `bootstrap.html` and the build script |
 
+## The app's source
+
+`Reading List.html` is built from `app/`, not edited by hand:
+
+- `app/index.html` — template; `{{include path}}` pulls in `styles/`, `markup/`, `js/` and `data/`.
+- `npm run build` — writes `dist/Reading List.html`, `dist/web/index.html` and `dist/web/demo.html`
+  (the demo is the only build with the sample library). If `app/vendor/chart.umd.min.js` exists,
+  Chart.js is bundled in; otherwise it loads from the CDN.
+- `npm run deploy` — backs up the live iCloud file to `archive/app/`, then installs the build.
+  It refuses if the live file changed since the last deploy (someone edited it directly);
+  bring that change into `app/` first, or pass `--force`.
+- `npm run dev` — design playground at http://127.0.0.1:5178: the app built fresh from `app/`,
+  reading your iCloud data read-only (saves stay in memory). Select elements to change text,
+  type, size, arrangement and colors; **Export changes** copies a summary to bring back into `app/`.
+
 ## Layout
 
 - `ui/index.html` — tiny bootstrap that fetches `Reading List.html` through `read_html`.
