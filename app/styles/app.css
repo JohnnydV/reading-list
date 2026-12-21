@@ -462,8 +462,8 @@ label{font-size:13px;color:var(--muted);font-weight:600}
 .queue-table td.title{min-width:200px}
 .queue-table .qdate,.queue-table .qauth{white-space:nowrap}
 .queue-table .qnotes a{color:var(--blue)}
-.queue-table .qact{white-space:nowrap;text-align:right}
-.queue-table .qact .btn{padding:4px 9px;margin-left:4px}
+.queue-table .qact{white-space:nowrap;text-align:left;width:1%}
+.queue-table .qact .btn{padding:4px 9px;margin-right:4px}
 .queue-table .qact .btn[disabled]{opacity:.35;cursor:default}
 @media (max-width:760px){.queue-table .qhide{display:none}}
 @media (max-width:1180px){.queue-table .qwide{display:none}}
@@ -650,5 +650,11 @@ td,.ytable td{font-size:14px;font-weight:300}
 /* Column menu button: top-right corner of the table's box */
 .colhost{position:relative}
 .colhost>.colbtn{position:absolute;top:7px;right:6px;z-index:2;margin:0;font-size:20px;font-weight:800;line-height:1;padding:5px 9px;color:var(--muted)}
-.colhost thead th:last-child{padding-right:44px}
+.colhost thead th.collast{padding-right:38px}
 .colhost>.colbtn:hover,.colhost>.colbtn:focus-visible{color:var(--ink)}
+/* Queue: Start uses green, apart from the accent-colored buttons */
+.queue-table .qact .btn[data-qstart]{background:var(--green);border-color:var(--green);color:var(--crust)}
+.queue-table .qact .btn[data-qstart]:hover{background:color-mix(in srgb,var(--green) 82%,var(--crust));border-color:color-mix(in srgb,var(--green) 82%,var(--crust))}
+.queue-table .qact{padding-right:4px}
+.queue-table .qact .btn:last-child{margin-right:0}
+.queue-table th.qnum,.queue-table td.qnum{padding-left:6px;padding-right:6px}

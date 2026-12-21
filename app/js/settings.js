@@ -20,6 +20,7 @@ function colToggle(table,key){
   ths.forEach((th,i)=>{if(!colLocked(th,i)&&hid.has(th.dataset.col))off.add(i);});
   [...table.rows].forEach(r=>{if(r.cells.length!==ths.length)return;   // skip rows that span columns
     [...r.cells].forEach((c,i)=>c.classList.toggle("colhid",off.has(i)));});
+  const shown=ths.filter((th,i)=>!off.has(i));ths.forEach(th=>th.classList.toggle("collast",th===shown[shown.length-1]));   // room for the ⋮ button
   // The button sits outside the scrolling box (.tablewrap), in a wrapper, so it stays put when the table scrolls sideways.
   const box=table.closest(".tablewrap")||table.parentElement;
   let host=box.parentElement;
