@@ -221,6 +221,48 @@ window.addEventListener("pagehide",flushDashSave);
 function findWidget(id){return getDash().widgets.find(x=>x.id===id);}
 function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p?p[0]:"custom";}
 
+/* --- in-tile view dropdowns: quick, temporary changes to a tile's settings (memory only; back to the saved
+   settings on restart, in Edit Layout, or when the tile is saved under ⚙) --- */
+const TILE_VIEW={};
+const QUICK={stats:["period"],booksYear:["by"],wordsYear:["by"],waffle:["metric"],yearVsAvg:["metric"],hlBooks:["count"],
+  yearTable:["by"],modelFit:["source","colorBy"],modelCalib:["groupBy"],modelShare:["compare"],
+  topGroups:["by","metric"],mixYear:["split","metric","scale"],groupTable:["by","sort"],timeline:["colorBy","by"],worldMap:["metric"]};
+function viewInst(inst){const v=!DASH_EDIT&&TILE_VIEW[inst.id];return v?{...inst,opts:{...inst.opts,...v}}:inst;}
+function quickHtml(inst){
+  const def=inst.type&&WIDGETS[inst.type],keys=QUICK[inst.type];
+  if(!def||!keys||DASH_EDIT||dashOverview())return "";
+  const o=viewInst(inst).opts;
+  const sels=keys.map(k=>{const f=def.opts.find(x=>x.k===k);if(!f||!f.choices)return "";
+    const ch=typeof f.choices==="function"?f.choices(o):f.choices,cur=String(o[k]??"");
+    return `<select data-qk="${k}" title="${escapeHtml(f.label)}" aria-label="${escapeHtml(f.label)}">${ch.map(([v,l])=>`<option value="${escapeHtml(String(v))}"${String(v)===cur?" selected":""}>${escapeHtml(l)}</option>`).join("")}</select>`;}).join("");
+  const changed=TILE_VIEW[inst.id]&&Object.keys(TILE_VIEW[inst.id]).length;
+  return `<div class="wquick">${sels}${changed?`<button type="button" data-qreset title="Back to this tile’s saved view" aria-label="Back to this tile’s saved view">↺</button>`:""}</div>`;
+}
+function setTileView(id,k,v){
+  const inst=getDash().widgets.find(x=>x.id===id);if(!inst)return;
+  const cur=TILE_VIEW[id]||{};
+  if(k==null)delete TILE_VIEW[id];
+  else{if(String(inst.opts[k]??"")===v)delete cur[k];else cur[k]=v;
+    if(Object.keys(cur).length)TILE_VIEW[id]=cur;else delete TILE_VIEW[id];}
+  redrawTile(inst);
+}
+function redrawTile(inst){
+  const card=document.querySelector(`#dashCharts [data-wid="${inst.id}"]`);if(!card)return;
+  if(charts[inst.id]&&charts[inst.id].destroy)charts[inst.id].destroy();delete charts[inst.id];
+  const v=viewInst(inst),def=WIDGETS[inst.type];
+  card.querySelector(".whead h3").innerHTML=def.title(v.opts);
+  const q=card.querySelector(".wquick"),t=document.createElement("div");t.innerHTML=quickHtml(inst);
+  if(q&&t.firstChild)q.replaceWith(t.firstChild);
+  const el=card.querySelector(".wbody");el.innerHTML="";el.onclick=el.onkeydown=null;
+  const c=drawWidget(el,v,dashCtx());if(c)charts[inst.id]=c;
+}
+(function wireQuick(){
+  const host=document.getElementById("dashCharts");if(!host)return;
+  host.addEventListener("change",e=>{const s=e.target.closest(".wquick select");if(!s)return;
+    setTileView(s.closest("[data-wid]").dataset.wid,s.dataset.qk,s.value);});
+  host.addEventListener("click",e=>{const b=e.target.closest(".wquick [data-qreset]");if(!b)return;
+    e.stopPropagation();setTileView(b.closest("[data-wid]").dataset.wid,null);});
+})();
 function tileHtml(inst){
   const def=inst.type&&WIDGETS[inst.type];
   const tools=`<div class="wtools"><button data-wact="edit" title="Change content and size" aria-label="Change content and size">⚙</button>`+
@@ -228,7 +270,7 @@ function tileHtml(inst){
     `<button data-wact="remove" title="Remove tile" aria-label="Remove tile">✕</button></div>`;
   const ov=dashOverview(), sel=DASH_EDIT&&DASH_SEL===inst.id;
   return `<div class="card wcard${def?"":" wtile-empty"}${def&&!tileFeatureOn(inst.type)?" feat-hidden":""}${inst.w===1?" w1":""}${sel?" wsel":""}" data-wid="${inst.id}" data-type="${inst.type||""}"${DASH_EDIT?' tabindex="0"':""} style="grid-column:span ${inst.w};grid-row:span ${inst.h}">
-    <div class="whead"><h3>${ov?escapeHtml(tileLabel(inst))+(inst.h===1?` <span class="wov-size">· ${inst.w} × 1</span>`:""):def?def.title(inst.opts):"Empty tile"}</h3>${tools}</div>
+    <div class="whead"><h3>${ov?escapeHtml(tileLabel(inst))+(inst.h===1?` <span class="wov-size">· ${inst.w} × 1</span>`:""):def?def.title(viewInst(inst).opts):"Empty tile"}</h3>${quickHtml(inst)}${tools}</div>
     <div class="wbody">${ov?(inst.h===1?"":`<span class="wov-size">${inst.w} × ${inst.h}</span>`):def?"":`<button class="btn" data-wact="edit">Choose What to Show</button>`}</div>
     ${DASH_EDIT?'<div class="wgrip" title="Drag to resize"></div>':""}</div>`;
 }
@@ -262,7 +304,7 @@ function renderDashboard(){
   document.getElementById("dashEditHint").hidden=!DASH_EDIT;
   host.innerHTML=ws.map(tileHtml).join("")+
     (!ws.length?`<div class="card wcard wempty-card" style="grid-column:1/-1">This tab is empty. <button class="btn sm" data-addtiles>+ Add Tiles</button></div>`:"");
-  if(!dashOverview())ws.forEach(inst=>{if(!tileFeatureOn(inst.type))return;const el=host.querySelector(`[data-wid="${inst.id}"] .wbody`);const c=drawWidget(el,inst,ctx);if(c)charts[inst.id]=c;});
+  if(!dashOverview())ws.forEach(inst=>{if(!tileFeatureOn(inst.type))return;const el=host.querySelector(`[data-wid="${inst.id}"] .wbody`);const c=drawWidget(el,viewInst(inst),ctx);if(c)charts[inst.id]=c;});
   if(!dashOverview()&&matchMedia("(max-width:760px)").matches)fitPhoneTiles(host);
   const scoped=ws.some(x=>x.type&&WIDGETS[x.type].scoped);
   document.getElementById("dashScope").hidden=!scoped;const sl=document.querySelector('label[for="dashScope"]');if(sl)sl.hidden=!scoped;

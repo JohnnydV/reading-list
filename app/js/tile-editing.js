@@ -353,7 +353,7 @@ function wpRefreshList(k,focusV,dir){
 }
 (function wireSave(){
   document.getElementById("wpOk").onclick=()=>{
-    if(!wpState)return;const ws=getDash().widgets,d=wpState.draft;
+    if(!wpState)return;const ws=getDash().widgets,d=wpState.draft;delete TILE_VIEW[d.id];
     const added=wpState.isNew;
     if(added){const p=wpState.place||"top";let at=p==="end"?ws.length:0;
       if(p.startsWith("after:")){const k=ws.findIndex(x=>x.id===p.slice(6));at=k>=0?k+1:0;}
