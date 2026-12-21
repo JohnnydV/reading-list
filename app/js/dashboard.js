@@ -37,9 +37,9 @@ function catColor(name){
 const CARD_DEFS={
   genre:{title:'Genre &amp; subgenre <span class="cardsub">· inner: genre, outer: subgenre</span>',name:"Genre & subgenre",build:buildGenre},
   gender:{title:"Author gender",name:"Author gender",build:buildGender},
-  region:{title:"Titles by region",name:"Titles by region",build:buildRegion},
+  region:{title:"Books read by region",name:"Books read by region",build:buildRegion},
   sub:{title:"Top subgenres",name:"Top subgenres",build:buildSub},
-  booksYear:{title:"Titles per year",pubTitle:"Titles",name:"Titles per year",build:buildBooksYear},
+  booksYear:{title:"Books per year",pubTitle:"Books",name:"Books per year",build:buildBooksYear},
   wordsYear:{title:"Words read per year",pubTitle:"Words read",name:"Words read per year",build:buildWordsYear},
 };
 const LAYOUT_KEY="rlDashLayout";   // legacy per-device layout; read once to migrate into library.json
@@ -230,7 +230,7 @@ function buildGenre(id,ctx){
     options:{maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,onHover:barBooksHover,plugins:{legend:{display:false},
       sunburstLabels:{ink:ink,pill:hexToRgba(ctx.panel,0.78)},
       tooltip:{callbacks:{title:cs=>{const c=cs[0];if(!c)return "";const ds=c.dataset;return (ds._labels&&ds._labels[c.dataIndex])||c.label||"";},
-        label:c=>{const ds=c.dataset,tot=ds.data.reduce((a,b)=>a+b,0);return ` ${fmt(c.parsed)} title${c.parsed===1?"":"s"} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}}}},
+        label:c=>{const ds=c.dataset,tot=ds.data.reduce((a,b)=>a+b,0);return ` ${fmt(c.parsed)} book${c.parsed===1?"":"s"} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}}}},
     plugins:[sunburstLabels]});
 }
 function buildGender(id,ctx){
@@ -244,7 +244,7 @@ function buildGender(id,ctx){
       subtitle:{display:many,text:ORIGIN_NOTE.gender,position:"bottom",color:cssVar("--muted"),font:{size:11}},
       wedgeLabels:{ink:ink,pill:hexToRgba(ctx.panel,0.78)},
       tooltip:{callbacks:{title:cs=>{const c=cs[0];if(!c)return "";const ds=c.dataset;return (ds._labels&&ds._labels[c.dataIndex])||c.label||"";},
-        label:c=>{const ds=c.dataset,tot=ds.data.reduce((a,b)=>a+b,0);return ` ${fmt(c.parsed)} title${c.parsed===1?"":"s"} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}}}},
+        label:c=>{const ds=c.dataset,tot=ds.data.reduce((a,b)=>a+b,0);return ` ${fmt(c.parsed)} book${c.parsed===1?"":"s"} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}}}},
     plugins:[wedgeLabels]});
 }
 function buildRegion(id,ctx){

@@ -1,8 +1,14 @@
 <body>
 <header class="app">
   <div class="bar">
-    <div class="brand"><h1 id="brandName">Reading List</h1><span class="sub" id="yearsub"></span></div>
-    <div class="status" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Loading…</span></div>
+    <div class="brand"><h1 id="brandName">Reading List</h1><span class="sub" id="yearsub"></span>
+      <div class="status" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Loading…</span></div></div>
+    <div class="actions">
+      <button class="btn primary" id="addBtn">⊕ Add Title</button>
+      <button class="btn" id="reloadBtn" title="Load latest saved library.">↻ Load Latest</button>
+      <button class="btn" id="connectBtn" title="Choose the library.json file to save changes to automatically.">Connect file</button>
+      <button class="btn" id="settingsBtn" title="Settings">⚙ App Settings</button>
+    </div>
   </div>
 </header>
 
@@ -16,12 +22,6 @@
     <button class="page" data-view="highlights">Highlights</button>
     <button class="page" data-view="vocab">Vocabulary</button>
     <button class="page" data-view="perennial">Perennial Shelf</button>
-    <div class="actions">
-      <button class="btn" id="settingsBtn" title="Settings">⚙ Settings</button>
-      <button class="btn" id="connectBtn" title="Choose the library.json file to save changes to automatically.">Connect file</button>
-      <button class="btn" id="reloadBtn" title="Load latest saved library.">Load latest</button>
-      <button class="btn primary" id="addBtn">Add title</button>
-    </div>
   </div>
 
   <div id="syncHelp" class="help" style="display:none"></div>
@@ -55,7 +55,7 @@
     <div id="boardHost">
     <nav class="dash-tabs" id="dashTabs" hidden aria-label="Tabs"></nav>
     <div class="dash-toolbar">
-      <label for="dashScope" style="text-transform:none;font-weight:600;color:var(--ink)">Show</label>
+      <label for="dashScope" class="sr-only">Filter data</label>
       <select id="dashScope">
         <option value="all">All titles</option>
         <option value="current">Current year</option>
@@ -66,8 +66,8 @@
       <span class="dash-scopehint" id="dashScopeHint">Filter data by attribute</span>
       <div class="dash-actions">
         <button class="btn" id="dashZoomBtn" hidden>Show charts</button>
-        <button class="btn" id="dashAddBtn" hidden>+ Add tiles</button>
-        <button class="btn" id="dashEditBtn">Edit layout</button>
+        <button class="btn" id="dashAddBtn" hidden>+ Add Tiles</button>
+        <button class="btn" id="dashEditBtn">Edit Layout</button>
       </div>
     </div>
     <p class="dash-edithint" id="dashEditHint" hidden><span class="hint-kbd">Select a tile to edit it. Drag or use the arrow keys to move it, and drag a corner to resize.</span><span class="hint-touch">Select a tile to edit it. Drag its title to move it<span class="hint-grip">, and drag a corner to resize</span>.</span></p>

@@ -92,7 +92,7 @@ function shiftDemo(text){
 }
 function showLoadError(msg){
   BOOKS=[];HL=[];
-  setStatus("error",msg.replace(/[.\s]*$/,".")+" Nothing will be saved until it opens. Use Load latest to try again."+
+  setStatus("error",msg.replace(/[.\s]*$/,".")+" Nothing will be saved until it opens. Use Load Latest to try again."+
     " Backups are saved in the archive folder.");
   toast("Couldn’t load the library. Saving is paused.");
 }

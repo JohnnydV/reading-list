@@ -268,3 +268,28 @@ const BUILD="2026-12-19 tiles";
 if(!isNative && location.protocol==="https:" && "serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
+
+/* ---- smart Title Case for tile headings and table headers (CSS can't do it). Small words stay lowercase
+   unless first, last, or after a colon, dash or "·"; mixed-case words and acronyms (iCloud, USA) stay as written. ---- */
+const TC_MINOR=new Set(("a an the and but or nor for so yet as at by in of off on per to up via vs vs. v. "+
+  "from into onto upon with over than till like near past versus").split(" "));
+function titleCase(s){
+  const words=[...s.matchAll(/[A-Za-z\u00C0-\u024F'’.]+(?:-[A-Za-z\u00C0-\u024F'’.]+)*/g)];if(!words.length)return s;
+  const shouting=s===s.toUpperCase()&&/[A-Z]{2}/.test(s),out=s.split("");
+  const cap=w=>w.charAt(0).toUpperCase().length===1?w.charAt(0).toUpperCase()+w.slice(1):w;
+  words.forEach((m,i)=>{let w=shouting?m[0].toLowerCase():m[0];
+    const before=s.slice(0,m.index).trimEnd(),first=i===0||/[:—–?!·|]$|\s-$/.test(before),last=i===words.length-1;
+    const fix=(part,edge)=>{if(/[A-Z]/.test(part.slice(1))||/^[A-Z]{2,}$/.test(part))return part;
+      if(!edge&&TC_MINOR.has(part.toLowerCase()))return part.toLowerCase();return cap(part);};
+    w=w.split("-").map((p,j)=>fix(p,j===0?(first||last):false)).join("-");
+    if(w.length===m[0].length)for(let k=0;k<w.length;k++)out[m.index+k]=w[k];});
+  return out.join("");}
+function titleCaseEl(el){   // the whole element is one title, across its inner parts
+  const nodes=[],tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);while(tw.nextNode())nodes.push(tw.currentNode);
+  const all=nodes.map(n=>n.data).join(""),tc=titleCase(all);if(tc===all)return;
+  let at=0;nodes.forEach(n=>{const p=tc.slice(at,at+n.data.length);at+=n.data.length;if(p!==n.data)n.data=p;});}
+function titleCaseHeads(){document.querySelectorAll(".whead h3, th").forEach(titleCaseEl);}
+let tcQueued=false;
+new MutationObserver(()=>{if(tcQueued)return;tcQueued=true;requestAnimationFrame(()=>{tcQueued=false;titleCaseHeads();});})
+  .observe(document.body,{childList:true,subtree:true});   // text edits made here are characterData, so this never loops
+titleCaseHeads();

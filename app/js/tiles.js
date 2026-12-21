@@ -20,8 +20,8 @@ function dashOverview(){return DASH_EDIT&&DASH_ZOOM==="overview";}
 const TILE_ROW=120, TILE_GAP=14, TILE_MIN_H=1, TILE_MAX_H=8;
 const TILE_PRESETS=[["ribbon","Ribbon",4,1],["s","Small",1,2],["wide","Wide",2,2],["m","Medium",2,3],["l","Large",2,4],["full","Full width",4,3],["fullTall","Full width, tall",4,4]];
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const METRIC_OPT={k:"metric",label:"Measure",choices:[["books","Titles"],["pages","Pages"],["words","Words (estimated)"]]};
-const METRIC_NAME={books:"Titles",pages:"Pages",words:"Words"};
+const METRIC_OPT={k:"metric",label:"Measure",choices:[["books","Books"],["pages","Pages"],["words","Words (estimated)"]]};
+const METRIC_NAME={books:"Books",pages:"Pages",words:"Words"};
 function metricVal(o){return b=>o.metric==="pages"?(b.pages||0):o.metric==="words"?wordsOf(b):1;}
 function fillCanvas(el){el.innerHTML=`<div class="cfill"><canvas></canvas></div>`;return el.querySelector("canvas");}
 const COLOR_OPT={k:"color",label:"Color",color:true};
@@ -41,7 +41,7 @@ function chartWidget(key,desc,size,colorKey,byYear){
 }
 // "· N without a year" note for publication-year groupings
 function pubNote(o){const n=BOOKS.filter(b=>!b.published).length;
-  return n?` <span class="cardsub">· ${n} title${n!==1?"s":""} without a year</span>`:"";}
+  return n?` <span class="cardsub">· ${n} book${n!==1?"s":""} without a year</span>`:"";}
 // Chart labels wrap instead of being cut off. Fonts never go below LABEL_MIN px; a label that still
 // doesn't fit in three lines ends with "…" (the full text is in the tooltip).
 const LABEL_MIN=11, LABEL_FONT="-apple-system,Segoe UI,Roboto,sans-serif";
@@ -81,66 +81,66 @@ const SHARE_KEYS={genre:()=>BASE_CATS.genre,gender:()=>BASE_CATS.gender,region:(
 const SHARE_NAME={genre:"Genre mix",gender:"Author gender",region:"Region mix"};
 // Stat ribbon: which numbers it can show. f(st) → [value, small note]
 const STAT_DEFS=[
-  {k:"books",label:"Titles finished",f:st=>[fmt(st.books)]},
+  {k:"books",label:"Books finished",f:st=>[fmt(st.books)]},
   {k:"words",label:"Words read",f:st=>[fmtK(st.words),"≈ "+fmt(st.words)]},
   {k:"pages",label:"Pages",f:st=>[fmt(st.pages)]},
   {k:"ppd",label:"Pages / day",f:st=>[st.pagesPerDay!=null?st.pagesPerDay.toFixed(1):"—"]},
   {k:"fic",label:"Fiction / Nonfiction",f:st=>[st.fiction+" / "+st.nonfiction]},
-  {k:"avgpp",label:"Avg. pages per title",f:st=>[st.books?fmt(Math.round(st.pages/st.books)):"—"]},
-  {k:"days",label:"Avg. days per title",f:st=>[st.avgDays!=null?st.avgDays.toFixed(1):"—"]},
+  {k:"avgpp",label:"Avg. pages per book",f:st=>[st.books?fmt(Math.round(st.pages/st.books)):"—"]},
+  {k:"days",label:"Avg. days per book",f:st=>[st.avgDays!=null?st.avgDays.toFixed(1):"—"]},
   {k:"hl",label:"Highlights saved",f:st=>[fmt(st.hl)]},
   {k:"authors",label:"Different authors",f:st=>[fmt(st.authors)]},
 ];
-const PERIODS={year:"This year",last:"Last year","12m":"Last 12 months",all:"All years"};
+const PERIODS={year:"Current year",last:"Last year","12m":"Last 12 months",all:"All years"};
 // Year-by-year table columns
 const YT_COLS=[
-  {k:"books",label:"Titles",f:bs=>fmt(bs.length)},
+  {k:"books",label:"Books",f:bs=>fmt(bs.length)},
   {k:"words",label:"Words",f:bs=>fmt(bs.reduce((s,b)=>s+wordsOf(b),0))},
   {k:"pages",label:"Pages",f:bs=>fmt(bs.reduce((s,b)=>s+(b.pages||0),0))},
-  {k:"wpp",label:"Words/pg",f:bs=>{const w=bs.reduce((s,b)=>s+wordsOf(b),0),p=bs.reduce((s,b)=>s+(b.pages||0),0);return p?Math.round(w/p):"—";}},
+  {k:"wpp",label:"Words per page",f:bs=>{const w=bs.reduce((s,b)=>s+wordsOf(b),0),p=bs.reduce((s,b)=>s+(b.pages||0),0);return p?Math.round(w/p):"—";}},
   {k:"fic",label:"Fiction",f:bs=>bs.filter(b=>b.genre==="Fiction").length},
   {k:"nonfic",label:"Nonfic",f:bs=>bs.filter(b=>b.genre==="Nonfiction").length},
   {k:"genders",label:"Author genders",gender:true},
-  {k:"median",label:"Median pp",f:bs=>bs.length?fmt(median(bs.map(b=>b.pages||0))):"—"},
+  {k:"median",label:"Median pages",f:bs=>bs.length?fmt(median(bs.map(b=>b.pages||0))):"—"},
   {k:"hl",label:"Highlights",f:bs=>{const ks=new Set(bs.map(b=>normTitle(b.title||"")));return HL.filter(h=>ks.has(h.key||normTitle(h.title||""))).length;}},
 ];
 const WIDGETS={
   stats:{name:"Stat ribbon",desc:"Headline numbers for a chosen period",
     size:[4,1],defOpts:{period:"year",show:"books,words,pages,ppd,fic"},html:true,scoped:true,
     opts:[{k:"period",label:"Period",choices:Object.entries(PERIODS)},{k:"show",label:"Show these stats",multi:STAT_DEFS.map(d=>[d.k,d.label])}],
-    title:o=>`${PERIODS[o.period]||"This year"} <span class="cardsub">${periodRange(o.period)}</span>`,
+    title:o=>`${PERIODS[o.period]||"Current year"} <span class="cardsub">${periodRange(o.period)}</span>`,
     render:renderStats},
   genre:chartWidget("genre","Fiction and nonfiction, split into subgenres",[2,3]),
-  gender:chartWidget("gender","Share of titles by author gender",[2,3]),
-  region:chartWidget("region","Titles by authors' region of origin",[2,3]),
+  gender:chartWidget("gender","Share of books by author gender",[2,3]),
+  region:chartWidget("region","Books by authors' region of origin",[2,3]),
   sub:chartWidget("sub","Up to 8 most-read subgenres",[2,3]),
-  booksYear:chartWidget("booksYear","Titles finished per calendar or publication year",[4,3],"blue",true),
+  booksYear:chartWidget("booksYear","Books finished per calendar or publication year",[4,3],"blue",true),
   wordsYear:chartWidget("wordsYear","Words read per calendar or publication year",[4,3],"mauve",true),
   waffle:{name:"Monthly activity grid",desc:"Reading history by calendar year and month",
     size:[4,4],defOpts:{basis:"finished",metric:"books",color:""},html:true,scoped:true,
     opts:[{k:"basis",label:"Count by",choices:[["finished","Date finished"],["started","Date started"]]},METRIC_OPT,COLOR_OPT],
     title:o=>`${METRIC_NAME[o.metric]} ${o.basis==="started"?"started":"finished"} by month`,
     render:renderWaffle},
-  yearVsAvg:{name:"Activity this year versus average year",desc:"Running total this year versus the average year and last year",
+  yearVsAvg:{name:"Reading trend",desc:"Running total this year versus the average year and last year",
     size:[4,3],defOpts:{metric:"books",color:""},scoped:true,opts:[METRIC_OPT,COLOR_OPT],
-    title:o=>`Activity this year versus average year <span class="cardsub">· ${METRIC_NAME[o.metric].toLowerCase()}, running total</span>`,
+    title:o=>`Reading trend <span class="cardsub">· ${METRIC_NAME[o.metric].toLowerCase()}, running total</span>`,
     render:renderYearVsAvg},
-  hlBooks:{name:"Highlights per title",desc:"Titles with the most highlights",
+  hlBooks:{name:"Highlights per book",desc:"Books with the most highlights",
     size:[2,3],defOpts:{top:"10",count:"all",color:""},scoped:true,
-    opts:[{k:"top",label:"Show",choices:[["10","Top 10"],["20","Top 20"],["all","All titles"]]},
+    opts:[{k:"top",label:"Show",choices:[["10","Top 10"],["20","Top 20"],["all","All books"]]},
           {k:"count",label:"Count",choices:[["all","All highlights"],["fav","Favorites only"]]},COLOR_OPT],
-    title:o=>`${o.count==="fav"?"Favorites":"Highlights"} per title <span class="cardsub">· select a bar to view titles</span>`,
+    title:o=>`${o.count==="fav"?"Favorites":"Highlights"} per book <span class="cardsub">· select a bar to view highlights</span>`,
     render:renderHlBooks},
-  randomHl:{name:"Random highlight",desc:"A random highlight, new each day",
+  randomHl:{name:"Daily highlight",desc:"A random highlight, new each day",
     size:[2,2],defOpts:{from:"all"},html:true,scoped:true,
     opts:[{k:"from",label:"From",choices:[["all","All highlights"],["fav","Favorites only"]]}],
-    title:o=>o.from==="fav"?"A favorite passage":"Random highlight",
+    title:o=>o.from==="fav"?"A favorite passage":"Daily highlight",
     render:renderRandomHl},
-  yearTable:{name:"Year-by-year table",desc:"Titles, words, pages and more for each year",
+  yearTable:{name:"Reading history by year",desc:"Books, words, pages and more for each year",
     size:[4,4],defOpts:{by:"read",order:"new",cols:"books,words,pages,wpp,fic,nonfic,genders,median"},html:true,scoped:true,
     opts:[{...YEAR_BY_OPT,label:"Rows"},{k:"order",label:"Order",choices:[["new","Newest first"],["old","Oldest first"]]},
           {k:"cols",label:"Columns",multi:YT_COLS.map(c=>[c.k,c.gender?"Author genders (a column for each)":c.label])}],
-    title:o=>BY_TITLE[o&&o.by]?"Summary "+BY_TITLE[o.by]+pubNote(o):"Year-by-year summary",
+    title:o=>BY_TITLE[o&&o.by]?"Summary "+BY_TITLE[o.by]+pubNote(o):"Reading history by year",
     render:renderYearTableTile},
   modelSummary:{group:"model",name:"Model summary",desc:"The word-count formula and how accurate it is",
     size:[4,2],defOpts:{source:"mine"},html:true,opts:[MODEL_SRC],
@@ -256,12 +256,12 @@ function renderDashboard(){
   if(DASH_SEL&&!ws.some(x=>x.id===DASH_SEL))DASH_SEL=null;
   host.classList.add("tilegrid"); host.classList.toggle("dash-editing",DASH_EDIT); host.classList.toggle("overview",dashOverview());
   // one entry point: Edit layout; while editing, + Add tiles opens the gallery and each tile has its own ✕
-  const eb=document.getElementById("dashEditBtn");eb.textContent=DASH_EDIT?"Done":"Edit layout";eb.classList.toggle("primary",DASH_EDIT);
+  const eb=document.getElementById("dashEditBtn");eb.textContent=DASH_EDIT?"Done":"Edit Layout";eb.classList.toggle("primary",DASH_EDIT);
   document.getElementById("dashAddBtn").hidden=!DASH_EDIT;
   const zb=document.getElementById("dashZoomBtn");zb.hidden=!DASH_EDIT;zb.textContent=DASH_ZOOM==="overview"?"Show charts":"Zoom out";
   document.getElementById("dashEditHint").hidden=!DASH_EDIT;
   host.innerHTML=ws.map(tileHtml).join("")+
-    (!ws.length?`<div class="card wcard wempty-card" style="grid-column:1/-1">This tab is empty. <button class="btn sm" data-addtiles>+ Add tiles</button></div>`:"");
+    (!ws.length?`<div class="card wcard wempty-card" style="grid-column:1/-1">This tab is empty. <button class="btn sm" data-addtiles>+ Add Tiles</button></div>`:"");
   if(!dashOverview())ws.forEach(inst=>{if(!tileFeatureOn(inst.type))return;const el=host.querySelector(`[data-wid="${inst.id}"] .wbody`);const c=drawWidget(el,inst,ctx);if(c)charts[inst.id]=c;});
   if(!dashOverview()&&matchMedia("(max-width:760px)").matches)fitPhoneTiles(host);
   const scoped=ws.some(x=>x.type&&WIDGETS[x.type].scoped);
@@ -294,7 +294,7 @@ function renderDashTabs(){
         `<button class="tab-act" data-tabact="right" title="Move this tab right"${cur===r.pages.length-1?" disabled":""}>›</button>`+
         `<button class="tab-act" data-tabact="remove" title="Remove this tab">Remove tab</button>`:"")+
       `</span>`:"")+
-    `<button class="tab tab-add" data-tabact="add" title="Add a tab">Add tab</button>`;
+    `<button class="tab tab-add" data-tabact="add" title="Add a tab">+ New Tab</button>`;
 }
 function renameTab(){
   const p=getDash(),btn=document.querySelector(`#dashTabs [data-tab="${p.id}"]`);if(!btn)return;
@@ -387,8 +387,8 @@ function renderRandomHl(el,inst,ctx){
   const key=h.key||normTitle(h.title||""), n=HL.filter(x=>(x.key||normTitle(x.title||""))===key).length;
   el.innerHTML=`<div class="wquote"><blockquote>${escapeHtml(String(h.text).trim())}</blockquote>`+
     `<div class="wq-src">— <b${bookForHighlightKey(key)?` class="hl-booklink" data-hlkey="${encodeURIComponent(key)}" title="Open the book's profile"`:""}>${escapeHtml(h.title||"")}</b>${h.author?`, ${escapeHtml(h.author)}`:""}${h.page?` · p. ${escapeHtml(String(h.page))}`:""}</div>`+
-    `<div class="wq-acts">${favBtn(h)}<button class="btn sm" data-hlnext>Another</button>`+
-    (n>1?`<button class="btn sm ghost" data-hlbook>All ${n} from this title</button>`:"")+`</div></div>`;
+    `<div class="wq-acts"><button class="btn sm" data-hlnext>↻ Refresh</button>`+
+    (n>1?`<button class="btn sm ghost" data-hlbook>See all ${n} highlights from this title</button>`:"")+favBtn(h)+`</div></div>`;
   el.querySelector("[data-hlnext]").onclick=e=>{e.stopPropagation();
     let nx=h;if(pool.length>1)while(nx===h)nx=pool[Math.floor(Math.random()*pool.length)];
     HL_PICK[pk]=nx.id;if(!scoped)setDailyHl(inst.id,nx.id);renderRandomHl(el,inst,ctx);};
@@ -418,11 +418,11 @@ function renderModelSummary(el,inst){
   const wm=WORD_MODEL,o=inst.opts;
   if(o.source==="training"){
     el.innerHTML=`<div class="wmodel"><p>Estimates word count from <b>page count</b>: <code>words = e<sup>${wm.c.toFixed(2)}</sup> · pages<sup>${wm.a.toFixed(2)}</sup></code></p>`+
-      `<div class="wstats">${stat("Median error","±"+wm.medape+"%")}${stat("Mean error","±"+wm.mape+"%","MAPE")}${stat("R²",wm.r2.toFixed(2))}${stat("Sample size",wm.n+" titles")}</div></div>`;
+      `<div class="wstats">${stat("Median error","±"+wm.medape+"%")}${stat("Mean error","±"+wm.mape+"%","MAPE")}${stat("R²",wm.r2.toFixed(2))}${stat("Sample size",wm.n+" books")}</div></div>`;
   }else{
     const m=modelPts(o);
     el.innerHTML=`<div class="wmodel"><p>Word counts in the library are estimated from page count, using the Project Gutenberg historical sample.</p>`+
-      `<div class="wstats">${stat("Titles estimated",fmt(m.pts.length))}${stat("Words in total",fmt(m.pts.reduce((s,x)=>s+(wm.est(x.p)||0),0)))}`+
+      `<div class="wstats">${stat("Books estimated",fmt(m.pts.length))}${stat("Words in total",fmt(m.pts.reduce((s,x)=>s+(wm.est(x.p)||0),0)))}`+
       `${stat("R²",modelStats().r2.toFixed(2))}${stat("Typical error","±"+wm.medape+"%")}</div></div>`;
   }
   return null;
@@ -449,7 +449,7 @@ function renderModelStats(el){
     `<table class="ytable"><thead><tr><th>Term</th><th>Estimate</th><th>Std. error</th><th>95% interval</th><th>t</th><th>p</th></tr></thead><tbody>`+
     row("Intercept",s.c,s.seC)+row("ln(pages)",s.a,s.seA)+`</tbody></table>`+
     `<div class="wstats">${stat("R²",f(s.r2,3))}${stat("Adjusted R²",f(s.adj,3))}${stat("F",Math.round(s.F),`1 and ${s.df} df`)}`+
-      `${stat("Residual std. error",f(s.sigma,3),`×/÷ ${f(Math.exp(s.sigma),2)}`)}${stat("Titles",s.n)}</div>`+
+      `${stat("Residual std. error",f(s.sigma,3),`×/÷ ${f(Math.exp(s.sigma),2)}`)}${stat("Books",s.n)}</div>`+
     `<p>On titles outside the sample, the typical estimate is off by ±${wm.medape}% (average ±${wm.mape}%).</p></div>`;
   return null;
 }
@@ -495,10 +495,10 @@ function renderModelErr(el,inst){
     ticks.map(v=>`<line x1="${x(v)}" x2="${x(v)}" y1="${top-6}" y2="${yEnd}" class="eb-grid"/><text x="${x(v)}" y="${yEnd+14}" class="eb-sm" text-anchor="middle">${pct(v)}</text>`).join("")+
     `<line x1="${x(0)}" x2="${x(0)}" y1="${top-6}" y2="${yEnd}" class="eb-zero"/>`+
     `<text x="${(L+W-R)/2}" y="${yEnd+29}" class="eb-sm" text-anchor="middle">← estimate too low · estimate too high →</text>`+
-    (small.length?`<text x="${(L+W-R)/2}" y="${yEnd+43}" class="eb-sm" text-anchor="middle">Not shown (under 5 titles): ${escapeHtml(small.join(", "))}</text>`:"")+
+    (small.length?`<text x="${(L+W-R)/2}" y="${yEnd+43}" class="eb-sm" text-anchor="middle">Not shown (under 5 books): ${escapeHtml(small.join(", "))}</text>`:"")+
     `<line x1="8" x2="${W-6}" y1="${yOf(0)+rh/2+sep/2}" y2="${yOf(0)+rh/2+sep/2}" class="eb-grid"/>`;
   rows.forEach(([name,b,em],i)=>{const y=yOf(i),h=Math.min(em?16:13,rh-5);
-    const tip=`${name}: ${b.n} titles · median ${pct(b.med)} · middle half ${pct(b.q1)} to ${pct(b.q3)} · ${b.w20}% within ±20%`;
+    const tip=`${name}: ${b.n} books · median ${pct(b.med)} · middle half ${pct(b.q1)} to ${pct(b.q3)} · ${b.w20}% within ±20%`;
     s+=`<g class="eb-row${em?" eb-all":""}"><title>${escapeHtml(tip)}</title><rect x="0" y="${y-rh/2}" width="${W}" height="${rh}" class="eb-hit"/>`+
       `<text x="${L-10}" y="${y+4}" text-anchor="end" class="eb-lab">${escapeHtml(name)} <tspan class="eb-sm">${b.n}</tspan></text>`+
       `<line x1="${x(b.lo)}" x2="${x(b.q1)}" y1="${y}" y2="${y}" class="eb-wh"/><line x1="${x(b.q3)}" x2="${x(b.hi)}" y1="${y}" y2="${y}" class="eb-wh"/>`+
