@@ -251,6 +251,7 @@
       if (!selectOn) return; stop(e);
       const el = e.target; if (isUi(el)) return;
       if (moving) { finishMove(el); return; }
+      if (copying) { finishCopy(el); return; }
       select(el);
     }, true);
     win.addEventListener("mousemove", (e) => { if (!selectOn) return; const el = e.target; hoverEl = isUi(el) ? null : el; drawBoxes(); }, true);
@@ -263,7 +264,7 @@
   frame.addEventListener("load", () => { SEL = null; hoverEl = null; try { hookFrame(); } catch (e) { console.error(e); } });
 
   /* ---------- select mode, viewport, keys ---------- */
-  function setSelect(on) { selectOn = on; $("selectBtn").classList.toggle("on", on); if (!on) { hoverEl = null; cancelMove(); } drawBoxes(); }
+  function setSelect(on) { selectOn = on; $("selectBtn").classList.toggle("on", on); if (!on) { hoverEl = null; cancelMove(); cancelCopy(); } drawBoxes(); }
   $("selectBtn").onclick = () => setSelect(!selectOn);
   $("viewport").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
     $("viewport").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
@@ -343,6 +344,39 @@
     // after moving, its unique path changes; keep the move keyed to where it was found
   }
   $("moveBtn").onclick = startMove; $("moveCancel").onclick = cancelMove;
+
+  /* ---------- copy look: give the selection another element's border, background, colors, corners, padding and type ---------- */
+  var copying = false;   // var: setSelect can run before this line
+  function startCopy() { if (!SEL) return; cancelMove(); copying = true; $("copyUi").hidden = false; $("copyBtn").classList.add("on"); setSelect(true); }
+  function cancelCopy() { copying = false; $("copyUi").hidden = true; $("copyBtn").classList.remove("on"); }
+  // a computed color back to the theme setting it came from, so the copy keeps following the theme
+  function toVar(c) {
+    if (/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(c)) return "transparent";
+    const doc = D(), probe = doc.createElement("i"); probe.dataset.pgUi = "1"; probe.style.display = "none"; doc.body.appendChild(probe);
+    const names = [...new Set([...SW.filter((s) => s.startsWith("--")), "--line", "--base", "--crust", "--mantle", "--surface2", "--overlay0", "--overlay1", "--blue", "--text"])];
+    let hit = null;
+    for (const n of names) { probe.style.color = `var(${n})`; if (W().getComputedStyle(probe).color === c) { hit = `var(${n})`; break; } }
+    probe.remove(); return hit || c;
+  }
+  function finishCopy(src) {
+    if (!SEL || src === SEL || isUi(src)) return;
+    // read a hidden copy of it, so the look isn't the hover look it has under the pointer
+    const ghost = src.cloneNode(true); ghost.dataset.pgUi = "1";
+    ghost.style.cssText += ";position:absolute;visibility:hidden;pointer-events:none;left:-9999px;top:0";
+    src.parentElement.insertBefore(ghost, src.nextSibling);
+    const cs = W().getComputedStyle(ghost), px = (a) => a.join(" ").replace(/^(\S+) (\S+) \1 \2$/, "$1 $2").replace(/^(\S+) \1$/, "$1");
+    const look = {
+      background: toVar(cs.backgroundColor), color: toVar(cs.color),
+      border: cs.borderTopStyle === "none" ? "none" : `${cs.borderTopWidth} ${cs.borderTopStyle} ${toVar(cs.borderTopColor)}`,
+      "border-radius": cs.borderTopLeftRadius, padding: px([cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft]),
+      "font-size": cs.fontSize, "font-weight": cs.fontWeight, "box-shadow": cs.boxShadow };
+    ghost.remove();
+    snap(); const sel = curSel();
+    for (const [k, v] of Object.entries(look)) setProp(sel, k, v, false);
+    S.labels[sel] = (S.labels[sel] || describe(SEL)) + ` · look of ${describe(src)}`; save();
+    cancelCopy(); renderProps(); renderChanges();
+  }
+  $("copyBtn").onclick = startCopy; $("copyCancel").onclick = cancelCopy;
 
   /* ---------- style controls ---------- */
   const FONTS = ["-apple-system, BlinkMacSystemFont, sans-serif", "ui-serif, Georgia, serif", "Georgia", "Iowan Old Style", "Charter", "Palatino",
