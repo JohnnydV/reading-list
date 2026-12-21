@@ -72,8 +72,10 @@ async function init(){
   if(ls){try{const o=JSON.parse(ls),bs=Array.isArray(o)?o:o.books,hs=Array.isArray(o)?[]:o.highlights;
     if((bs&&bs.length)||(hs&&hs.length)){loadData(ls);setStatus("local");return;}}catch(e){}}
   // 3) embedded starter library
-  try{loadData(shiftDemo(document.getElementById("seed").textContent));}catch(e){BOOKS=[];HL=[];}
-  setStatus("seed");
+  // 3) the demo library (only the demo build has one); otherwise an empty library
+  const seed=document.getElementById("seed"),demo=seed&&seed.textContent.trim();
+  if(demo){try{loadData(shiftDemo(demo));}catch(e){BOOKS=[];HL=[];}setStatus("seed");return;}
+  BOOKS=[];HL=[];DATA_LOADED=true;setStatus("new");
 }
 function shiftDemo(text){
   let o;try{o=JSON.parse(text);}catch(e){return text;}
@@ -106,27 +108,23 @@ function serialize(){return JSON.stringify({...EXTRA,schemaVersion:1,name:LIB_NA
   books:BOOKS,highlights:HL,highlightsUpdated:HL_UPDATED,bookNotes:NOTES,favorites:FAV,suppressed:SUPPRESSED,titleAliases:ALIASES,queue:QUEUE,definitions:DEFS,
   categories:CATS||undefined,dashboard:boardRoot("dashboard")||undefined,modelBoard:boardRoot("model")||undefined,
   settings:fileSettings()},null,2);}
-// Tab order and category colors travel with library.json (so the iPad gets the Mac's), and are cached
-// in localStorage, where the rest of the app reads them. Color theme stays per device.
+// The library's settings as saved in library.json (empty ones left out). See LIB_SET.
 function fileSettings(){const s={};
-  try{const t=JSON.parse(localStorage.getItem(TABS_ORDER_KEY));if(Array.isArray(t))s.tabOrder=t;}catch(e){}
-  try{const c=JSON.parse(localStorage.getItem(CAT_KEY));if(c&&typeof c==="object"&&!Array.isArray(c))s.catColors=c;}catch(e){}
-  const hc=hiddenColsAll();if(Object.keys(hc).length)s.hiddenColumns=hc;
-  const fo=featuresOff();if(fo.length)s.featuresOff=fo;
+  if(Array.isArray(LIB_SET.tabOrder))s.tabOrder=LIB_SET.tabOrder;
+  if(LIB_SET.catColors&&Object.keys(LIB_SET.catColors).length)s.catColors=LIB_SET.catColors;
+  if(LIB_SET.hiddenColumns&&Object.keys(LIB_SET.hiddenColumns).length)s.hiddenColumns=LIB_SET.hiddenColumns;
+  if(Array.isArray(LIB_SET.featuresOff)&&LIB_SET.featuresOff.length)s.featuresOff=LIB_SET.featuresOff;
   return Object.keys(s).length?s:undefined;}
+// A library's settings replace the current ones (anything it leaves out is back to built-in).
 function applyFileSettings(s){
-  try{
-    if(Array.isArray(s.tabOrder)){localStorage.setItem(TABS_ORDER_KEY,JSON.stringify(s.tabOrder));applyTabOrder();}
-    if(s.catColors&&typeof s.catColors==="object"&&!Array.isArray(s.catColors))localStorage.setItem(CAT_KEY,JSON.stringify(s.catColors));
-    if(s.hiddenColumns&&typeof s.hiddenColumns==="object"&&!Array.isArray(s.hiddenColumns))localStorage.setItem(COLS_KEY,JSON.stringify(s.hiddenColumns));
-    // a file saved before features could be turned off has none off; keep this device's choice then
-    if(Array.isArray(s.featuresOff)){localStorage.setItem(FEAT_KEY,JSON.stringify(s.featuresOff));applyFeatures();}
-  }catch(e){}}   // a settings problem must never block loading the library
+  try{LIB_SET=readSettings(s);applyTabOrder();applyFeatures();}
+  catch(e){}}   // a settings problem must never block loading the library
 
 async function persist(){
   if(DASH_SAVE_T){clearTimeout(DASH_SAVE_T);DASH_SAVE_T=null;}   // this save includes any pending layout change
   const data=serialize();
-  try{localStorage.setItem(LS_KEY,data);}catch(e){}  // mirror locally; never let a storage error block the save/status
+  try{localStorage.setItem(LS_KEY,data);}catch(e){}
+  try{Object.values(LEGACY_SET_KEYS).forEach(k=>localStorage.removeItem(k));}catch(e){}   // settings now live in the library  // mirror locally; never let a storage error block the save/status
   if(isNative){
     if(!DATA_LOADED)return;   // load failed: save nothing and keep the load error on screen
     try{await tauriInvoke("write_library",{contents:data});setStatus("native");}
@@ -178,6 +176,11 @@ function setStatus(mode,detail){
     help.innerHTML = supportsFS
       ? "Changes are saved in this browser only. Select <b>Connect file</b> and choose <code>library.json</code> to save there instead."
       : "Changes are saved in this browser only. To move them to a Mac, use <b>Export</b> here and <b>Import</b> there.";}
+  else if(mode==="new"){dot.classList.add("local");txt.textContent="New library";
+    help.style.display="block";
+    help.innerHTML=supportsFS
+      ? "No library is open. Select <b>Connect file</b> and choose <code>library.json</code>, or add a title to start a new library in this browser."
+      : "No library is open. Use <b>Import</b> to open <code>library.json</code>, or add a title to start a new library in this browser.";}
   else{dot.classList.add("local");
     if(DATA_UPDATED){txt.textContent="Updated "+fmtUpdated(DATA_UPDATED);}
     else txt.textContent="Sample library";

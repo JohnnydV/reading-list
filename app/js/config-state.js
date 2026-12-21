@@ -69,6 +69,18 @@ let DATA_UPDATED=null;        // ISO timestamp shown in the "Updated …" pill (
 let LIB_UPDATED=null;         // canonical "data last modified" — only bumped on real edits, round-trips in the file
 function touchData(){LIB_UPDATED=DATA_UPDATED=new Date().toISOString();}  // call whenever book/highlight data changes
 let LIB_NAME=null;            // active library's display name (shown as the app title)
+// This library's settings, saved in library.json `settings`: Page order, category colors, hidden columns
+// and features turned off. They live only here (theme and the Tab on screen are per device, in localStorage).
+// Older versions kept a copy of each in localStorage; those copies seed this once, then are removed on the next save.
+const LEGACY_SET_KEYS={tabOrder:"readingListTabOrder",catColors:"rlCatColors",hiddenColumns:"readingListHiddenCols",featuresOff:"readingListFeaturesOff"};
+let LIB_SET=readSettings(Object.fromEntries(Object.entries(LEGACY_SET_KEYS).map(([k,ls])=>{try{return [k,JSON.parse(localStorage.getItem(ls))];}catch(e){return [k,null];}})));
+function readSettings(s){const o={},obj=v=>v&&typeof v==="object"&&!Array.isArray(v);if(!obj(s))return o;
+  if(Array.isArray(s.tabOrder))o.tabOrder=s.tabOrder.filter(v=>typeof v==="string");
+  if(obj(s.catColors))o.catColors=s.catColors;
+  if(obj(s.hiddenColumns))o.hiddenColumns=s.hiddenColumns;
+  if(Array.isArray(s.featuresOff))o.featuresOff=s.featuresOff.filter(v=>typeof v==="string");
+  return o;}
+function setLibSet(k,v){if(v==null)delete LIB_SET[k];else LIB_SET[k]=v;}
 let DATA_LOADED=false;        // true once a real library is in memory — Mac app never saves before this
 let fileHandle=null;          // FileSystemFileHandle when connected
 let sortKey="id", sortDir=-1; // default newest first

@@ -98,11 +98,10 @@ makeResizable(document.getElementById("barBooksWin"),document.getElementById("ba
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
   document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));t.classList.add("active");
   currentView=t.dataset.view;render();});
-// ---- drag-to-reorder tabs (cached in localStorage and saved in library.json, so it syncs across devices) ----
-const TABS_ORDER_KEY="readingListTabOrder";
+// ---- drag-to-reorder Pages (saved with the library, so it syncs across devices) ----
 const DEFAULT_TAB_ORDER=["library","reading","queue","dashboard","model","highlights","vocab","perennial"];
 function getTabOrder(){
-  try{const s=JSON.parse(localStorage.getItem(TABS_ORDER_KEY));
+  try{const s=LIB_SET.tabOrder;
     if(Array.isArray(s)){const known=new Set(DEFAULT_TAB_ORDER);
       const ordered=s.filter(v=>known.has(v));
       DEFAULT_TAB_ORDER.forEach((v,i)=>{if(ordered.includes(v))return;   // heal: a new tab goes after its neighbor in the default order
@@ -118,8 +117,7 @@ function applyTabOrder(){
     if(btn)tabsEl.insertBefore(btn,actions);});   // move into saved order, always before the action buttons
 }
 // Pointer-based dragging (HTML5 drag-and-drop is unreliable in the Tauri/WKWebView Mac app).
-function saveTabOrder(){localStorage.setItem(TABS_ORDER_KEY,
-  JSON.stringify([...document.querySelectorAll(".tabs .tab")].map(x=>x.dataset.view)));saveDash();}
+function saveTabOrder(){setLibSet("tabOrder",[...document.querySelectorAll(".tabs .tab")].map(x=>x.dataset.view));saveDash();}
 let tabDragMoved=false;   // set true when a real drag happened, to suppress the click that follows
 function initTabDrag(){
   const tabsEl=document.querySelector(".tabs");if(!tabsEl)return;

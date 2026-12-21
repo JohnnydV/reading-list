@@ -3,9 +3,8 @@
 // Choices are remembered per table by header label, and travel in library.json's settings
 // (so the iPad matches the Mac). The first column, and any header marked data-lock or
 // without a label (like the Reading List's buttons), always shows.
-const COLS_KEY="readingListHiddenCols";
 const COL_DEFAULT_HIDDEN={library:["Gender","Country","Tags","Published"],reading:["Gender","Country","Tags","Published"],queue:["Country","Region"]};
-function hiddenColsAll(){try{const o=JSON.parse(localStorage.getItem(COLS_KEY));return o&&typeof o==="object"&&!Array.isArray(o)?o:{};}catch(e){return {};}}
+function hiddenColsAll(){return {...(LIB_SET.hiddenColumns||{})};}
 function hiddenColsFor(key){const o=hiddenColsAll();return new Set(Array.isArray(o[key])?o[key]:(COL_DEFAULT_HIDDEN[key]||[]));}
 function colHeads(table){
   const ths=table&&table.tHead&&table.tHead.rows[0]?[...table.tHead.rows[0].cells]:[];
@@ -44,7 +43,7 @@ function openColMenu(table,key,btn){
     // keep choices for columns this table isn't showing right now
     hid.forEach(l=>{if(!opts.includes(l))now.add(l);});
     const o=hiddenColsAll();o[key]=[...now];
-    try{localStorage.setItem(COLS_KEY,JSON.stringify(o));}catch(e){}
+    setLibSet("hiddenColumns",o);
     colToggle(table,key);saveDash();};
   m.addEventListener("change",save);
   m.querySelector("[data-colall]").onclick=()=>{m.querySelectorAll("input[data-col]").forEach(x=>x.checked=true);save();};
@@ -65,7 +64,6 @@ window.addEventListener("scroll",e=>{if(COL_MENU&&!COL_MENU.el.contains(e.target
    Settings → Features turns tabs and parts of the app off, down to a plain Library list.
    Off only hides things: no data is removed, and turning a feature back on brings it all back.
    The list of what's off travels in library.json's settings, like the tab order. */
-const FEAT_KEY="readingListFeaturesOff";
 // tab: the tab it shows or hides. needs: only available while that feature is on.
 const FEATURE_DEFS=[
   {k:"dashboard",tab:"dashboard",label:"Dashboard",desc:"Charts and summary tiles"},
@@ -81,7 +79,7 @@ const FEATURE_DEFS=[
   {k:"tags",label:"Tags",desc:"Searchable tags for titles"},
   {k:"notes",label:"Notes",desc:"Notes on titles, added in the book profile"},
 ];
-function featuresOff(){try{const a=JSON.parse(localStorage.getItem(FEAT_KEY));return Array.isArray(a)?a:[];}catch(e){return [];}}
+function featuresOff(){return Array.isArray(LIB_SET.featuresOff)?LIB_SET.featuresOff.slice():[];}
 function featureOn(k){
   const d=FEATURE_DEFS.find(x=>x.k===k);if(!d)return true;          // Library and anything unknown: always on
   return !featuresOff().includes(k)&&(!d.needs||featureOn(d.needs));
@@ -99,7 +97,7 @@ function applyFeatures(){
 }
 function setFeature(k,on){
   const off=new Set(featuresOff());if(on)off.delete(k);else off.add(k);
-  try{localStorage.setItem(FEAT_KEY,JSON.stringify([...off]));}catch(e){}
+  setLibSet("featuresOff",[...off]);
   applyFeatures();renderFeatureSettings();render();saveDash();   // saveDash: the choice is saved with the library
 }
 function renderFeatureSettings(){

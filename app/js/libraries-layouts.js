@@ -138,8 +138,7 @@ function applyLayout(L){
   ["dashboard","model"].forEach(n=>{try{localStorage.removeItem(BOARD_INFO[n].pageKey);}catch(e){}});
   setBoardRoot("dashboard",L.dashboard||defaultDash());setBoardRoot("model",L.modelBoard||defaultModelBoard());
   DASH_CHECKED=null;DASH_EDIT=false;DASH_SEL=null;
-  [TABS_ORDER_KEY,COLS_KEY,FEAT_KEY,CAT_KEY].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
-  applyFileSettings(L.settings||{});applyTabOrder();applyFeatures();}
+  applyFileSettings(L.settings||{});}
 async function replaceLayout(L,msg){
   const before=currentLayout();
   applyLayout(L);await persist();render();
