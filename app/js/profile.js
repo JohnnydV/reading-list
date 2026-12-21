@@ -385,7 +385,7 @@ function showTagInLibrary(tag){
   closeProfile();
   const s=document.getElementById("search");s.value="#"+tag;
   ["fYear","fGenre","fRegion"].forEach(id=>{document.getElementById(id).value="";});
-  const t=document.querySelector('.tab[data-view="library"]');if(t)t.click();else render();
+  const t=document.querySelector('.page[data-view="library"]');if(t)t.click();else render();
 }
 
 /* ============ READING LIST (queue of books to read next) ============

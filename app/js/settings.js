@@ -64,17 +64,17 @@ window.addEventListener("scroll",e=>{if(COL_MENU&&!COL_MENU.el.contains(e.target
    Settings → Features turns tabs and parts of the app off, down to a plain Library list.
    Off only hides things: no data is removed, and turning a feature back on brings it all back.
    The list of what's off travels in library.json's settings, like the tab order. */
-// tab: the tab it shows or hides. needs: only available while that feature is on.
+// page: the Page it shows or hides. needs: only available while that feature is on.
 const FEATURE_DEFS=[
-  {k:"dashboard",tab:"dashboard",label:"Dashboard",desc:"Charts and summary tiles"},
-  {k:"reading",tab:"reading",label:"Currently Reading",desc:"Titles in progress"},
-  {k:"queue",tab:"queue",label:"Queue",desc:"Titles to read next"},
-  {k:"perennial",tab:"perennial",label:"Perennial Shelf",desc:"Titles to re-read, and the ★ Perennial button"},
-  {k:"highlights",tab:"highlights",label:"Highlights",desc:"Kindle import, added highlights, favorites and highlight tiles"},
+  {k:"dashboard",page:"dashboard",label:"Dashboard",desc:"Charts and summary tiles"},
+  {k:"reading",page:"reading",label:"Currently Reading",desc:"Titles in progress"},
+  {k:"queue",page:"queue",label:"Queue",desc:"Titles to read next"},
+  {k:"perennial",page:"perennial",label:"Perennial Shelf",desc:"Titles to re-read, and the ★ Perennial button"},
+  {k:"highlights",page:"highlights",label:"Highlights",desc:"Kindle import, added highlights, favorites and highlight tiles"},
   // Sub-features: listed under their parent, and only available while it's on.
-  {k:"vocab",tab:"vocab",label:"Vocabulary",desc:"Treat single-word highlights as vocabulary words, with definitions",needs:"highlights"},
+  {k:"vocab",page:"vocab",label:"Vocabulary",desc:"Treat single-word highlights as vocabulary words, with definitions",needs:"highlights"},
   {k:"dedupe",label:"Smart de-duplication",desc:"Skip repeated passages on Kindle import, keeping the longest, and show Remove duplicates",needs:"highlights"},
-  {k:"model",tab:"model",label:"Model",desc:"The regression model used to estimate word count"},
+  {k:"model",page:"model",label:"Model",desc:"The regression model used to estimate word count"},
   {k:"stats",label:"Library summary",desc:"The ribbon of summary statistics above the Bookshelf"},
   {k:"tags",label:"Tags",desc:"Searchable tags for titles"},
   {k:"notes",label:"Notes",desc:"Notes on titles, added in the book profile"},
@@ -84,16 +84,28 @@ function featureOn(k){
   const d=FEATURE_DEFS.find(x=>x.k===k);if(!d)return true;          // Library and anything unknown: always on
   return !featuresOff().includes(k)&&(!d.needs||featureOn(d.needs));
 }
-function tabOn(view){const d=FEATURE_DEFS.find(x=>x.tab===view);return !d||featureOn(d.k);}
+/* Page names: each library can rename its Pages (not add or remove them). The built-in name is kept on
+   the button (data-name0) the first time, so clearing a custom name brings it back. */
+function pageBtn(view){return document.querySelector(`.pages .page[data-view="${view}"]`);}
+function builtInPageName(view){const b=pageBtn(view);if(!b)return view;if(!b.dataset.name0)b.dataset.name0=b.textContent.trim();return b.dataset.name0;}
+function pageName(view){const n=LIB_SET.pageNames&&LIB_SET.pageNames[view];return n||builtInPageName(view);}
+function applyPageNames(){document.querySelectorAll(".pages .page[data-view]").forEach(b=>{const v=b.dataset.view,n=pageName(v);if(b.textContent!==n)b.textContent=n;});}
+function setPageName(view,name){
+  const was=pageName(view),names={...(LIB_SET.pageNames||{})};name=String(name||"").trim().slice(0,40);
+  if(!name||name===builtInPageName(view))delete names[view];else names[view]=name;
+  setLibSet("pageNames",Object.keys(names).length?names:null);
+  applyPageNames();renderFeatureSettings();saveDash();
+  const now=pageName(view);if(now!==was)toast(`Renamed the ${was} Page to ${now}`);}
+function pageOn(view){const d=FEATURE_DEFS.find(x=>x.page===view);return !d||featureOn(d.k);}
 // Show or hide everything that depends on a feature. Safe to call any time.
 function applyFeatures(){
   const root=document.documentElement;
   FEATURE_DEFS.forEach(d=>root.classList.toggle("off-"+d.k,!featureOn(d.k)));
-  document.querySelectorAll(".tabs .tab[data-view]").forEach(t=>{t.hidden=!tabOn(t.dataset.view);});
+  document.querySelectorAll(".pages .page[data-view]").forEach(t=>{t.hidden=!pageOn(t.dataset.view);});
   const q=document.getElementById("search");
   if(q)q.placeholder="Search title, author"+(featureOn("tags")?", tag":"")+(featureOn("notes")?", notes":"")+"…";
-  if(!tabOn(currentView)){currentView="library";
-    document.querySelectorAll(".tabs .tab").forEach(x=>x.classList.toggle("active",x.dataset.view==="library"));}
+  if(!pageOn(currentView)){currentView="library";
+    document.querySelectorAll(".pages .page").forEach(x=>x.classList.toggle("active",x.dataset.view==="library"));}
 }
 function setFeature(k,on){
   const off=new Set(featuresOff());if(on)off.delete(k);else off.add(k);
@@ -104,19 +116,25 @@ function renderFeatureSettings(){
   const host=document.getElementById("featureList");if(!host)return;
   const off=new Set(featuresOff());
   // A sub-feature keeps its own on/off while its parent is off: it's shown greyed out, as it will be when the parent comes back.
+  const nameField=v=>`<input class="pagename" data-pagename="${v}" value="${escapeHtml(pageName(v))}" placeholder="${escapeHtml(builtInPageName(v))}" maxlength="40" aria-label="Name of the ${escapeHtml(builtInPageName(v))} Page" title="Select to rename this Page">`;
   const row=d=>{const blocked=d.needs&&!featureOn(d.needs),on=!off.has(d.k);
+    if(d.page)return `<div class="featrow pagerow${d.needs?" sub":""}${blocked?" blocked":""}"><input type="checkbox" data-feat="${d.k}" aria-label="Show this Page"${on?" checked":""}${blocked?" disabled":""}>`+
+      `<span>${nameField(d.page)}<span class="muted">${d.desc}</span></span></div>`;
     return `<label class="featrow${d.needs?" sub":""}${blocked?" blocked":""}"><input type="checkbox" data-feat="${d.k}"${on?" checked":""}${blocked?" disabled":""}>`+
       `<span><b>${d.label}</b><span class="muted">${d.desc}</span></span></label>`;};
   const withSubs=d=>row(d)+FEATURE_DEFS.filter(x=>x.needs===d.k).map(row).join("");
   const top=FEATURE_DEFS.filter(d=>!d.needs);
-  host.innerHTML=`<div class="setlabel">Tabs</div>`+
-    `<label class="featrow"><input type="checkbox" checked disabled><span><b>Bookshelf</b><span class="muted">Always on</span></span></label>`+
-    top.filter(d=>d.tab).map(withSubs).join("")+
-    `<div class="setlabel" style="margin-top:14px">Details</div>`+top.filter(d=>!d.tab).map(withSubs).join("");
+  host.innerHTML=`<div class="setlabel">Pages</div>`+
+    `<div class="featrow pagerow"><input type="checkbox" checked disabled aria-label="Always shown"><span>${nameField("library")}<span class="muted">All titles · always on</span></span></div>`+
+    top.filter(d=>d.page).map(withSubs).join("")+
+    `<div class="setlabel" style="margin-top:14px">Details</div>`+top.filter(d=>!d.page).map(withSubs).join("");
   host.querySelectorAll("[data-feat]").forEach(x=>x.onchange=()=>setFeature(x.dataset.feat,x.checked));
+  host.querySelectorAll("[data-pagename]").forEach(x=>{
+    x.onchange=()=>setPageName(x.dataset.pagename,x.value);
+    x.onkeydown=e=>{if(e.key==="Enter")x.blur();else if(e.key==="Escape"){x.value=pageName(x.dataset.pagename);x.blur();}};});
 }
 // Dashboard tiles that belong to a feature that's off are hidden (and left out of the tile gallery).
-// The model's own charts go with the Model tab; "your reading vs training sample" is about your reading, so it stays.
+// The model's own charts go with the Model Page; "your reading vs training sample" is about your reading, so it stays.
 const TILE_FEATURE={hlBooks:"highlights",randomHl:"highlights"};
 function tileFeatureOn(type){const def=type&&WIDGETS[type];
   if(TILE_FEATURE[type])return featureOn(TILE_FEATURE[type]);

@@ -7,8 +7,8 @@ let DASH=null, DASH_EDIT=false, DASH_SEL=null;
 // Two tile boards share this code and the same on-screen grid: the Dashboard and the Model tab.
 // DASH is the root of the board on screen; the other board's root waits in BOARD_STORE.
 let BOARD="dashboard";
-const BOARD_INFO={dashboard:{name:"Dashboard",pageKey:"rlDashPage",where:"the Dashboard",group:"reading"},
-  model:{name:"Model",pageKey:"rlModelPage",where:"the Model tab",group:"model"}};
+const BOARD_INFO={dashboard:{name:"Dashboard",tabKey:"rlDashPage",where:"the Dashboard",group:"reading"},
+  model:{name:"Model",tabKey:"rlModelPage",where:"the Model Page",group:"model"}};
 const BOARD_STORE={dashboard:null,model:null};
 function boardRoot(n){return n===BOARD?DASH:BOARD_STORE[n];}
 function setBoardRoot(n,v){if(n===BOARD){DASH=v;DASH_CHECKED=null;}else BOARD_STORE[n]=v;}
@@ -206,10 +206,10 @@ function dashRoot(){
   DASH_CHECKED=DASH;return DASH;
 }
 // which page is showing: per device, not saved in the library
-function curPageIdx(){const r=dashRoot();let id=null;try{id=localStorage.getItem(BOARD_INFO[BOARD].pageKey);}catch(e){}
+function curTabIdx(){const r=dashRoot();let id=null;try{id=localStorage.getItem(BOARD_INFO[BOARD].tabKey);}catch(e){}
   const i=r.pages.findIndex(p=>p.id===id);return i<0?0:i;}
-function setPage(id){try{localStorage.setItem(BOARD_INFO[BOARD].pageKey,id);}catch(e){}DASH_SEL=null;}
-function getDash(){const r=dashRoot();return r.pages[curPageIdx()];}   // the current page: {id,name,widgets}
+function setTab(id){try{localStorage.setItem(BOARD_INFO[BOARD].tabKey,id);}catch(e){}DASH_SEL=null;}
+function getDash(){const r=dashRoot();return r.pages[curTabIdx()];}   // the current page: {id,name,widgets}
 // Layout changes (moving, resizing, editing tiles) come in bursts, and every save writes all of library.json,
 // so they're saved together 0.8 s after the last one. Any other save writes them too (persist clears the
 // timer), and hiding or leaving the window saves straight away. Layout isn't reading data: no "last updated" bump.
@@ -245,7 +245,7 @@ function drawWidget(el,inst,ctx){
 function renderDashboard(){
   const bh=document.getElementById("boardHost"),sec=document.getElementById(BOARD);
   if(bh&&sec&&bh.parentElement!==sec)sec.appendChild(bh);
-  renderDashPages();
+  renderDashTabs();
   const ctx=dashCtx(), host=document.getElementById("dashCharts");
   destroyCharts(); Object.keys(charts).forEach(k=>delete charts[k]);
   if(typeof Chart!=="undefined"){
@@ -281,42 +281,42 @@ function flashTile(id){const c=document.querySelector(`#dashCharts [data-wid="${
 window.addEventListener("resize",()=>{clearTimeout(dashResizeT);dashResizeT=setTimeout(()=>{if(isBoardView())renderDashboard();},250);});
 
 /* --- dashboard pages: a tab per page; in Edit layout the current one can be renamed, removed or moved --- */
-function renderDashPages(){
-  const r=dashRoot(),cur=curPageIdx(),host=document.getElementById("dashPages");
+function renderDashTabs(){
+  const r=dashRoot(),cur=curTabIdx(),host=document.getElementById("dashTabs");
   if(r.pages.length<2&&!DASH_EDIT){host.hidden=true;host.innerHTML="";return;}
   host.hidden=false;
-  host.innerHTML=r.pages.map((p,i)=>`<button class="dpage${i===cur?" on":""}" data-page="${p.id}"${i===cur?' aria-current="page"':""}>${escapeHtml(p.name)}</button>`).join("")+
-    (DASH_EDIT?`<span class="dpage-tools">`+
-      `<button class="dpage-act" data-pact="rename" title="Rename this tab">Rename</button>`+
-      (r.pages.length>1?`<button class="dpage-act" data-pact="left" title="Move this tab left"${cur===0?" disabled":""}>‹</button>`+
-        `<button class="dpage-act" data-pact="right" title="Move this tab right"${cur===r.pages.length-1?" disabled":""}>›</button>`+
-        `<button class="dpage-act" data-pact="remove" title="Remove this tab">Remove tab</button>`:"")+
+  host.innerHTML=r.pages.map((p,i)=>`<button class="tab${i===cur?" on":""}" data-tab="${p.id}"${i===cur?' aria-current="page"':""}>${escapeHtml(p.name)}</button>`).join("")+
+    (DASH_EDIT?`<span class="tab-tools">`+
+      `<button class="tab-act" data-tabact="rename" title="Rename this tab">Rename</button>`+
+      (r.pages.length>1?`<button class="tab-act" data-tabact="left" title="Move this tab left"${cur===0?" disabled":""}>‹</button>`+
+        `<button class="tab-act" data-tabact="right" title="Move this tab right"${cur===r.pages.length-1?" disabled":""}>›</button>`+
+        `<button class="tab-act" data-tabact="remove" title="Remove this tab">Remove tab</button>`:"")+
       `</span>`:"")+
-    `<button class="dpage dpage-add" data-pact="add" title="Add a tab">Add tab</button>`;
+    `<button class="tab tab-add" data-tabact="add" title="Add a tab">Add tab</button>`;
 }
-function renamePage(){
-  const p=getDash(),btn=document.querySelector(`#dashPages [data-page="${p.id}"]`);if(!btn)return;
-  const inp=document.createElement("input");inp.className="dpage-input";inp.value=p.name;inp.maxLength=40;
+function renameTab(){
+  const p=getDash(),btn=document.querySelector(`#dashTabs [data-tab="${p.id}"]`);if(!btn)return;
+  const inp=document.createElement("input");inp.className="tab-input";inp.value=p.name;inp.maxLength=40;
   btn.replaceWith(inp);inp.focus();inp.select();let done=false;
-  const commit=ok=>{if(done)return;done=true;const v=inp.value.trim();if(ok&&v&&v!==p.name){p.name=v;saveDash();}renderDashPages();};
+  const commit=ok=>{if(done)return;done=true;const v=inp.value.trim();if(ok&&v&&v!==p.name){p.name=v;saveDash();}renderDashTabs();};
   inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();commit(true);}else if(e.key==="Escape"){e.preventDefault();commit(false);}e.stopPropagation();};
   inp.onblur=()=>commit(true);
 }
 (function wirePages(){
-  document.getElementById("dashPages").addEventListener("click",e=>{
-    const r=dashRoot(),pg=e.target.closest("[data-page]");
-    if(pg){if(pg.dataset.page!==getDash().id){setPage(pg.dataset.page);renderDashboard();}return;}
-    const a=e.target.closest("[data-pact]");if(!a)return;const i=curPageIdx();
-    if(a.dataset.pact==="add"){const p={id:pid(),name:`Tab ${r.pages.length+1}`,widgets:[]};r.pages.push(p);setPage(p.id);
-      DASH_EDIT=true;saveDash();renderDashboard();renamePage();}
-    else if(a.dataset.pact==="rename")renamePage();
-    else if(a.dataset.pact==="left"||a.dataset.pact==="right"){const j=i+(a.dataset.pact==="left"?-1:1);
+  document.getElementById("dashTabs").addEventListener("click",e=>{
+    const r=dashRoot(),pg=e.target.closest("[data-tab]");
+    if(pg){if(pg.dataset.tab!==getDash().id){setTab(pg.dataset.tab);renderDashboard();}return;}
+    const a=e.target.closest("[data-tabact]");if(!a)return;const i=curTabIdx();
+    if(a.dataset.tabact==="add"){const p={id:pid(),name:`Tab ${r.pages.length+1}`,widgets:[]};r.pages.push(p);setTab(p.id);
+      DASH_EDIT=true;saveDash();renderDashboard();renameTab();}
+    else if(a.dataset.tabact==="rename")renameTab();
+    else if(a.dataset.tabact==="left"||a.dataset.tabact==="right"){const j=i+(a.dataset.tabact==="left"?-1:1);
       if(j<0||j>=r.pages.length)return;const [p]=r.pages.splice(i,1);r.pages.splice(j,0,p);saveDash();renderDashboard();}
-    else if(a.dataset.pact==="remove"&&r.pages.length>1){const [gone]=r.pages.splice(i,1);
-      setPage(r.pages[Math.max(0,i-1)].id);saveDash();renderDashboard();
+    else if(a.dataset.tabact==="remove"&&r.pages.length>1){const [gone]=r.pages.splice(i,1);
+      setTab(r.pages[Math.max(0,i-1)].id);saveDash();renderDashboard();
       toastUndo(`Removed tab “${gone.name}” (${gone.widgets.length} tile${gone.widgets.length===1?"":"s"})`,()=>{
         const rr=dashRoot();if(rr.pages.some(p=>p.id===gone.id))return;rr.pages.splice(Math.min(i,rr.pages.length),0,gone);
-        setPage(gone.id);saveDash();renderDashboard();toast("Tab restored");});}
+        setTab(gone.id);saveDash();renderDashboard();toast("Tab restored");});}
   });
 })();
 

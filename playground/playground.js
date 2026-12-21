@@ -12,8 +12,22 @@
   const $ = (id) => document.getElementById(id);
   const frame = $("app");
   const W = () => frame.contentWindow, D = () => frame.contentDocument;
-  const blank = () => ({ rules: {}, ops: [], globals: {}, vars: {}, labels: {} });
-  let S = (() => { try { return Object.assign(blank(), JSON.parse(localStorage.getItem(KEY))); } catch (e) { return blank(); } })();
+  const VERSION = 2;
+  const blank = () => ({ v: VERSION, rules: {}, ops: [], globals: {}, vars: {}, labels: {} });
+  // version 2: the app's names now match the vocabulary (top navigation = Pages, sub-navigation = Tabs),
+  // so selectors saved under the old names are rewritten: .tab/.tabs -> .page/.pages, then .dpage -> .tab, etc.
+  const RENAMES_2 = [[/\.tabs(?![\w-])/g, ".pages"], [/\.tab(?![\w-])/g, ".page"], [/tab-dragging/g, "page-dragging"],
+    [/dpage/g, "tab"], [/dash-pages/g, "dash-tabs"], [/dashPages/g, "dashTabs"], [/data-page(?![\w-])/g, "data-tab"], [/data-pact/g, "data-tabact"]];
+  function migrate(s) {
+    if ((s.v || 1) < 2) {
+      const fix = (sel) => RENAMES_2.reduce((t, [a, b]) => t.replace(a, b), sel);
+      const keys = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [fix(k), v]));
+      s.rules = keys(s.rules); s.labels = Object.fromEntries(Object.entries(keys(s.labels)).map(([k, v]) => [k, fix(String(v))]));
+      (s.ops || []).forEach((o) => { if (o.sel) o.sel = fix(o.sel); if (o.target) o.target = fix(o.target); });
+    }
+    s.v = VERSION; return s;
+  }
+  let S = (() => { try { return migrate(Object.assign(blank(), { v: 1 }, JSON.parse(localStorage.getItem(KEY)))); } catch (e) { return blank(); } })();
   const HIST = [];
   let selectOn = true, SEL = null, SEL_PATH = null, moving = false, hoverEl = null;
 
@@ -49,7 +63,7 @@
       let p = own(e);
       const par = e.parentElement, same = (s) => par ? [...par.children].filter((x) => x.matches(s)).length : 0;
       if (same(p) > 1) {   // tell it from its siblings: the app's own labels first (they survive reordering), else position
-        const a = ["data-view", "data-spane", "data-pane", "data-page", "data-type", "data-k", "data-wid"].find((n) => e.hasAttribute(n) && same(`${p}[${n}="${esc(e.getAttribute(n))}"]`) === 1);
+        const a = ["data-view", "data-spane", "data-pane", "data-tab", "data-type", "data-k", "data-wid"].find((n) => e.hasAttribute(n) && same(`${p}[${n}="${esc(e.getAttribute(n))}"]`) === 1);
         p += a ? `[${a}="${esc(e.getAttribute(a))}"]` : `:nth-child(${[...par.children].indexOf(e) + 1})`;
       }
       parts.unshift(p); e = par;

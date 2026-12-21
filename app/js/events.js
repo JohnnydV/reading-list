@@ -95,69 +95,69 @@ document.getElementById("overlay").onclick=e=>{if(e.target.id==="overlay")closeM
 document.getElementById("barBooksClose").onclick=()=>document.getElementById("barBooksWin").style.display="none";
 makeDraggable(document.getElementById("barBooksWin"),document.getElementById("barBooksHead"));
 makeResizable(document.getElementById("barBooksWin"),document.getElementById("barBooksGrip"));
-document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
-  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));t.classList.add("active");
+document.querySelectorAll(".page").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));t.classList.add("active");
   currentView=t.dataset.view;render();});
 // ---- drag-to-reorder Pages (saved with the library, so it syncs across devices) ----
-const DEFAULT_TAB_ORDER=["library","reading","queue","dashboard","model","highlights","vocab","perennial"];
-function getTabOrder(){
+const DEFAULT_PAGE_ORDER=["library","reading","queue","dashboard","model","highlights","vocab","perennial"];
+function getPageOrder(){
   try{const s=LIB_SET.tabOrder;
-    if(Array.isArray(s)){const known=new Set(DEFAULT_TAB_ORDER);
+    if(Array.isArray(s)){const known=new Set(DEFAULT_PAGE_ORDER);
       const ordered=s.filter(v=>known.has(v));
-      DEFAULT_TAB_ORDER.forEach((v,i)=>{if(ordered.includes(v))return;   // heal: a new tab goes after its neighbor in the default order
-        const prev=DEFAULT_TAB_ORDER.slice(0,i).reverse().find(x=>ordered.includes(x));
+      DEFAULT_PAGE_ORDER.forEach((v,i)=>{if(ordered.includes(v))return;   // heal: a new tab goes after its neighbor in the default order
+        const prev=DEFAULT_PAGE_ORDER.slice(0,i).reverse().find(x=>ordered.includes(x));
         ordered.splice(prev?ordered.indexOf(prev)+1:0,0,v);});
       return ordered;}}catch(e){}
-  return DEFAULT_TAB_ORDER.slice();
+  return DEFAULT_PAGE_ORDER.slice();
 }
-function applyTabOrder(){
-  const tabsEl=document.querySelector(".tabs");if(!tabsEl)return;
-  const actions=tabsEl.querySelector(".actions");
-  getTabOrder().forEach(v=>{const btn=tabsEl.querySelector(`.tab[data-view="${v}"]`);
-    if(btn)tabsEl.insertBefore(btn,actions);});   // move into saved order, always before the action buttons
+function applyPageOrder(){
+  const pagesEl=document.querySelector(".pages");if(!pagesEl)return;
+  const actions=pagesEl.querySelector(".actions");
+  getPageOrder().forEach(v=>{const btn=pagesEl.querySelector(`.page[data-view="${v}"]`);
+    if(btn)pagesEl.insertBefore(btn,actions);});   // move into saved order, always before the action buttons
 }
 // Pointer-based dragging (HTML5 drag-and-drop is unreliable in the Tauri/WKWebView Mac app).
-function saveTabOrder(){setLibSet("tabOrder",[...document.querySelectorAll(".tabs .tab")].map(x=>x.dataset.view));saveDash();}
-let tabDragMoved=false;   // set true when a real drag happened, to suppress the click that follows
-function initTabDrag(){
-  const tabsEl=document.querySelector(".tabs");if(!tabsEl)return;
+function savePageOrder(){setLibSet("tabOrder",[...document.querySelectorAll(".pages .page")].map(x=>x.dataset.view));saveDash();}
+let pageDragMoved=false;   // set true when a real drag happened, to suppress the click that follows
+function initPageDrag(){
+  const pagesEl=document.querySelector(".pages");if(!pagesEl)return;
   let dragEl=null,startX=0,dragging=false;
   function reorderTo(clientX){
-    const others=[...tabsEl.querySelectorAll(".tab")].filter(t=>t!==dragEl);
+    const others=[...pagesEl.querySelectorAll(".page")].filter(t=>t!==dragEl);
     let target=null;
     for(const t of others){const r=t.getBoundingClientRect();
       if(clientX < r.left + r.width/2){target=t;break;}}
-    tabsEl.insertBefore(dragEl, target || tabsEl.querySelector(".actions"));
+    pagesEl.insertBefore(dragEl, target || pagesEl.querySelector(".actions"));
   }
   function onMove(e){
     if(!dragEl)return;
-    if(!dragging){ if(Math.abs(e.clientX-startX)<5)return; dragging=true; tabDragMoved=true;
-      dragEl.classList.add("tab-dragging"); document.body.style.userSelect="none"; }
+    if(!dragging){ if(Math.abs(e.clientX-startX)<5)return; dragging=true; pageDragMoved=true;
+      dragEl.classList.add("page-dragging"); document.body.style.userSelect="none"; }
     reorderTo(e.clientX); e.preventDefault();
   }
   function onUp(){
     document.removeEventListener("pointermove",onMove);
     document.removeEventListener("pointerup",onUp);
-    if(dragEl)dragEl.classList.remove("tab-dragging");
+    if(dragEl)dragEl.classList.remove("page-dragging");
     document.body.style.userSelect="";
-    if(dragging){ saveTabOrder(); setTimeout(()=>{tabDragMoved=false;},0); }  // clear after the click fires
+    if(dragging){ savePageOrder(); setTimeout(()=>{pageDragMoved=false;},0); }  // clear after the click fires
     dragEl=null;dragging=false;
   }
-  tabsEl.querySelectorAll(".tab").forEach(t=>{
+  pagesEl.querySelectorAll(".page").forEach(t=>{
     t.addEventListener("pointerdown",e=>{ if(e.button!==0)return;
       dragEl=t;startX=e.clientX;dragging=false;
       document.addEventListener("pointermove",onMove);
       document.addEventListener("pointerup",onUp);
     });
     // if this turned into a drag, swallow the click so the view doesn't switch
-    t.addEventListener("click",e=>{ if(tabDragMoved){e.stopPropagation();e.preventDefault();} },true);
+    t.addEventListener("click",e=>{ if(pageDragMoved){e.stopPropagation();e.preventDefault();} },true);
   });
 }
-applyTabOrder(); initTabDrag();
+applyPageOrder(); applyPageNames(); initPageDrag();
 // ---- swipe left/right to switch tabs (touch devices) ----
-function switchTabByOffset(dir){
+function switchPageByOffset(dir){
   if(document.querySelector(".overlay.open"))return;        // don't switch while a modal is open
-  const tabs=[...document.querySelectorAll(".tabs .tab")].filter(t=>!t.hidden);
+  const tabs=[...document.querySelectorAll(".pages .page")].filter(t=>!t.hidden);
   let i=tabs.findIndex(t=>t.dataset.view===currentView); if(i<0)return;
   const j=Math.min(tabs.length-1,Math.max(0,i+dir)); if(j===i)return;
   tabs.forEach(x=>x.classList.remove("active")); tabs[j].classList.add("active");
@@ -179,9 +179,9 @@ function switchTabByOffset(dir){
     const dx=p.clientX-sx, dy=p.clientY-sy;
     if(Date.now()-st>=800 || Math.abs(dx)<60 || Math.abs(dx)<=Math.abs(dy)*1.8)return;  // not a horizontal swipe
     // only now (rarely) do the costlier ignore checks
-    if(t.closest&&t.closest("input,textarea,select,button,a,.tabs,.floatwin,.modal,canvas"))return;
+    if(t.closest&&t.closest("input,textarea,select,button,a,.pages,.floatwin,.modal,canvas"))return;
     if(inHScroll(t))return;
-    switchTabByOffset(dx<0?1:-1);   // swipe left → next tab, swipe right → previous
+    switchPageByOffset(dx<0?1:-1);   // swipe left → next tab, swipe right → previous
   },{passive:true});
 })();
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(document.getElementById("newLibOverlay").classList.contains("open")){closeNewLibrary();return;}closeModal();closeSettings();document.getElementById("exportOverlay").classList.remove("open");}});

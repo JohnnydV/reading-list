@@ -7,15 +7,15 @@
 </header>
 
 <main>
-  <div class="tabs">
-    <button class="tab active" data-view="library">Bookshelf</button>
-    <button class="tab" data-view="reading">Currently Reading</button>
-    <button class="tab" data-view="queue">Queue</button>
-    <button class="tab" data-view="dashboard">Dashboard</button>
-    <button class="tab" data-view="model">Model</button>
-    <button class="tab" data-view="highlights">Highlights</button>
-    <button class="tab" data-view="vocab">Vocabulary</button>
-    <button class="tab" data-view="perennial">Perennial Shelf</button>
+  <div class="pages">
+    <button class="page active" data-view="library">Bookshelf</button>
+    <button class="page" data-view="reading">Currently Reading</button>
+    <button class="page" data-view="queue">Queue</button>
+    <button class="page" data-view="dashboard">Dashboard</button>
+    <button class="page" data-view="model">Model</button>
+    <button class="page" data-view="highlights">Highlights</button>
+    <button class="page" data-view="vocab">Vocabulary</button>
+    <button class="page" data-view="perennial">Perennial Shelf</button>
     <div class="actions">
       <button class="btn" id="settingsBtn" title="Settings">⚙ Settings</button>
       <button class="btn" id="connectBtn" title="Choose the library.json file to save changes to automatically.">Connect file</button>
@@ -53,7 +53,7 @@
 
   <section id="dashboard" style="display:none">
     <div id="boardHost">
-    <nav class="dash-pages" id="dashPages" hidden aria-label="Pages"></nav>
+    <nav class="dash-tabs" id="dashTabs" hidden aria-label="Tabs"></nav>
     <div class="dash-toolbar">
       <label for="dashScope" style="text-transform:none;font-weight:600;color:var(--ink)">Show</label>
       <select id="dashScope">
@@ -214,7 +214,7 @@
       </div>
 
       <div class="set-pane" data-spane="features" hidden>
-        <p class="hint" style="margin:0 0 10px">Turn features on or off. The Bookshelf is always on. Turning a feature off hides it but deletes no data.</p>
+        <p class="hint" style="margin:0 0 10px">Turn features on or off, and select a Page's name to rename it. The Bookshelf is always on. Turning a feature off hides it but deletes no data.</p>
         <div id="featureList"></div>
       </div>
 

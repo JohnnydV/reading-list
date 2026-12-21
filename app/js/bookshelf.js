@@ -37,7 +37,7 @@ function render(){
   TITLE_COUNTS={};
   BOOKS.forEach(b=>{const t=normTitle(b.title);if(t)TITLE_COUNTS[t]=(TITLE_COUNTS[t]||0)+1;});
   // view toggle
-  if(!tabOn(currentView))applyFeatures();   // its tab was turned off: back to the Library
+  if(!pageOn(currentView))applyFeatures();   // its tab was turned off: back to the Library
   const v=currentView, isList=(v==="library"||v==="reading");
   document.getElementById("dashboard").style.display=v==="dashboard"?"block":"none";
   document.getElementById("model").style.display=v==="model"?"block":"none";

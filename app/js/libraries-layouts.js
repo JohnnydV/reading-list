@@ -135,7 +135,7 @@ async function saveDefaultLayout(){
 // Put a layout on the library that's open. Settings missing from the layout go back to built-in.
 function applyLayout(L){
   L=jclone(L)||builtInLayout();
-  ["dashboard","model"].forEach(n=>{try{localStorage.removeItem(BOARD_INFO[n].pageKey);}catch(e){}});
+  ["dashboard","model"].forEach(n=>{try{localStorage.removeItem(BOARD_INFO[n].tabKey);}catch(e){}});
   setBoardRoot("dashboard",L.dashboard||defaultDash());setBoardRoot("model",L.modelBoard||defaultModelBoard());
   DASH_CHECKED=null;DASH_EDIT=false;DASH_SEL=null;
   applyFileSettings(L.settings||{});}

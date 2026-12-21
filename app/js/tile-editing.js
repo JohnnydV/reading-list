@@ -174,7 +174,7 @@ function removeTile(id){
   const ws=getDash().widgets,i=ws.findIndex(x=>x.id===id);if(i<0)return;
   const page=getDash(),[gone]=ws.splice(i,1);saveDash();renderDashboard();wpRefresh();
   toastUndo(`Removed “${tileLabel(gone)}”`,()=>{
-    const w=page.widgets;if(w.some(x=>x.id===gone.id))return;setPage(page.id);
+    const w=page.widgets;if(w.some(x=>x.id===gone.id))return;setTab(page.id);
     w.splice(Math.min(i,w.length),0,gone);saveDash();renderDashboard();wpRefresh();toast("Tile restored");});
 }
 let undoT=null;
@@ -365,7 +365,7 @@ function wpRefreshList(k,focusV,dir){
     if(added){toast(`Added “${tileLabel(d)}”`);flashTile(d.id);}else if(DASH_EDIT)focusSel(false);
   };
   const reset=n=>{setBoardRoot(n,n==="model"?defaultModelBoard():defaultDash());
-    try{localStorage.removeItem(BOARD_INFO[n].pageKey);}catch(e){}if(n===BOARD){DASH_CHECKED=null;dashRoot();}saveDash();
+    try{localStorage.removeItem(BOARD_INFO[n].tabKey);}catch(e){}if(n===BOARD){DASH_CHECKED=null;dashRoot();}saveDash();
     if(currentView===n)renderDashboard();toast(`${BOARD_INFO[n].name} reset to the default tiles`);};
   document.getElementById("dashResetBtn").onclick=()=>reset("dashboard");
   document.getElementById("modelResetBtn").onclick=()=>reset("model");
