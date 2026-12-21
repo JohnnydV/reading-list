@@ -21,6 +21,7 @@ function colToggle(table,key){
   [...table.rows].forEach(r=>{if(r.cells.length!==ths.length)return;   // skip rows that span columns
     [...r.cells].forEach((c,i)=>c.classList.toggle("colhid",off.has(i)));});
   const shown=ths.filter((th,i)=>!off.has(i));ths.forEach(th=>th.classList.toggle("collast",th===shown[shown.length-1]));   // room for the ⋮ button
+  if(table.closest("#tablewrap")){fitColumns(table);return;}   // Bookshelf: the toolbar's Columns button opens the menu
   // The button sits outside the scrolling box (.tablewrap), in a wrapper, so it stays put when the table scrolls sideways.
   const box=table.closest(".tablewrap")||table.parentElement;
   let host=box.parentElement;
@@ -34,16 +35,36 @@ function colToggle(table,key){
     host.appendChild(b);}
   b.dataset.colkey=key;
 }
+// Bookshelf: when the shown columns don't fit the window, hide the least important ones (marked .colfit)
+// until they do. They come back when there's room. The Columns menu says which are hidden to fit.
+const COL_FIT_ORDER=["highlights","times","days","words","region","country","published","tags","gender","year","pages","status","genre"];
+function fitColumns(table){
+  const wrap=table.closest("#tablewrap");if(!wrap||!wrap.offsetParent)return;   // not on screen: fit when shown
+  const ths=[...table.tHead.rows[0].cells],keys=libColumns().map(c=>c.k);
+  const set=(i,on)=>[...table.rows].forEach(r=>{if(r.cells.length===ths.length)r.cells[i].classList.toggle("colfit",on);});
+  ths.forEach((th,i)=>{if(th.classList.contains("colfit"))set(i,false);});
+  for(const k of COL_FIT_ORDER){
+    if(wrap.scrollWidth<=wrap.clientWidth+1)break;
+    const i=keys.indexOf(k);if(i<0||!ths[i]||ths[i].classList.contains("colhid")||getComputedStyle(ths[i]).display==="none")continue;
+    set(i,true);}
+}
+let FIT_T=0;
+window.addEventListener("resize",()=>{cancelAnimationFrame(FIT_T);FIT_T=requestAnimationFrame(()=>{const t=document.querySelector("#tablewrap table");if(t)fitColumns(t);});});
+document.getElementById("colsBtn").onclick=e=>{const b=e.currentTarget;e.stopPropagation();
+  if(COL_MENU&&COL_MENU.btn===b){closeColMenu();return;}
+  openColMenu(document.querySelector("#tablewrap table"),currentView,b);};
 let COL_MENU=null;
 function closeColMenu(){if(!COL_MENU)return;COL_MENU.el.remove();
   document.removeEventListener("mousedown",COL_MENU.out,true);document.removeEventListener("keydown",COL_MENU.esc,true);COL_MENU=null;}
 function openColMenu(table,key,btn){
   closeColMenu();
-  const opts=colHeads(table).filter((th,i)=>!colLocked(th,i)).map(th=>th.dataset.col);
+  const heads=colHeads(table).filter((th,i)=>!colLocked(th,i)),opts=heads.map(th=>th.dataset.col);
+  const fit=new Set(heads.filter(th=>th.classList.contains("colfit")).map(th=>th.dataset.col));
   const hid=hiddenColsFor(key);
   const m=document.createElement("div");m.className="colmenu";
   m.innerHTML=`<div class="colmenu-h">Columns</div>`+
-    opts.map(l=>`<label><input type="checkbox" data-col="${escapeHtml(l)}"${hid.has(l)?"":" checked"}><span>${escapeHtml(l)}</span></label>`).join("")+
+    opts.map(l=>`<label><input type="checkbox" data-col="${escapeHtml(l)}"${hid.has(l)?"":" checked"}><span>${escapeHtml(l)}</span>${fit.has(l)?`<span class="colfit-note" title="Hidden until the window is wider">no room</span>`:""}</label>`).join("")+
+    (fit.size?`<p class="colmenu-hint">“No room”: hidden to fit the window. Hide other columns, or widen the window, to show them.</p>`:"")+
     `<button type="button" class="btn" data-colall>Show all</button>`;
   const save=()=>{const now=new Set([...m.querySelectorAll("input[data-col]")].filter(x=>!x.checked).map(x=>x.dataset.col));
     // keep choices for columns this table isn't showing right now

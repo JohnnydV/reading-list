@@ -2,7 +2,7 @@
 const COLUMNS=[
   {k:"title",label:"Title",cls:"title",get:b=>b.title||"",
     render:b=>escapeHtml(b.title||"")},
-  {k:"author",label:"Author",get:b=>authorLine(b),
+  {k:"author",label:"Author",cls:"author",get:b=>authorLine(b),
     render:b=>{const s=escapeHtml(authorLine(b));return multiAuthor(b)?`<span title="${escapeHtml(authorLine(b,true))}">${s}</span>`:s;}},
   {k:"year",label:"Year",cls:"num hide-m",get:b=>yearOf(b)},
   {k:"genre",label:"Genre",render:b=>{if(!b.genre)return"";const name=b.subgenre||b.genre,col=catColor(name);
