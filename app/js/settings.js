@@ -168,7 +168,7 @@ function openSettings(){
   // always open on the Theme tab
   document.querySelectorAll(".set-tab").forEach((x,i)=>x.classList.toggle("active",i===0));
   document.querySelectorAll(".set-pane").forEach(p=>{p.hidden = p.dataset.spane!=="theme";});
-  renderCatColorList(); renderCatPalette();
+  catSel=null;
   renderLibraries(); renderFeatureSettings(); renderCatEditor();
   document.getElementById("settingsOverlay").classList.add("open");
 }
@@ -176,20 +176,22 @@ function closeSettings(){document.getElementById("settingsOverlay").classList.re
 /* ----- category color picker ----- */
 const CAT_GROUPS=()=>[["Genre",catList("genre")],["Subgenre",catList("subgenre")],
   ["Region",catList("region")],["Gender",catList("gender")]];
-let catSel=null;
+let catSel=null,catSelKind=null;   // the category whose color picker is open
 /* ============ CATEGORY LISTS (Settings › Categories) ============ */
 const CAT_KINDS=[["genre","Genres","New genre"],["subgenre","Subgenres","New subgenre"],["region","Regions of origin","New region"],["gender","Author genders","New gender"]];
 function renderCatEditor(){
   const host=document.getElementById("catEditor");if(!host)return;
   host.innerHTML=CAT_KINDS.map(([k,label,ph])=>`<div class="catgroup"><label class="setlabel">${label}</label>
-    <div class="catchips">${catList(k).map(v=>{const n=catUses(k,v),canX=!n&&!CAT_LOCKED.has(k+":"+v);
-      return `<span class="catchip${canX?"":" nox"}" title="${n?`${n} title${n===1?"":"s"}`:"Not used yet"}">${escapeHtml(v)} <span class="n">${n}</span>`+
+    <div class="catchips">${catList(k).map(v=>{const n=catUses(k,v),canX=!n&&!CAT_LOCKED.has(k+":"+v),sel=catSel===v&&catSelKind===k;
+      return `<span class="catchip${canX?"":" nox"}${sel?" sel":""}">`+
+        `<button type="button" class="catpick" data-pk="${k}" data-pv="${escapeHtml(v)}" aria-expanded="${sel}" title="${n?`${n} title${n===1?"":"s"}`:"Not used yet"} · select to change its color">`+
+        `<span class="sw" style="background:${catColor(v)}"></span>${escapeHtml(v)} <span class="n">${n}</span></button>`+
         (canX?`<button class="catx" data-ck="${k}" data-cv="${escapeHtml(v)}" aria-label="Remove ${escapeHtml(v)}">×</button>`:"")+`</span>`;}).join("")}</div>
+    ${catSelKind===k&&catSel?catPaletteHtml():""}
     <div class="hexrow"><input type="text" data-cadd="${k}" placeholder="${ph}" maxlength="40" style="flex:1"><button class="btn" data-caddbtn="${k}">Add</button></div></div>`).join("");
 }
 async function catChanged(msg){
   await persist();refreshCategoryPickers();render();renderCatEditor();
-  try{renderCatColorList();}catch(e){}
   if(msg)toast(msg);}
 async function addCategory(k,v){
   v=(v||"").replace(/\s+/g," ").trim().slice(0,40);if(!v)return;
@@ -206,9 +208,17 @@ async function removeCategory(k,v){
   const host=document.getElementById("catEditor");if(!host)return;
   host.addEventListener("click",e=>{
     const x=e.target.closest(".catx");if(x){removeCategory(x.dataset.ck,x.dataset.cv);return;}
+    const pk=e.target.closest(".catpick");if(pk){const same=catSel===pk.dataset.pv&&catSelKind===pk.dataset.pk;
+      catSel=same?null:pk.dataset.pv;catSelKind=same?null:pk.dataset.pk;renderCatEditor();return;}
+    const sw=e.target.closest(".swatch[data-set]");if(sw){setCatColor(sw.dataset.set);return;}
+    if(e.target.id==="catUseDefault"){clearCatColor();return;}
+    if(e.target.id==="catPaletteClose"){catSel=catSelKind=null;renderCatEditor();return;}
+    if(e.target.id==="catHexApply"){const v=document.getElementById("catHex").value.trim();
+      if(/^#?[0-9a-fA-F]{6}$/.test(v))setCatColor(v[0]==="#"?v:"#"+v);else toast("Enter a 6-digit hex, e.g. #a6e3a1");return;}
     const a=e.target.closest("[data-caddbtn]");if(a){const inp=host.querySelector(`[data-cadd="${a.dataset.caddbtn}"]`);addCategory(a.dataset.caddbtn,inp&&inp.value);}});
   host.addEventListener("keydown",e=>{const inp=e.target.closest("[data-cadd]");
     if(inp&&e.key==="Enter"){e.preventDefault();addCategory(inp.dataset.cadd,inp.value);}});
+  host.addEventListener("change",e=>{if(e.target.id==="catNative")setCatColor(e.target.value);});   // change, not input: the picker stays open while dragging
 })();
 // Perennial titles: highlight yellow (default), theme accent or none; text standard (default) or bold. Saved per library.
 function perennialStyle(){const p=LIB_SET.perennialStyle||{};return {highlight:p.highlight||"yellow",bold:!!p.bold};}
@@ -219,20 +229,13 @@ function applyPerennialStyle(){const p=perennialStyle(),c=document.documentEleme
 function setPerennialStyle(){const h=document.getElementById("perenHl").value,b=document.getElementById("perenText").value==="bold";
   const p={};if(h!=="yellow")p.highlight=h;if(b)p.bold=true;
   setLibSet("perennialStyle",Object.keys(p).length?p:null);applyPerennialStyle();saveDash();}
-function renderCatColorList(){
-  const chip=name=>`<button class="catchip ${catSel===name?'sel':''}" data-cat="${name}">
-       <span class="sw" style="background:${catColor(name)}"></span>${escapeHtml(name)}</button>`;
-  document.getElementById("catColorList").innerHTML=CAT_GROUPS().map(([label,names])=>
-    `<div class="catgroup"><div class="catgroup-label">${label}</div><div class="catgroup-chips">${names.map(chip).join("")}</div></div>`).join("");
-}
-function renderCatPalette(){
-  const host=document.getElementById("catPalette");
-  if(!catSel){host.style.display="none";return;}
+// The color picker shown under a category list when one of its entries is selected (Settings › Categories).
+function catPaletteHtml(){
   const cur=catColor(catSel), ov=getCatColors()[catSel];
-  host.style.display="block";
-  host.innerHTML=`
+  return `<div class="catpalette">
     <div class="pphead">Color for “${escapeHtml(catSel)}”
-      <button class="btn ghost" id="catUseDefault" style="padding:2px 7px;float:right">Use default</button></div>
+      <span style="float:right"><button class="btn ghost" id="catUseDefault" style="padding:2px 7px">Use default</button>
+      <button class="btn ghost" id="catPaletteClose" style="padding:2px 7px">Done</button></span></div>
     <div class="pplabel">Catppuccin (follows the theme)</div>
     <div class="swrow">${CPP_SWATCHES.map(n=>`<button class="swatch ${ov==='cat:'+n?'active':''}" title="${n}" data-set="cat:${n}" style="background:${cssVar('--'+n)}"></button>`).join("")}</div>
     <div class="pplabel">More colors</div>
@@ -241,16 +244,16 @@ function renderCatPalette(){
       <input type="color" class="nativecol" id="catNative" value="${/^#/.test(cur)?cur:'#888888'}" title="Custom color">
       <input type="text" id="catHex" placeholder="#rrggbb" value="${/^#/.test(cur)?cur:''}">
       <button class="btn" id="catHexApply">Apply hex</button>
-    </div>`;
+    </div></div>`;
 }
 function setCatColor(value){
   if(!catSel)return;
   const m=getCatColors(); m[catSel]=value; saveCatColors(m);
-  renderCatColorList(); renderCatPalette(); render();
+  renderCatEditor(); render();
 }
 function clearCatColor(){
   if(!catSel)return;
   const m=getCatColors(); delete m[catSel]; saveCatColors(m);
-  renderCatColorList(); renderCatPalette(); render();
+  renderCatEditor(); render();
 }
 

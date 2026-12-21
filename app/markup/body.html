@@ -199,7 +199,6 @@
         <button class="set-tab" data-spane="layout">Layout</button>
         <button class="set-tab" data-spane="libraries">Library</button>
         <button class="set-tab" data-spane="cats">Categories</button>
-        <button class="set-tab" data-spane="colors">Colors</button>
       </div>
 
       <div class="set-pane" data-spane="theme">
@@ -209,6 +208,14 @@
           <label>Light mode<select id="themeLightSel" class="setselect"></select></label>
           <label>Dark mode<select id="themeDarkSel" class="setselect"></select></label>
           <p class="hint" style="margin:0">Follows the system's light or dark mode.</p>
+        </div>
+        <label class="setlabel" style="margin-top:18px">Perennial titles</label>
+        <p class="hint" style="margin:0 0 10px">How Perennial titles stand out in the Bookshelf and Perennial Shelf tables.</p>
+        <div class="themesys">
+          <label>Highlight<select id="perenHl" class="setselect">
+            <option value="yellow">Yellow</option><option value="accent">Theme accent</option><option value="none">None</option></select></label>
+          <label>Text<select id="perenText" class="setselect">
+            <option value="standard">Standard</option><option value="bold">Bold</option></select></label>
         </div>
       </div>
 
@@ -274,27 +281,11 @@
       </div>
 
       <div class="set-pane" data-spane="cats" hidden>
-        <p class="hint" style="margin:0 0 12px">The choices offered when adding or editing a title. Charts, filters and colors follow these lists. Each library keeps its own lists, and a new library starts with the current ones. An entry can be removed when no title uses it. The word-count model doesn't use categories.</p>
+        <p class="hint" style="margin:0 0 12px">The choices offered when adding or editing a title. Select an entry to change its color, used in all charts and on the Bookshelf. Each library keeps its own lists and colors, and a new library starts with the current ones. An entry can be removed when no title uses it.</p>
         <div id="catEditor"></div>
+        <button class="btn ghost" id="catColorReset">Reset all colors</button>
       </div>
 
-      <div class="set-pane" data-spane="colors" hidden>
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-          <label class="setlabel" style="margin:0">Category colors</label>
-          <button class="btn ghost" id="catColorReset" style="margin-left:auto;padding:4px 8px">Reset all</button>
-        </div>
-        <p class="hint" style="margin:0 0 10px">Select a category, then a color. Colors are used in all charts and on the Bookshelf.</p>
-        <div id="catColorList" class="catcolor-list"></div>
-        <div id="catPalette" class="catpalette" style="display:none"></div>
-        <label class="setlabel" style="margin-top:18px">Perennial titles</label>
-        <p class="hint" style="margin:0 0 10px">How Perennial titles stand out in the Bookshelf and Perennial Shelf tables.</p>
-        <div class="themesys">
-          <label>Highlight<select id="perenHl" class="setselect">
-            <option value="yellow">Yellow</option><option value="accent">Theme accent</option><option value="none">None</option></select></label>
-          <label>Text<select id="perenText" class="setselect">
-            <option value="standard">Standard</option><option value="bold">Bold</option></select></label>
-        </div>
-      </div>
     </div>
     <footer>
       <button class="btn primary" id="settingsDone">Done</button>

@@ -571,6 +571,7 @@ label{font-size:13px;color:var(--muted);font-weight:600}
 .pnote-del:hover{color:var(--red)}
 .pnote-del.sure{font-size:12px;color:var(--base);background:var(--red);font-weight:600}
 .pnote-text a{color:var(--blue);word-break:break-all}
+.themesys[hidden]{display:none}
 .themesys{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:12px}
 .themesys label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
 .themesys .hint{grid-column:1/-1}
@@ -643,7 +644,7 @@ td,.ytable td{font-size:14px;font-weight:300}
 .wq-acts [data-hlnext]:hover{background:var(--ink);border-color:var(--ink)}
 .wq-acts .hl-fav{margin:0 0 0 auto}
 
-/* Perennial titles set to Bold (Settings › Colors); after the design pass so it wins over td weight 300 */
+/* Perennial titles set to Bold (Settings › Theme); after the design pass so it wins over td weight 300 */
 .peren-bold tr.perennial-row td{font-weight:600}
 .peren-bold tr.perennial-row td.title{font-weight:800}
 
@@ -677,3 +678,11 @@ td,.ytable td{font-size:14px;font-weight:300}
 #tablewrap td.title{white-space:normal;min-width:clamp(130px,20vw,230px)}
 #tablewrap td.author{white-space:normal;min-width:clamp(100px,12vw,150px)}
 #tablewrap.more-right{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),rgba(0,0,0,.25));mask-image:linear-gradient(to right,#000 calc(100% - 36px),rgba(0,0,0,.25))}
+/* Settings › Categories: each entry shows its color; select it to open the color picker */
+.catchip{padding-left:4px}
+.catchip .catpick{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;padding:0 2px 0 4px;cursor:pointer;border-radius:10px}
+.catchip .catpick:hover{color:var(--accent)}
+.catchip .sw{width:12px;height:12px;border-radius:50%;border:1px solid rgba(128,128,128,.4);flex:none}
+.catchip.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.catgroup .catpalette{margin-top:10px}
+#catColorReset{margin-top:2px}

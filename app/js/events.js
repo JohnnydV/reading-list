@@ -220,20 +220,9 @@ document.getElementById("settingsBtn").onclick=openSettings;
 document.getElementById("settingsClose").onclick=closeSettings;
 document.getElementById("settingsDone").onclick=closeSettings;
 document.getElementById("settingsOverlay").onclick=e=>{if(e.target.id==="settingsOverlay")closeSettings();};
-// category color picker
-document.getElementById("catColorList").addEventListener("click",e=>{
-  const chip=e.target.closest(".catchip");if(!chip)return;
-  catSel=(catSel===chip.dataset.cat)?null:chip.dataset.cat;
-  renderCatColorList();renderCatPalette();});
-document.getElementById("catPalette").addEventListener("click",e=>{
-  const sw=e.target.closest(".swatch[data-set]");
-  if(sw){setCatColor(sw.dataset.set);return;}
-  if(e.target.id==="catUseDefault"){clearCatColor();return;}
-  if(e.target.id==="catHexApply"){const v=document.getElementById("catHex").value.trim();
-    if(/^#?[0-9a-fA-F]{6}$/.test(v))setCatColor(v[0]==="#"?v:"#"+v);else toast("Enter a 6-digit hex, e.g. #a6e3a1");}});
-document.getElementById("catPalette").addEventListener("input",e=>{if(e.target.id==="catNative")setCatColor(e.target.value);});
-document.getElementById("catColorReset").onclick=()=>{saveCatColors({});catSel=null;
-  renderCatColorList();renderCatPalette();render();toast("Category colors reset");};
+// Settings › Categories: reset every category color
+document.getElementById("catColorReset").onclick=()=>{saveCatColors({});catSel=catSelKind=null;
+  renderCatEditor();render();toast("Category colors reset");};
 // settings tabs
 document.querySelectorAll(".set-tab").forEach(t=>t.onclick=()=>{
   const pane=t.dataset.spane;
