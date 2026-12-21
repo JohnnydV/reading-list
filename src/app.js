@@ -46,6 +46,8 @@ let HL_SELECTED=null;         // Highlights view: selected title key (null = all
 let FAV=[];                   // durable favorite archive: [{sig,title,author,text,type,location,page,added,source,favedAt}] — survives Kindle re-imports & overwrites
 let SUPPRESSED=[];            // hlSig() signatures of highlights the user removed as duplicates — skipped on future Kindle imports
 let VOCAB_SELECTED=null;      // Vocabulary view: selected title key (null = all)
+let NOTES=[];                 // book notes: [{id,key,title,author,text,added}], keyed by title like highlights
+let EXTRA={};                 // top-level keys this version doesn't know, written back unchanged
 let QUEUE=[];                 // reading list: books to read next (not in the library until started)
 let ALIASES={};               // Kindle title → library title (normalized key → title), for books Kindle names differently
 let DEFS={};                  // cached word definitions {wordLower:{ok,def,pos}} — persisted so they're offline after first fetch
@@ -86,6 +88,9 @@ function loadData(text){const o=JSON.parse(text);
   FAV=(o&&!Array.isArray(o)&&Array.isArray(o.favorites))?o.favorites:[];
   SUPPRESSED=(o&&!Array.isArray(o)&&Array.isArray(o.suppressed))?o.suppressed:[];
   QUEUE=(o&&!Array.isArray(o)&&Array.isArray(o.queue))?o.queue:[];
+  NOTES=(o&&!Array.isArray(o)&&Array.isArray(o.bookNotes))?o.bookNotes:[];
+  EXTRA={};if(o&&!Array.isArray(o))Object.keys(o).forEach(k=>{if(!LIB_KEYS.has(k))EXTRA[k]=o[k];});
+  migrateReadingNotes();
   ALIASES=(o&&!Array.isArray(o)&&o.titleAliases&&typeof o.titleAliases==="object")?o.titleAliases:{};
   DEFS=(o&&!Array.isArray(o)&&o.definitions&&typeof o.definitions==="object")?o.definitions:{};
   if(o&&!Array.isArray(o)&&o.dashboard&&(Array.isArray(o.dashboard.pages)||Array.isArray(o.dashboard.widgets)))setBoardRoot("dashboard",o.dashboard);
@@ -97,6 +102,14 @@ function loadData(text){const o=JSON.parse(text);
   const favSigs=new Set(FAV.map(f=>f.sig));
   HL.forEach(h=>{ h.fav=favSigs.has(hlSig(h)); });
   return BOOKS;}
+// Older files kept one note per reading (book.notes). Each becomes its own note in the list.
+function migrateReadingNotes(){
+  BOOKS.forEach(b=>{if(!("notes" in b))return;
+    const t=typeof b.notes==="string"?b.notes.trim():"";
+    if(t&&!NOTES.some(n=>n.key===hlKey(b)&&n.text===t))
+      NOTES.push({id:genId(),key:hlKey(b),title:b.title,author:authorName(b),text:t,added:b.dateFinished||b.dateStarted||null});
+    delete b.notes;});
+}
 function fmtUpdated(ts){
   if(!ts)return"";
   const d=new Date(ts); if(isNaN(d))return"";
@@ -160,10 +173,12 @@ async function loadFromFile(){
   const f=await fileHandle.getFile();const t=await f.text();
   loadData(t);setStatus("live");
 }
-function serialize(){return JSON.stringify({schemaVersion:1,name:LIB_NAME||undefined,
+const LIB_KEYS=new Set(["schemaVersion","name","updatedAt","exportedAt","books","highlights","highlightsUpdated","bookNotes","favorites",
+  "suppressed","titleAliases","queue","definitions","dashboard","modelBoard","settings"]);
+function serialize(){return JSON.stringify({...EXTRA,schemaVersion:1,name:LIB_NAME||undefined,
   updatedAt:LIB_UPDATED||new Date().toISOString(),    // when data last changed (round-trips; not bumped by save/import alone)
   exportedAt:new Date().toISOString(),                // when this file was written (save/export time)
-  books:BOOKS,highlights:HL,highlightsUpdated:HL_UPDATED,favorites:FAV,suppressed:SUPPRESSED,titleAliases:ALIASES,queue:QUEUE,definitions:DEFS,
+  books:BOOKS,highlights:HL,highlightsUpdated:HL_UPDATED,bookNotes:NOTES,favorites:FAV,suppressed:SUPPRESSED,titleAliases:ALIASES,queue:QUEUE,definitions:DEFS,
   dashboard:boardRoot("dashboard")||undefined,modelBoard:boardRoot("model")||undefined,
   settings:fileSettings()},null,2);}
 // Tab order and category colors travel with library.json (so the iPad gets the Mac's), and are cached
@@ -535,7 +550,11 @@ function moveHighlightsToTitle(oldKey,newTitle){
   Object.keys(ALIASES).forEach(k=>{if(normTitle(ALIASES[k])===oldKey)ALIASES[k]=newTitle;});
   oldTitles.add(oldKey); oldTitles.forEach(t=>{if(t&&t!==newKey)ALIASES[t]=newTitle;});
   delete ALIASES[newKey];
+  NOTES.forEach(n=>{if(n.key===oldKey){n.key=newKey;n.title=newTitle;}});   // notes follow the title too
 }
+function notesFor(b){const k=hlKey(b);return NOTES.filter(n=>n.key===k);}
+function addNote(b,text,added){const t=String(text||"").trim();if(!t)return null;
+  const n={id:genId(),key:hlKey(b),title:b.title,author:authorName(b),text:t,added:added||todayStr()};NOTES.push(n);return n;}
 // Star/unstar a highlight. Favorites are mirrored into the durable FAV archive (keyed by content
 // signature) so they survive Kindle re-imports and library overwrites.
 function toggleFav(id){
@@ -826,7 +845,7 @@ function applyFilters(arr){
   return arr.filter(b=>{
     if(currentView==="reading" && ((b.completed!==false && b.dateFinished) || b.abandoned))return false;
     if(tagOnly!=null){if(tagOnly&&!tags(b).includes(tagOnly))return false;}
-    else if(words.length){const hay=[b.title,b.subtitle,b.authorFirst,b.authorLast,b.genre,b.subgenre,b.country,b.region,b.published,yearOf(b),b.notes,...tags(b)]
+    else if(words.length){const hay=[b.title,b.subtitle,b.authorFirst,b.authorLast,b.genre,b.subgenre,b.country,b.region,b.published,yearOf(b),...notesFor(b).map(n=>n.text),...tags(b)]
         .filter(x=>x!=null&&x!=="").join(" ").normalize("NFC").toLowerCase();
       if(!words.every(w=>hay.includes(w.normalize("NFC"))))return false;}
     if(y&&String(yearOf(b))!==y)return false;
@@ -1006,7 +1025,7 @@ document.getElementById("fCountry").addEventListener("change",e=>{
 
 function saveBook(){
   if(QUEUE_FORM){saveQueueItem();return;}
-  const rec=readForm();
+  const rec=readForm();delete rec.notes;   // book notes live in the profile's notes list
   rec.id=editing?editing.id:nextId();
   if(!rec.title){toast("Please enter a title");return;}
   rec.completed = !!rec.dateFinished && !rec.abandoned;

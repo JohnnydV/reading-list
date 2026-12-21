@@ -2,7 +2,7 @@
    One window per book (all readings of the same title + author together): dates, size, pace, author,
    highlights and notes. "Edit details" changes book-level fields on every reading at once;
    "Edit a reading…" opens the full editor for one reading (dates, abandoned, notes). */
-const PROF={key:null,list:[],idx:0,hl:0,favOnly:false,editing:false,pushed:false,noteEdit:null,tagFocus:false};
+const PROF={key:null,list:[],idx:0,hl:0,favOnly:false,editing:false,pushed:false,noteEdit:null,noteDel:null,tagFocus:false};   // noteEdit: a note's id, "new", or null
 
 function readingsOfKey(key){return BOOKS.filter(b=>bookKey(b)===key);}
 // The reading whose details represent the book: the most recent one.
@@ -32,7 +32,7 @@ function openProfile(book,list){
   }
 }
 function showProfileFor(book){
-  commitNoteEdit();commitTagInput(false);PROF.key=bookKey(book);PROF.hl=0;PROF.editing=false;
+  commitNoteEdit();commitTagInput(false);PROF.noteDel=null;PROF.key=bookKey(book);PROF.hl=0;PROF.editing=false;
   renderProfile();
   const b=document.getElementById("profBody");if(b)b.scrollTop=0;
 }
@@ -51,7 +51,8 @@ function stepProfile(d){
 }
 
 function renderProfile(){
-  const draftEl=PROF.noteEdit!=null&&document.getElementById("profNoteText"), draft=draftEl?draftEl.value:null;   // keep typed text across re-renders
+  const draftEl=PROF.noteEdit!=null&&document.getElementById("profNoteText"),
+    draft=draftEl&&draftEl.dataset.for===String(PROF.noteEdit)?draftEl.value:null;   // keep typed text across re-renders (same note only)
   const rs=readingsOfKey(PROF.key);
   if(!rs.length){closeProfile();return;}           // e.g. the book was deleted
   const b=profileBook(rs), el=document.getElementById("profileOverlay");
@@ -127,15 +128,16 @@ function renderProfile(){
     vocab.slice(0,12).map(v=>`<span class="tag" title="${escapeHtml(stripTags(defText(v.word)))}">${escapeHtml(v.word)}</span>`).join("")+
     (vocab.length>12?`<span class="muted">+${vocab.length-12} more</span>`:"")+`</div></div>`:"";
 
-  // notes, one per reading, edited in place
-  const when=r=>r.dateFinished?fmtDate(r.dateFinished):r.dateStarted?"Started "+fmtDate(r.dateStarted):"Undated reading";
-  const multi=rs.length>1, byDate=rs.slice().sort((a,b)=>String(a.dateFinished||a.dateStarted||"").localeCompare(String(b.dateFinished||b.dateStarted||"")));
-  const noteRow=r=>{const txt=String(r.notes||"").trim(), lab=multi?`<div class="muted">${escapeHtml(when(r))}</div>`:"";
-    if(PROF.noteEdit===r.id)return `<div class="pnote editing">${lab}<textarea id="profNoteText" rows="4" placeholder="Your thoughts on this book…">${escapeHtml(draft??txt)}</textarea>`+
+  // notes: separate entries, oldest first, each edited in place
+  const notes=notesFor(b).slice().sort((x,y)=>String(x.added||"").localeCompare(String(y.added||"")));
+  const editor=(id,txt)=>`<div class="pnote editing"><textarea id="profNoteText" data-for="${escapeHtml(String(id))}" rows="4" placeholder="A thought, a quote, a link…">${escapeHtml(draft??txt)}</textarea>`+
       `<div class="pnote-act"><span class="muted">⌘↩ to save</span><span style="flex:1"></span><button class="btn" data-notecancel>Cancel</button><button class="btn primary" data-notesave>Save</button></div></div>`;
-    if(txt)return `<div class="pnote clickable" data-note="${r.id}" title="Click to edit">${lab}${escapeHtml(txt)}</div>`;
-    return `<button class="pnote-add" data-note="${r.id}">＋ Add a note${multi?` for ${escapeHtml(when(r))}`:""}</button>`;};
-  const notesSec=`<div class="psec"><h4>Notes</h4>${byDate.map(noteRow).join("")}</div>`;
+  const noteRow=n=>PROF.noteEdit===n.id?editor(n.id,n.text):
+    `<div class="pnote clickable" data-note="${escapeHtml(n.id)}" title="Click to edit"><div class="pnote-text">${queueNotes(n.text)}</div>`+
+    `<div class="pnote-meta">${n.added?escapeHtml(fmtDate(n.added)):""}<button class="pnote-del${PROF.noteDel===n.id?" sure":""}" data-notedel="${escapeHtml(n.id)}"`+
+      ` title="Delete this note" aria-label="Delete this note">${PROF.noteDel===n.id?"Delete?":"×"}</button></div></div>`;
+  const notesSec=`<div class="psec"><h4>Notes${notes.length?` <span class="muted">${notes.length}</span>`:""}</h4>${notes.map(noteRow).join("")}`+
+    (PROF.noteEdit==="new"?editor("new",""):`<button class="pnote-add" data-note="new">＋ Add a note</button>`)+`</div>`;
 
   const tagsSec=`<div class="psec"><h4>Tags</h4><div class="ptags">`+
     bookTags(b).map(t=>`<span class="ptag"><button class="ptag-go" data-tagsearch="${escapeHtml(t)}" title="Show books tagged ${escapeHtml(t)}">${escapeHtml(t)}</button>`+
@@ -160,7 +162,13 @@ function renderProfile(){
   q("profEdit").onclick=()=>{commitNoteEdit();PROF.editing=true;renderProfile();};
   q("profDone").onclick=()=>closeProfile();
   q("profEditReading").onclick=e=>{let at=e.currentTarget;if(PROF.noteEdit!=null){commitNoteEdit();keepScroll(renderProfile);at=q("profEditReading");}editReadingFromProfile(rs,at);};
-  document.querySelectorAll("#profBody [data-note]").forEach(x=>x.onclick=()=>{commitNoteEdit();PROF.noteEdit=+x.dataset.note;keepScroll(renderProfile);});
+  document.querySelectorAll("#profBody [data-note]").forEach(x=>x.onclick=e=>{
+    if(e.target.closest("a,[data-notedel]"))return;   // a link opens; × deletes
+    commitNoteEdit();PROF.noteEdit=x.dataset.note;PROF.noteDel=null;keepScroll(renderProfile);});
+  document.querySelectorAll("#profBody [data-notedel]").forEach(x=>x.onclick=e=>{e.stopPropagation();
+    const id=x.dataset.notedel;
+    if(PROF.noteDel!==id){PROF.noteDel=id;keepScroll(renderProfile);return;}   // first click asks, second deletes
+    PROF.noteDel=null;NOTES=NOTES.filter(n=>n.id!==id);touchData();persist();render();keepScroll(renderProfile);toast("Note deleted");});
   wireTagInput(b);
   const ta=q("profNoteText");
   if(ta){ta.focus({preventScroll:true});ta.setSelectionRange(ta.value.length,ta.value.length);
@@ -175,10 +183,12 @@ function keepScroll(fn){const body=document.getElementById("profBody"),y=body.sc
 function commitNoteEdit(){
   if(PROF.noteEdit==null)return;
   const id=PROF.noteEdit,ta=document.getElementById("profNoteText"); PROF.noteEdit=null;
-  const r=BOOKS.find(b=>b.id===id); if(!r||!ta)return;
-  const v=ta.value.trim()||null;
-  if((r.notes||null)===v)return;
-  r.notes=v; touchData();persist();render();
+  if(!ta)return;
+  const v=ta.value.trim();
+  if(id==="new"){const rs=readingsOfKey(PROF.key);if(!v||!rs.length)return;addNote(profileBook(rs),v);}
+  else{const n=NOTES.find(x=>x.id===id);if(!n||n.text===v)return;
+    if(v)n.text=v;else NOTES=NOTES.filter(x=>x!==n);}   // emptying a note deletes it
+  touchData();persist();render();
 }
 // The book a highlight belongs to (same matching as highlightsFor).
 function bookForHighlightKey(k){
@@ -272,6 +282,7 @@ function toggleProfilePerennial(){
     if(!ov.classList.contains("open"))return;
     if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();
       if(PROF.noteEdit!=null){PROF.noteEdit=null;keepScroll(renderProfile);return;}
+      if(PROF.noteDel!=null){PROF.noteDel=null;keepScroll(renderProfile);return;}
       if(e.target.id==="profTagInput"&&e.target.value){e.target.value="";updateTagHint(e.target);return;}
       if(PROF.editing){PROF.editing=false;renderProfile();}else closeProfile();return;}
     if(PROF.editing||(e.target.closest&&e.target.closest("input,textarea,select")))return;

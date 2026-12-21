@@ -50,7 +50,8 @@ function startFromQueue(id){
   const it=QUEUE.find(x=>x.id===id); if(!it)return;
   const rec={id:nextId(),year:new Date().getFullYear(),dateStarted:todayStr(),dateFinished:null,completed:false,
     abandoned:false,days:null,wordsActual:null};
-  QUEUE_KEYS.forEach(k=>{rec[k]=it[k]??null;});
+  QUEUE_KEYS.forEach(k=>{if(k!=="notes")rec[k]=it[k]??null;});
+  if(it.notes)addNote(rec,it.notes);   // its reading-list note becomes the book's first note
   rec.perennial=BOOKS.some(b=>bookKey(b)===bookKey(rec)&&b.perennial);   // perennial belongs to the book
   BOOKS.push(rec); QUEUE=QUEUE.filter(x=>x!==it);
   touchData();persist();render();
@@ -101,8 +102,8 @@ function renderQueue(){
 }
 document.getElementById("queueAddBtn").onclick=()=>openQueueForm(null);
 // The Mac app's window can't open web pages, so there a note's link is copied instead.
-document.getElementById("queueBody").addEventListener("click",e=>{
-  const a=e.target.closest(".qnotes a");if(!a||!window.__TAURI__)return;
+document.addEventListener("click",e=>{
+  const a=e.target.closest(".qnotes a,.pnote-text a");if(!a||!window.__TAURI__)return;
   e.preventDefault();
   const url=a.getAttribute("href"),done=()=>toast("Link copied. Paste it in your browser");
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>toast(url));else toast(url);

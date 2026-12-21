@@ -626,6 +626,12 @@ label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase
 .ptag-hint{font-size:12px;min-height:16px;margin-top:4px}
 .ptag-hint kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
 .wq-acts .hl-fav{margin:0 4px 0 0;font-size:18px}
+#editModal:not(.queue-form) .queue-only{display:none}
+.pnote-meta{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11.5px;color:var(--muted);white-space:normal}
+.pnote-del{margin-left:auto;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;line-height:1;padding:1px 5px;border-radius:5px;cursor:pointer}
+.pnote-del:hover{color:var(--red)}
+.pnote-del.sure{font-size:12px;color:var(--base);background:var(--red);font-weight:600}
+.pnote-text a{color:var(--blue);word-break:break-all}
 </style>
 </head>
 <body>
@@ -786,7 +792,7 @@ label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase
             <label class="chk"><input type="checkbox" id="fPerennial"> ★ Perennial <span class="muted">(favorite to reread)</span></label>
             <label class="chk"><input type="checkbox" id="fAbandoned"> Abandoned <span class="muted">(didn't finish)</span></label>
           </div></div>
-        <div class="field full"><label>Notes</label><textarea id="fNotes" rows="2"></textarea></div>
+        <div class="field full queue-only"><label>Notes</label><textarea id="fNotes" rows="2"></textarea></div>
         <div class="field full" id="hlSection">
           <label>Highlights (<span id="hlCount">0</span>)
             <span style="float:right;display:inline-flex;gap:4px">
@@ -1021,6 +1027,8 @@ let HL_SELECTED=null;         // Highlights view: selected title key (null = all
 let FAV=[];                   // durable favorite archive: [{sig,title,author,text,type,location,page,added,source,favedAt}] — survives Kindle re-imports & overwrites
 let SUPPRESSED=[];            // hlSig() signatures of highlights the user removed as duplicates — skipped on future Kindle imports
 let VOCAB_SELECTED=null;      // Vocabulary view: selected title key (null = all)
+let NOTES=[];                 // book notes: [{id,key,title,author,text,added}], keyed by title like highlights
+let EXTRA={};                 // top-level keys this version doesn't know, written back unchanged
 let QUEUE=[];                 // reading list: books to read next (not in the library until started)
 let ALIASES={};               // Kindle title → library title (normalized key → title), for books Kindle names differently
 let DEFS={};                  // cached word definitions {wordLower:{ok,def,pos}} — persisted so they're offline after first fetch
@@ -1061,6 +1069,9 @@ function loadData(text){const o=JSON.parse(text);
   FAV=(o&&!Array.isArray(o)&&Array.isArray(o.favorites))?o.favorites:[];
   SUPPRESSED=(o&&!Array.isArray(o)&&Array.isArray(o.suppressed))?o.suppressed:[];
   QUEUE=(o&&!Array.isArray(o)&&Array.isArray(o.queue))?o.queue:[];
+  NOTES=(o&&!Array.isArray(o)&&Array.isArray(o.bookNotes))?o.bookNotes:[];
+  EXTRA={};if(o&&!Array.isArray(o))Object.keys(o).forEach(k=>{if(!LIB_KEYS.has(k))EXTRA[k]=o[k];});
+  migrateReadingNotes();
   ALIASES=(o&&!Array.isArray(o)&&o.titleAliases&&typeof o.titleAliases==="object")?o.titleAliases:{};
   DEFS=(o&&!Array.isArray(o)&&o.definitions&&typeof o.definitions==="object")?o.definitions:{};
   if(o&&!Array.isArray(o)&&o.dashboard&&(Array.isArray(o.dashboard.pages)||Array.isArray(o.dashboard.widgets)))setBoardRoot("dashboard",o.dashboard);
@@ -1072,6 +1083,14 @@ function loadData(text){const o=JSON.parse(text);
   const favSigs=new Set(FAV.map(f=>f.sig));
   HL.forEach(h=>{ h.fav=favSigs.has(hlSig(h)); });
   return BOOKS;}
+// Older files kept one note per reading (book.notes). Each becomes its own note in the list.
+function migrateReadingNotes(){
+  BOOKS.forEach(b=>{if(!("notes" in b))return;
+    const t=typeof b.notes==="string"?b.notes.trim():"";
+    if(t&&!NOTES.some(n=>n.key===hlKey(b)&&n.text===t))
+      NOTES.push({id:genId(),key:hlKey(b),title:b.title,author:authorName(b),text:t,added:b.dateFinished||b.dateStarted||null});
+    delete b.notes;});
+}
 function fmtUpdated(ts){
   if(!ts)return"";
   const d=new Date(ts); if(isNaN(d))return"";
@@ -1135,10 +1154,12 @@ async function loadFromFile(){
   const f=await fileHandle.getFile();const t=await f.text();
   loadData(t);setStatus("live");
 }
-function serialize(){return JSON.stringify({schemaVersion:1,name:LIB_NAME||undefined,
+const LIB_KEYS=new Set(["schemaVersion","name","updatedAt","exportedAt","books","highlights","highlightsUpdated","bookNotes","favorites",
+  "suppressed","titleAliases","queue","definitions","dashboard","modelBoard","settings"]);
+function serialize(){return JSON.stringify({...EXTRA,schemaVersion:1,name:LIB_NAME||undefined,
   updatedAt:LIB_UPDATED||new Date().toISOString(),    // when data last changed (round-trips; not bumped by save/import alone)
   exportedAt:new Date().toISOString(),                // when this file was written (save/export time)
-  books:BOOKS,highlights:HL,highlightsUpdated:HL_UPDATED,favorites:FAV,suppressed:SUPPRESSED,titleAliases:ALIASES,queue:QUEUE,definitions:DEFS,
+  books:BOOKS,highlights:HL,highlightsUpdated:HL_UPDATED,bookNotes:NOTES,favorites:FAV,suppressed:SUPPRESSED,titleAliases:ALIASES,queue:QUEUE,definitions:DEFS,
   dashboard:boardRoot("dashboard")||undefined,modelBoard:boardRoot("model")||undefined,
   settings:fileSettings()},null,2);}
 // Tab order and category colors travel with library.json (so the iPad gets the Mac's), and are cached
@@ -1510,7 +1531,11 @@ function moveHighlightsToTitle(oldKey,newTitle){
   Object.keys(ALIASES).forEach(k=>{if(normTitle(ALIASES[k])===oldKey)ALIASES[k]=newTitle;});
   oldTitles.add(oldKey); oldTitles.forEach(t=>{if(t&&t!==newKey)ALIASES[t]=newTitle;});
   delete ALIASES[newKey];
+  NOTES.forEach(n=>{if(n.key===oldKey){n.key=newKey;n.title=newTitle;}});   // notes follow the title too
 }
+function notesFor(b){const k=hlKey(b);return NOTES.filter(n=>n.key===k);}
+function addNote(b,text,added){const t=String(text||"").trim();if(!t)return null;
+  const n={id:genId(),key:hlKey(b),title:b.title,author:authorName(b),text:t,added:added||todayStr()};NOTES.push(n);return n;}
 // Star/unstar a highlight. Favorites are mirrored into the durable FAV archive (keyed by content
 // signature) so they survive Kindle re-imports and library overwrites.
 function toggleFav(id){
@@ -1801,7 +1826,7 @@ function applyFilters(arr){
   return arr.filter(b=>{
     if(currentView==="reading" && ((b.completed!==false && b.dateFinished) || b.abandoned))return false;
     if(tagOnly!=null){if(tagOnly&&!tags(b).includes(tagOnly))return false;}
-    else if(words.length){const hay=[b.title,b.subtitle,b.authorFirst,b.authorLast,b.genre,b.subgenre,b.country,b.region,b.published,yearOf(b),b.notes,...tags(b)]
+    else if(words.length){const hay=[b.title,b.subtitle,b.authorFirst,b.authorLast,b.genre,b.subgenre,b.country,b.region,b.published,yearOf(b),...notesFor(b).map(n=>n.text),...tags(b)]
         .filter(x=>x!=null&&x!=="").join(" ").normalize("NFC").toLowerCase();
       if(!words.every(w=>hay.includes(w.normalize("NFC"))))return false;}
     if(y&&String(yearOf(b))!==y)return false;
@@ -1981,7 +2006,7 @@ document.getElementById("fCountry").addEventListener("change",e=>{
 
 function saveBook(){
   if(QUEUE_FORM){saveQueueItem();return;}
-  const rec=readForm();
+  const rec=readForm();delete rec.notes;   // book notes live in the profile's notes list
   rec.id=editing?editing.id:nextId();
   if(!rec.title){toast("Please enter a title");return;}
   rec.completed = !!rec.dateFinished && !rec.abandoned;
@@ -3465,7 +3490,7 @@ function wpRefreshList(k,focusV,dir){
    One window per book (all readings of the same title + author together): dates, size, pace, author,
    highlights and notes. "Edit details" changes book-level fields on every reading at once;
    "Edit a reading…" opens the full editor for one reading (dates, abandoned, notes). */
-const PROF={key:null,list:[],idx:0,hl:0,favOnly:false,editing:false,pushed:false,noteEdit:null,tagFocus:false};
+const PROF={key:null,list:[],idx:0,hl:0,favOnly:false,editing:false,pushed:false,noteEdit:null,noteDel:null,tagFocus:false};   // noteEdit: a note's id, "new", or null
 
 function readingsOfKey(key){return BOOKS.filter(b=>bookKey(b)===key);}
 // The reading whose details represent the book: the most recent one.
@@ -3495,7 +3520,7 @@ function openProfile(book,list){
   }
 }
 function showProfileFor(book){
-  commitNoteEdit();commitTagInput(false);PROF.key=bookKey(book);PROF.hl=0;PROF.editing=false;
+  commitNoteEdit();commitTagInput(false);PROF.noteDel=null;PROF.key=bookKey(book);PROF.hl=0;PROF.editing=false;
   renderProfile();
   const b=document.getElementById("profBody");if(b)b.scrollTop=0;
 }
@@ -3514,7 +3539,8 @@ function stepProfile(d){
 }
 
 function renderProfile(){
-  const draftEl=PROF.noteEdit!=null&&document.getElementById("profNoteText"), draft=draftEl?draftEl.value:null;   // keep typed text across re-renders
+  const draftEl=PROF.noteEdit!=null&&document.getElementById("profNoteText"),
+    draft=draftEl&&draftEl.dataset.for===String(PROF.noteEdit)?draftEl.value:null;   // keep typed text across re-renders (same note only)
   const rs=readingsOfKey(PROF.key);
   if(!rs.length){closeProfile();return;}           // e.g. the book was deleted
   const b=profileBook(rs), el=document.getElementById("profileOverlay");
@@ -3590,15 +3616,16 @@ function renderProfile(){
     vocab.slice(0,12).map(v=>`<span class="tag" title="${escapeHtml(stripTags(defText(v.word)))}">${escapeHtml(v.word)}</span>`).join("")+
     (vocab.length>12?`<span class="muted">+${vocab.length-12} more</span>`:"")+`</div></div>`:"";
 
-  // notes, one per reading, edited in place
-  const when=r=>r.dateFinished?fmtDate(r.dateFinished):r.dateStarted?"Started "+fmtDate(r.dateStarted):"Undated reading";
-  const multi=rs.length>1, byDate=rs.slice().sort((a,b)=>String(a.dateFinished||a.dateStarted||"").localeCompare(String(b.dateFinished||b.dateStarted||"")));
-  const noteRow=r=>{const txt=String(r.notes||"").trim(), lab=multi?`<div class="muted">${escapeHtml(when(r))}</div>`:"";
-    if(PROF.noteEdit===r.id)return `<div class="pnote editing">${lab}<textarea id="profNoteText" rows="4" placeholder="Your thoughts on this book…">${escapeHtml(draft??txt)}</textarea>`+
+  // notes: separate entries, oldest first, each edited in place
+  const notes=notesFor(b).slice().sort((x,y)=>String(x.added||"").localeCompare(String(y.added||"")));
+  const editor=(id,txt)=>`<div class="pnote editing"><textarea id="profNoteText" data-for="${escapeHtml(String(id))}" rows="4" placeholder="A thought, a quote, a link…">${escapeHtml(draft??txt)}</textarea>`+
       `<div class="pnote-act"><span class="muted">⌘↩ to save</span><span style="flex:1"></span><button class="btn" data-notecancel>Cancel</button><button class="btn primary" data-notesave>Save</button></div></div>`;
-    if(txt)return `<div class="pnote clickable" data-note="${r.id}" title="Click to edit">${lab}${escapeHtml(txt)}</div>`;
-    return `<button class="pnote-add" data-note="${r.id}">＋ Add a note${multi?` for ${escapeHtml(when(r))}`:""}</button>`;};
-  const notesSec=`<div class="psec"><h4>Notes</h4>${byDate.map(noteRow).join("")}</div>`;
+  const noteRow=n=>PROF.noteEdit===n.id?editor(n.id,n.text):
+    `<div class="pnote clickable" data-note="${escapeHtml(n.id)}" title="Click to edit"><div class="pnote-text">${queueNotes(n.text)}</div>`+
+    `<div class="pnote-meta">${n.added?escapeHtml(fmtDate(n.added)):""}<button class="pnote-del${PROF.noteDel===n.id?" sure":""}" data-notedel="${escapeHtml(n.id)}"`+
+      ` title="Delete this note" aria-label="Delete this note">${PROF.noteDel===n.id?"Delete?":"×"}</button></div></div>`;
+  const notesSec=`<div class="psec"><h4>Notes${notes.length?` <span class="muted">${notes.length}</span>`:""}</h4>${notes.map(noteRow).join("")}`+
+    (PROF.noteEdit==="new"?editor("new",""):`<button class="pnote-add" data-note="new">＋ Add a note</button>`)+`</div>`;
 
   const tagsSec=`<div class="psec"><h4>Tags</h4><div class="ptags">`+
     bookTags(b).map(t=>`<span class="ptag"><button class="ptag-go" data-tagsearch="${escapeHtml(t)}" title="Show books tagged ${escapeHtml(t)}">${escapeHtml(t)}</button>`+
@@ -3623,7 +3650,13 @@ function renderProfile(){
   q("profEdit").onclick=()=>{commitNoteEdit();PROF.editing=true;renderProfile();};
   q("profDone").onclick=()=>closeProfile();
   q("profEditReading").onclick=e=>{let at=e.currentTarget;if(PROF.noteEdit!=null){commitNoteEdit();keepScroll(renderProfile);at=q("profEditReading");}editReadingFromProfile(rs,at);};
-  document.querySelectorAll("#profBody [data-note]").forEach(x=>x.onclick=()=>{commitNoteEdit();PROF.noteEdit=+x.dataset.note;keepScroll(renderProfile);});
+  document.querySelectorAll("#profBody [data-note]").forEach(x=>x.onclick=e=>{
+    if(e.target.closest("a,[data-notedel]"))return;   // a link opens; × deletes
+    commitNoteEdit();PROF.noteEdit=x.dataset.note;PROF.noteDel=null;keepScroll(renderProfile);});
+  document.querySelectorAll("#profBody [data-notedel]").forEach(x=>x.onclick=e=>{e.stopPropagation();
+    const id=x.dataset.notedel;
+    if(PROF.noteDel!==id){PROF.noteDel=id;keepScroll(renderProfile);return;}   // first click asks, second deletes
+    PROF.noteDel=null;NOTES=NOTES.filter(n=>n.id!==id);touchData();persist();render();keepScroll(renderProfile);toast("Note deleted");});
   wireTagInput(b);
   const ta=q("profNoteText");
   if(ta){ta.focus({preventScroll:true});ta.setSelectionRange(ta.value.length,ta.value.length);
@@ -3638,10 +3671,12 @@ function keepScroll(fn){const body=document.getElementById("profBody"),y=body.sc
 function commitNoteEdit(){
   if(PROF.noteEdit==null)return;
   const id=PROF.noteEdit,ta=document.getElementById("profNoteText"); PROF.noteEdit=null;
-  const r=BOOKS.find(b=>b.id===id); if(!r||!ta)return;
-  const v=ta.value.trim()||null;
-  if((r.notes||null)===v)return;
-  r.notes=v; touchData();persist();render();
+  if(!ta)return;
+  const v=ta.value.trim();
+  if(id==="new"){const rs=readingsOfKey(PROF.key);if(!v||!rs.length)return;addNote(profileBook(rs),v);}
+  else{const n=NOTES.find(x=>x.id===id);if(!n||n.text===v)return;
+    if(v)n.text=v;else NOTES=NOTES.filter(x=>x!==n);}   // emptying a note deletes it
+  touchData();persist();render();
 }
 // The book a highlight belongs to (same matching as highlightsFor).
 function bookForHighlightKey(k){
@@ -3735,6 +3770,7 @@ function toggleProfilePerennial(){
     if(!ov.classList.contains("open"))return;
     if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();
       if(PROF.noteEdit!=null){PROF.noteEdit=null;keepScroll(renderProfile);return;}
+      if(PROF.noteDel!=null){PROF.noteDel=null;keepScroll(renderProfile);return;}
       if(e.target.id==="profTagInput"&&e.target.value){e.target.value="";updateTagHint(e.target);return;}
       if(PROF.editing){PROF.editing=false;renderProfile();}else closeProfile();return;}
     if(PROF.editing||(e.target.closest&&e.target.closest("input,textarea,select")))return;
@@ -3889,7 +3925,8 @@ function startFromQueue(id){
   const it=QUEUE.find(x=>x.id===id); if(!it)return;
   const rec={id:nextId(),year:new Date().getFullYear(),dateStarted:todayStr(),dateFinished:null,completed:false,
     abandoned:false,days:null,wordsActual:null};
-  QUEUE_KEYS.forEach(k=>{rec[k]=it[k]??null;});
+  QUEUE_KEYS.forEach(k=>{if(k!=="notes")rec[k]=it[k]??null;});
+  if(it.notes)addNote(rec,it.notes);   // its reading-list note becomes the book's first note
   rec.perennial=BOOKS.some(b=>bookKey(b)===bookKey(rec)&&b.perennial);   // perennial belongs to the book
   BOOKS.push(rec); QUEUE=QUEUE.filter(x=>x!==it);
   touchData();persist();render();
@@ -3940,8 +3977,8 @@ function renderQueue(){
 }
 document.getElementById("queueAddBtn").onclick=()=>openQueueForm(null);
 // The Mac app's window can't open web pages, so there a note's link is copied instead.
-document.getElementById("queueBody").addEventListener("click",e=>{
-  const a=e.target.closest(".qnotes a");if(!a||!window.__TAURI__)return;
+document.addEventListener("click",e=>{
+  const a=e.target.closest(".qnotes a,.pnote-text a");if(!a||!window.__TAURI__)return;
   e.preventDefault();
   const url=a.getAttribute("href"),done=()=>toast("Link copied. Paste it in your browser");
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>toast(url));else toast(url);
