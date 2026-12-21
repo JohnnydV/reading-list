@@ -5,7 +5,8 @@
 //   dist/Reading List.html  the app (Mac app and browsers), no demo library
 //   dist/web/index.html     the same app for hosting (GitHub Pages)
 //   dist/web/demo.html      the app with the built-in demo library
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+//   dist/web/sw.js          copied from app/web/sw.js
+import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,6 +38,8 @@ export function buildAll() {
     writeFileSync(p, html);
     out[name] = { path: p, bytes: Buffer.byteLength(html) };
   }
+  // The hosted site's service worker (index.html registers sw.js), so home-screen copies stay up to date
+  copyFileSync(join(APP, "web/sw.js"), join(ROOT, "dist/web/sw.js"));
   return out;
 }
 
