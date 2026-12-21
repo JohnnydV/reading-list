@@ -710,3 +710,15 @@ td,.ytable td{font-size:14px;font-weight:300}
 .shelf-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .shelf-head .shelf-summary{margin:0}
 .shelf-head .btn{margin-left:auto}
+/* Vocabulary: words open the word pane */
+.vocab-item[data-word]{cursor:pointer;border-radius:6px}
+.vocab-item[data-word]:hover,.vocab-item[data-word]:focus-visible{background:var(--surface0);outline:none}
+.vnote{font-size:12.5px;color:var(--muted);margin-top:3px;white-space:pre-wrap}
+#wordOverlay .modal{max-width:560px}
+.wordrow{display:flex;align-items:flex-end;gap:10px;margin-bottom:10px}
+.wordfield{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);margin:0;text-transform:none;letter-spacing:0;font-weight:400}
+.wordfield input,.wordfield textarea,.wordnote{font:inherit;font-size:14px;color:var(--ink);background:var(--base);border:1px solid var(--surface1);border-radius:8px;padding:8px 10px;width:100%;box-sizing:border-box}
+.wordfield textarea,.wordnote{resize:vertical;min-height:70px}
+.wordsrc{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.wordsrc:last-child{border-bottom:0}
+.wordsrc .muted{font-size:12.5px}

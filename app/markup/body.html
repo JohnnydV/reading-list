@@ -99,10 +99,10 @@
   <section id="vocab" style="display:none">
     <div class="toolbar">
       <input type="search" id="vocabSearch" placeholder="Search words or titles…">
-      <button class="btn" id="vocabLookupBtn" title="Look up words that don't have a definition yet">📖 Look Up Definitions</button>
+      <button class="btn" id="vocabLookupBtn" title="Look up words that don't have a definition yet">📖 Look Up Missing Definitions</button>
       <span class="count" id="vocabCount"></span>
     </div>
-    <p class="dashnote" style="margin:-4px 0 12px">Single-word Kindle highlights, with definitions.</p>
+    <p class="dashnote" style="margin:-4px 0 12px">Single-word Kindle highlights, with definitions. Select a word to add or change its definition and notes.</p>
     <div class="hl-layout">
       <div id="vocabNav" class="hl-nav"></div>
       <div id="vocabMain"><div id="vocabGroups"></div></div>
@@ -394,6 +394,43 @@
     </header>
     <div class="body" id="profBody"></div>
     <footer id="profFoot"></footer>
+  </div>
+</div>
+
+<!-- Word pane: one vocabulary word, where it came from, its definition and notes -->
+<div class="overlay" id="wordOverlay">
+  <div class="modal profile" role="dialog" aria-modal="true" aria-labelledby="wordTitle">
+    <header class="phead">
+      <div class="ptitle"><h2 id="wordTitle"></h2><div class="psub" id="wordSub"></div></div>
+      <div class="pnav" id="wordNav">
+        <button class="btn sm" id="wordPrev" aria-label="Previous word">‹</button>
+        <span class="muted" id="wordPos"></span>
+        <button class="btn sm" id="wordNext" aria-label="Next word">›</button>
+      </div>
+      <button class="xbtn" id="wordClose" aria-label="Close">×</button>
+    </header>
+    <div class="body">
+      <div class="psec">
+        <h4>Definition <span class="muted" id="wordDefSrc"></span></h4>
+        <div class="wordrow">
+          <label class="wordfield" style="flex:0 0 150px"><span>Part of speech</span><input type="text" id="wordPos2" maxlength="30" placeholder="noun, verb…"></label>
+          <button class="btn sm" type="button" id="wordLookup" title="Look up this word in the online dictionary">📖 Look Up</button>
+        </div>
+        <label class="wordfield"><span>Definition</span><textarea id="wordDef" rows="3" placeholder="No definition yet"></textarea></label>
+      </div>
+      <div class="psec">
+        <h4>Notes</h4>
+        <textarea id="wordNote" class="wordnote" rows="3" placeholder="Where it came up, how it's used, related words…"></textarea>
+      </div>
+      <div class="psec">
+        <h4>From <span class="muted" id="wordFromN"></span></h4>
+        <div id="wordFrom"></div>
+      </div>
+    </div>
+    <footer>
+      <button class="btn" id="wordCancel">Cancel</button>
+      <button class="btn primary" id="wordSave">Save</button>
+    </footer>
   </div>
 </div>
 

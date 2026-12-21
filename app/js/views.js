@@ -51,13 +51,23 @@ function vocabItems(){
   HL.forEach(h=>{ if(!isVocabText(h.text))return; const w=vocabWord(h.text); if(w.length<2)return;
     const key=h.key||normTitle(h.title); const id=key+"|"+w.toLowerCase();
     if(seen.has(id))return; seen.add(id);
-    out.push({key,title:h.title||key,word:w,added:h.added||null}); });
+    out.push({key,title:h.title||key,word:w,added:h.added||null,author:h.author||""}); });
   return out;
 }
 // Fetch a definition from the free Dictionary API; cache in DEFS (persisted). Returns after resolving.
-async function fetchDefinition(word){
+// A definition or note added in the word pane is marked edited, so look-ups never replace it.
+async function lookUpWord(word){
+  try{
+    const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word.toLowerCase()));
+    if(!r.ok)return {ok:false};
+    const j=await r.json(); const e=Array.isArray(j)?j[0]:null;
+    const m=e&&e.meanings&&e.meanings[0]; const d=m&&m.definitions&&m.definitions[0];
+    return d?{ok:true,def:d.definition,pos:m.partOfSpeech||""}:{ok:false};
+  }catch(e){return {ok:false,offline:true};}
+}
+async function fetchDefinition(word,retry){
   const k=word.toLowerCase();
-  if(DEFS[k])return DEFS[k];
+  if(DEFS[k]&&!(retry&&!DEFS[k].ok&&!DEFS[k].edited))return DEFS[k];
   if(typeof fetch!=="function")return null;
   try{
     const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(k));
@@ -70,12 +80,13 @@ async function fetchDefinition(word){
 }
 // Fetch all missing definitions with light concurrency, then persist + re-render.
 let vocabFetching=false;
-async function fetchMissingDefs(words){
-  const need=[...new Set(words.map(w=>w.toLowerCase()))].filter(w=>!DEFS[w]);
+// retry: also try again for words the dictionary didn't have last time (the Look Up Missing Definitions button).
+async function fetchMissingDefs(words,retry){
+  const need=[...new Set(words.map(w=>w.toLowerCase()))].filter(w=>!DEFS[w]||(retry&&!DEFS[w].ok&&!DEFS[w].edited));
   if(!need.length || vocabFetching)return;
   vocabFetching=true;
   const q=need.slice();
-  const worker=async()=>{ while(q.length){const w=q.shift(); await fetchDefinition(w);} };
+  const worker=async()=>{ while(q.length){const w=q.shift(); await fetchDefinition(w,retry);} };
   await Promise.all([worker(),worker(),worker()]);   // 3 at a time
   vocabFetching=false;
   persist(); if(currentView==="vocab")renderVocab();
@@ -83,8 +94,9 @@ async function fetchMissingDefs(words){
 function defText(word){
   const e=DEFS[word.toLowerCase()];
   if(!e)return `<span class="muted">Looking up…</span>`;
-  if(!e.ok)return `<span class="muted">No definition found</span>`;
-  return `${e.pos?`<i class="vpos">${escapeHtml(e.pos)}</i> `:""}${escapeHtml(e.def)}`;
+  const note=e.note?`<div class="vnote">${escapeHtml(e.note)}</div>`:"";
+  if(!e.ok)return `<span class="muted">No definition yet</span>${note}`;
+  return `${e.pos?`<i class="vpos">${escapeHtml(e.pos)}</i> `:""}${escapeHtml(e.def)}${note}`;
 }
 function renderVocabNav(byKey){
   const nav=document.getElementById("vocabNav"); if(!nav)return;
@@ -108,16 +120,69 @@ function renderVocab(){
   const keys=Object.keys(groups).sort((a,b)=>(groups[a][0].title||a).toLowerCase().localeCompare((groups[b][0].title||b).toLowerCase()));
   document.getElementById("vocabCount").textContent=
     `${items.length} word${items.length!==1?"s":""} · ${keys.length} title${keys.length!==1?"s":""}`;
+  VOCAB_LIST=[];   // the words in the order shown, for ‹ › in the word pane
   document.getElementById("vocabGroups").innerHTML=keys.length?keys.map(k=>{
     const arr=groups[k].slice().sort((a,b)=>a.word.toLowerCase().localeCompare(b.word.toLowerCase()));
     return `<div class="card" style="margin-bottom:12px">
       <h3 style="text-transform:none;color:var(--ink)">${escapeHtml(arr[0].title||k)}<span class="cardsub">${arr.length} word${arr.length!==1?"s":""}</span></h3>
-      <div class="vocab-list">${arr.map(it=>`<div class="vocab-item"><span class="vword">${escapeHtml(it.word)}</span><span class="vdef">${defText(it.word)}</span></div>`).join("")}</div></div>`;
+      <div class="vocab-list">${arr.map(it=>{VOCAB_LIST.push(it.word);return `<div class="vocab-item" role="button" tabindex="0" data-word="${escapeHtml(it.word)}" title="Select to see where it came from and edit its definition and notes"><span class="vword">${escapeHtml(it.word)}</span><span class="vdef">${defText(it.word)}</span></div>`;}).join("")}</div></div>`;
   }).join(""):(all.length?`<div class="empty">No words match.</div>`
     :`<div class="empty">No vocabulary yet. Single-word Kindle highlights appear here.</div>`);
   // auto-fetch any missing definitions for what's shown
   fetchMissingDefs(items.map(it=>it.word));
 }
+/* ----- Word pane: where a word came from, its definition and notes ----- */
+let VOCAB_LIST=[],WORD=null;   // WORD: the word open in the pane
+function openWord(word){
+  WORD={word,lookup:null};
+  const k=word.toLowerCase(),e=DEFS[k]||{};
+  const uses=vocabItems().filter(it=>it.word.toLowerCase()===k);
+  const hls=HL.filter(h=>isVocabText(h.text)&&vocabWord(h.text).toLowerCase()===k);
+  document.getElementById("wordTitle").textContent=word;
+  document.getElementById("wordSub").textContent=e.pos||"";
+  document.getElementById("wordPos2").value=e.ok?(e.pos||""):"";
+  document.getElementById("wordDef").value=e.ok?(e.def||""):"";
+  document.getElementById("wordNote").value=e.note||"";
+  wordDefSrc(e);
+  document.getElementById("wordFromN").textContent=uses.length>1?`${uses.length} titles`:"";
+  document.getElementById("wordFrom").innerHTML=uses.map(it=>{const bk=bookForHighlightKey(it.key);
+    const h=hls.find(x=>(x.key||normTitle(x.title))===it.key),when=h&&h.added?fmtDate(h.added):"";
+    return `<div class="wordsrc">${bk?`<button type="button" class="plink" data-wordbook="${encodeURIComponent(it.key)}" title="Open the book profile">${escapeHtml(it.title)}</button>`:`<b>${escapeHtml(it.title)}</b>`}`+
+      `<span class="muted">${escapeHtml([it.author,when?"highlighted "+when:""].filter(Boolean).join(" · "))}</span></div>`;}).join("")||`<span class="muted">No title found.</span>`;
+  const i=VOCAB_LIST.findIndex(w=>w.toLowerCase()===k),n=VOCAB_LIST.length;
+  document.getElementById("wordNav").hidden=i<0||n<2;
+  document.getElementById("wordPos").textContent=i>=0?`${i+1} of ${n}`:"";
+  document.getElementById("wordPrev").disabled=i<=0;document.getElementById("wordNext").disabled=i<0||i>=n-1;
+  document.getElementById("wordOverlay").classList.add("open");
+  document.getElementById("wordDef").scrollTop=0;
+}
+function wordDefSrc(e){document.getElementById("wordDefSrc").textContent=e.edited?"· edited":e.ok?"· from the dictionary":"";}
+function wordDirty(){if(!WORD)return false;const e=DEFS[WORD.word.toLowerCase()]||{};
+  return document.getElementById("wordDef").value.trim()!==(e.ok?(e.def||""):"")||document.getElementById("wordPos2").value.trim()!==(e.ok?(e.pos||""):"")||
+    document.getElementById("wordNote").value.trim()!==(e.note||"");}
+// Saving marks the definition edited when it was changed by hand (or cleared), so look-ups never replace it;
+// keeping exactly what Look Up found leaves it as a dictionary definition.
+function saveWord(quiet){if(!WORD)return;
+  const word=WORD.word,k=word.toLowerCase(),old=DEFS[k]||{};
+  if(!wordDirty()){closeWord();return;}
+  const def=document.getElementById("wordDef").value.trim(),pos=document.getElementById("wordPos2").value.trim().slice(0,30),note=document.getElementById("wordNote").value.trim();
+  const lk=WORD.lookup,fromLookup=!!(lk&&lk.ok&&def===lk.def&&pos===(lk.pos||""));
+  let edited=!!old.edited;
+  if(def!==(old.ok?(old.def||""):"")||pos!==(old.ok?(old.pos||""):""))edited=!fromLookup;
+  const e={ok:!!def};if(def){e.def=def;e.pos=pos;}if(note)e.note=note;if(edited)e.edited=true;
+  DEFS[k]=e;persist();closeWord();renderVocab();if(!quiet)toast(`Saved “${word}”`);
+}
+function closeWord(){WORD=null;document.getElementById("wordOverlay").classList.remove("open");}
+function stepWord(d){if(!WORD)return;const i=VOCAB_LIST.findIndex(w=>w.toLowerCase()===WORD.word.toLowerCase());const w=VOCAB_LIST[i+d];if(!w)return;
+  if(wordDirty())saveWord(true);openWord(w);}
+async function lookUpWordInPane(){if(!WORD)return;const btn=document.getElementById("wordLookup"),word=WORD.word;
+  btn.disabled=true;btn.textContent="Looking Up…";
+  const r=await lookUpWord(word);
+  btn.disabled=false;btn.textContent="📖 Look Up";
+  if(!WORD||WORD.word!==word)return;
+  if(!r.ok){toast(r.offline?"Couldn't reach the dictionary. Check the internet connection.":`The dictionary has no entry for “${word}”`);return;}
+  WORD.lookup=r;document.getElementById("wordDef").value=r.def;document.getElementById("wordPos2").value=r.pos||"";
+  document.getElementById("wordDefSrc").textContent="· from the dictionary (not saved yet)";}
 // Left nav: every title with highlights (respects the ★ filter); click to focus one title.
 function renderHlNav(){
   const nav=document.getElementById("hlNav"); if(!nav)return;

@@ -213,10 +213,28 @@ document.getElementById("vocabNav").addEventListener("click",e=>{
   VOCAB_SELECTED=it.dataset.key?decodeURIComponent(it.dataset.key):null;
   renderVocab();});
 document.getElementById("vocabLookupBtn").onclick=()=>{
-  const missing=vocabItems().map(it=>it.word).filter(w=>!DEFS[w.toLowerCase()]);
-  if(!missing.length){toast("All words already have definitions");return;}
-  toast(`Looking up ${new Set(missing.map(w=>w.toLowerCase())).size} word${missing.length!==1?"s":""}…`);
-  fetchMissingDefs(missing);};
+  const miss=w=>{const e=DEFS[w.toLowerCase()];return !e||(!e.ok&&!e.edited);};   // never looked up, or the dictionary had nothing last time
+  const missing=vocabItems().map(it=>it.word).filter(miss),n=new Set(missing.map(w=>w.toLowerCase())).size;
+  if(!n){toast("All words already have definitions");return;}
+  toast(`Looking up ${n} word${n!==1?"s":""}…`);
+  fetchMissingDefs(missing,true);};
+// Word pane
+document.getElementById("vocabGroups").addEventListener("click",e=>{const it=e.target.closest(".vocab-item[data-word]");if(it)openWord(it.dataset.word);});
+document.getElementById("vocabGroups").addEventListener("keydown",e=>{const it=e.target.closest(".vocab-item[data-word]");
+  if(it&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openWord(it.dataset.word);}});
+document.getElementById("wordSave").onclick=saveWord;
+document.getElementById("wordCancel").onclick=closeWord;
+document.getElementById("wordClose").onclick=closeWord;
+document.getElementById("wordLookup").onclick=lookUpWordInPane;
+document.getElementById("wordPrev").onclick=()=>stepWord(-1);
+document.getElementById("wordNext").onclick=()=>stepWord(1);
+document.getElementById("wordOverlay").addEventListener("click",e=>{
+  if(e.target.id==="wordOverlay"){closeWord();return;}
+  const b=e.target.closest("[data-wordbook]");if(b){const bk=bookForHighlightKey(decodeURIComponent(b.dataset.wordbook));
+    if(bk){if(wordDirty())saveWord(true);else closeWord();openProfile(bk);}}});
+document.addEventListener("keydown",e=>{if(!WORD)return;
+  if(e.key==="Escape"){e.stopImmediatePropagation();closeWord();}
+  else if((e.metaKey||e.ctrlKey)&&e.key==="Enter"){e.preventDefault();saveWord();}},true);
 document.getElementById("hlNav").addEventListener("click",e=>{
   const it=e.target.closest(".navitem"); if(!it)return;
   HL_SELECTED=it.dataset.key?decodeURIComponent(it.dataset.key):null;
