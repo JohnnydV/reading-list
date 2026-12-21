@@ -13,7 +13,8 @@
         "title": "Reading List",
         "width": 1280,
         "height": 880,
-        "minWidth": 900
+        "minWidth": 900,
+        "hiddenTitle": true
       }
     ],
     "security": {
