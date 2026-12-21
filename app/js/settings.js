@@ -3,7 +3,7 @@
 // Choices are remembered per table by header label, and travel in library.json's settings
 // (so the iPad matches the Mac). The first column, and any header marked data-lock or
 // without a label (like the Reading List's buttons), always shows.
-const COL_DEFAULT_HIDDEN={library:["Gender","Country","Tags","Published"],reading:["Gender","Country","Tags","Published"],queue:["Published","Notes","Added"]};
+const COL_DEFAULT_HIDDEN={library:["Author gender","Tags","Published"],reading:["Author gender","Tags","Published"],queue:["Published","Notes","Added"]};
 function hiddenColsAll(){return {...(LIB_SET.hiddenColumns||{})};}
 function hiddenColsFor(key){const o=hiddenColsAll();return new Set(Array.isArray(o[key])?o[key]:(COL_DEFAULT_HIDDEN[key]||[]));}
 function colHeads(table){
@@ -35,19 +35,16 @@ function colToggle(table,key){
     host.appendChild(b);}
   b.dataset.colkey=key;
 }
-// Bookshelf: when the shown columns don't fit the window, hide the least important ones (marked .colfit)
-// until they do. They come back when there's room. The Columns menu says which are hidden to fit.
-const COL_FIT_ORDER=["highlights","times","days","words","region","country","published","tags","gender","year","pages","status","genre"];
+// Bookshelf: when the columns are wider than the window, the table scrolls sideways with Title frozen
+// on the left; .hscroll adds a divider after the frozen column.
 function fitColumns(table){
-  const wrap=table.closest("#tablewrap");if(!wrap||!wrap.offsetParent)return;   // not on screen: fit when shown
-  const ths=[...table.tHead.rows[0].cells],keys=libColumns().map(c=>c.k);
-  const set=(i,on)=>[...table.rows].forEach(r=>{if(r.cells.length===ths.length)r.cells[i].classList.toggle("colfit",on);});
-  ths.forEach((th,i)=>{if(th.classList.contains("colfit"))set(i,false);});
-  for(const k of COL_FIT_ORDER){
-    if(wrap.scrollWidth<=wrap.clientWidth+1)break;
-    const i=keys.indexOf(k);if(i<0||!ths[i]||ths[i].classList.contains("colhid")||getComputedStyle(ths[i]).display==="none")continue;
-    set(i,true);}
+  const wrap=table.closest("#tablewrap");if(!wrap||!wrap.offsetParent)return;
+  wrap.classList.toggle("hscroll",wrap.scrollWidth>wrap.clientWidth+1);
+  moreRight(wrap);
+  if(!wrap.dataset.scrollWired){wrap.dataset.scrollWired="1";wrap.addEventListener("scroll",()=>moreRight(wrap),{passive:true});}
 }
+// Fade the right edge while more columns are off to the right (Mac scroll bars stay hidden until used).
+function moreRight(wrap){wrap.classList.toggle("more-right",wrap.scrollLeft+wrap.clientWidth<wrap.scrollWidth-2);}
 let FIT_T=0;
 window.addEventListener("resize",()=>{cancelAnimationFrame(FIT_T);FIT_T=requestAnimationFrame(()=>{const t=document.querySelector("#tablewrap table");if(t)fitColumns(t);});});
 document.getElementById("colsBtn").onclick=e=>{const b=e.currentTarget;e.stopPropagation();
@@ -58,13 +55,11 @@ function closeColMenu(){if(!COL_MENU)return;COL_MENU.el.remove();
   document.removeEventListener("mousedown",COL_MENU.out,true);document.removeEventListener("keydown",COL_MENU.esc,true);COL_MENU=null;}
 function openColMenu(table,key,btn){
   closeColMenu();
-  const heads=colHeads(table).filter((th,i)=>!colLocked(th,i)),opts=heads.map(th=>th.dataset.col);
-  const fit=new Set(heads.filter(th=>th.classList.contains("colfit")).map(th=>th.dataset.col));
+  const opts=colHeads(table).filter((th,i)=>!colLocked(th,i)).map(th=>th.dataset.col);
   const hid=hiddenColsFor(key);
   const m=document.createElement("div");m.className="colmenu";
   m.innerHTML=`<div class="colmenu-h">Columns</div>`+
-    opts.map(l=>`<label><input type="checkbox" data-col="${escapeHtml(l)}"${hid.has(l)?"":" checked"}><span>${escapeHtml(l)}</span>${fit.has(l)?`<span class="colfit-note" title="Hidden until the window is wider">no room</span>`:""}</label>`).join("")+
-    (fit.size?`<p class="colmenu-hint">“No room”: hidden to fit the window. Hide other columns, or widen the window, to show them.</p>`:"")+
+    opts.map(l=>`<label><input type="checkbox" data-col="${escapeHtml(l)}"${hid.has(l)?"":" checked"}><span>${escapeHtml(l)}</span></label>`).join("")+
     `<button type="button" class="btn" data-colall>Show all</button>`;
   const save=()=>{const now=new Set([...m.querySelectorAll("input[data-col]")].filter(x=>!x.checked).map(x=>x.dataset.col));
     // keep choices for columns this table isn't showing right now

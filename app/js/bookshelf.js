@@ -5,8 +5,8 @@ const COLUMNS=[
   {k:"author",label:"Author",cls:"author",get:b=>authorLine(b),
     render:b=>{const s=escapeHtml(authorLine(b));return multiAuthor(b)?`<span title="${escapeHtml(authorLine(b,true))}">${s}</span>`:s;}},
   {k:"year",label:"Year",cls:"num hide-m",get:b=>yearOf(b)},
-  {k:"genre",label:"Genre",render:b=>{if(!b.genre)return"";const name=b.subgenre||b.genre,col=catColor(name);
-    return `<span class="tag" style="background:${hexToRgba(col,0.2)};color:color-mix(in srgb, ${col} 62%, var(--ink))">${escapeHtml(name)}</span>`;}},
+  {k:"genre",label:"Genre",render:b=>catTag(b.genre)},
+  {k:"subgenre",label:"Subgenre",get:b=>b.subgenre||"",render:b=>catTag(b.subgenre)},
   {k:"gender",label:"Author gender",cls:"hide-m",get:b=>valsOf(b,"gender").join(", "),render:b=>escapeHtml(valsOf(b,"gender").map(personGender).join(" · "))},
   {k:"country",label:"Country of origin",cls:"hide-m",get:b=>valsOf(b,"country").join(", "),render:b=>escapeHtml(valsOf(b,"country").join(" · "))},
   {k:"region",label:"Region of origin",cls:"hide-m",get:b=>valsOf(b,"region").join(", "),render:b=>escapeHtml(valsOf(b,"region").join(" · "))},
@@ -26,6 +26,9 @@ const COLUMNS=[
     render:b=>b.abandoned?`<span class="muted">Abandoned</span>`:(b.completed!==false&&b.dateFinished?`<span class="pill-done">✓ ${b.dateFinished}</span>`:`<span class="pill-read">Reading</span>`)}
 ];
 // Columns for features that are off (highlights, tags) are left out.
+// A genre or subgenre as a tag in its category color.
+function catTag(name){if(!name)return "";const col=catColor(name);
+  return `<span class="tag" style="background:${hexToRgba(col,0.2)};color:color-mix(in srgb, ${col} 62%, var(--ink))">${escapeHtml(name)}</span>`;}
 function libColumns(){return COLUMNS.filter(c=>!(c.k==="highlights"&&!featureOn("highlights"))&&!(c.k==="tags"&&!featureOn("tags")));}
 function val(b,c){return c.get?c.get(b):(b[c.k]??"");}
 
