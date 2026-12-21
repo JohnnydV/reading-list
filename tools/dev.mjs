@@ -66,4 +66,9 @@ createServer((req, res) => {
 }).listen(PORT, "127.0.0.1", () => {
   console.log(`Design playground: http://127.0.0.1:${PORT}`);
   console.log(`Reading library from ${ICLOUD} (read-only)`);
+}).on("error", (e) => {
+  if (e.code !== "EADDRINUSE") throw e;
+  console.log(`The playground is already running: open http://127.0.0.1:${PORT}`);
+  console.log(`(To restart it, press Ctrl+C in the terminal where it runs, or run: lsof -ti tcp:${PORT} | xargs kill)`);
+  process.exit(0);
 });
