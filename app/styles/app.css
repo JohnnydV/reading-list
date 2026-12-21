@@ -646,3 +646,9 @@ td,.ytable td{font-size:14px;font-weight:300}
 /* Perennial titles set to Bold (Settings › Colors); after the design pass so it wins over td weight 300 */
 .peren-bold tr.perennial-row td{font-weight:600}
 .peren-bold tr.perennial-row td.title{font-weight:800}
+
+/* Column menu button: top-right corner of the table's box */
+.colhost{position:relative}
+.colhost>.colbtn{position:absolute;top:7px;right:6px;z-index:2;margin:0;font-size:20px;font-weight:800;line-height:1;padding:5px 9px;color:var(--muted)}
+.colhost thead th:last-child{padding-right:44px}
+.colhost>.colbtn:hover,.colhost>.colbtn:focus-visible{color:var(--ink)}

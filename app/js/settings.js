@@ -3,7 +3,7 @@
 // Choices are remembered per table by header label, and travel in library.json's settings
 // (so the iPad matches the Mac). The first column, and any header marked data-lock or
 // without a label (like the Reading List's buttons), always shows.
-const COL_DEFAULT_HIDDEN={library:["Gender","Country","Tags","Published"],reading:["Gender","Country","Tags","Published"],queue:["Country","Region"]};
+const COL_DEFAULT_HIDDEN={library:["Gender","Country","Tags","Published"],reading:["Gender","Country","Tags","Published"],queue:["Published","Notes","Added"]};
 function hiddenColsAll(){return {...(LIB_SET.hiddenColumns||{})};}
 function hiddenColsFor(key){const o=hiddenColsAll();return new Set(Array.isArray(o[key])?o[key]:(COL_DEFAULT_HIDDEN[key]||[]));}
 function colHeads(table){
@@ -12,21 +12,26 @@ function colHeads(table){
   return ths;
 }
 function colLocked(th,i){return !i||th.hasAttribute("data-lock")||th.hasAttribute("data-colanchor")||!th.dataset.col;}
-// Apply the saved choices to `table` and give it a ⋮ button. Call after each time the table is drawn.
+// Apply the saved choices to `table` and give it a ⋮ button in the top-right corner of its box.
+// Call after each time the table is drawn.
 function colToggle(table,key){
   const ths=colHeads(table);if(!ths.length)return;
   const hid=hiddenColsFor(key),off=new Set();
   ths.forEach((th,i)=>{if(!colLocked(th,i)&&hid.has(th.dataset.col))off.add(i);});
   [...table.rows].forEach(r=>{if(r.cells.length!==ths.length)return;   // skip rows that span columns
     [...r.cells].forEach((c,i)=>c.classList.toggle("colhid",off.has(i)));});
-  const anchor=ths.find(th=>th.hasAttribute("data-colanchor"))||ths[0];
-  if(anchor.querySelector(".colbtn"))return;
-  const b=document.createElement("button");
-  b.type="button";b.className="colbtn";b.textContent="⋮";b.title="Show or hide columns";b.setAttribute("aria-label","Show or hide columns");
-  b.onclick=e=>{e.stopPropagation();e.preventDefault();
-    if(COL_MENU&&COL_MENU.btn===b){closeColMenu();return;}
-    openColMenu(table,key,b);};
-  anchor.appendChild(b);
+  // The button sits outside the scrolling box (.tablewrap), in a wrapper, so it stays put when the table scrolls sideways.
+  const box=table.closest(".tablewrap")||table.parentElement;
+  let host=box.parentElement;
+  if(!host.classList.contains("colhost")){host=document.createElement("div");host.className="colhost";box.before(host);host.appendChild(box);}
+  let b=host.querySelector(":scope>.colbtn");
+  if(!b){b=document.createElement("button");
+    b.type="button";b.className="colbtn";b.textContent="⋮";b.title="Show or hide columns";b.setAttribute("aria-label","Show or hide columns");
+    b.onclick=e=>{e.stopPropagation();e.preventDefault();
+      if(COL_MENU&&COL_MENU.btn===b){closeColMenu();return;}
+      const t=host.querySelector("table");if(t)openColMenu(t,b.dataset.colkey,b);};   // the table may have been redrawn since
+    host.appendChild(b);}
+  b.dataset.colkey=key;
 }
 let COL_MENU=null;
 function closeColMenu(){if(!COL_MENU)return;COL_MENU.el.remove();
@@ -49,7 +54,7 @@ function openColMenu(table,key,btn){
   m.querySelector("[data-colall]").onclick=()=>{m.querySelectorAll("input[data-col]").forEach(x=>x.checked=true);save();};
   document.body.appendChild(m);
   const r=btn.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
-  m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+"px";
+  m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+"px";   // right edge lines up with the button
   m.style.top=(r.bottom+4+h>innerHeight-8?Math.max(8,r.top-h-4):r.bottom+4)+"px";
   const out=e=>{if(!m.contains(e.target)&&e.target!==btn)closeColMenu();};
   const esc=e=>{if(e.key==="Escape"){e.stopPropagation();closeColMenu();btn.focus();}};
