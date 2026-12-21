@@ -1,0 +1,12 @@
+{
+  "type": "loglog_pages",
+  "a": 1.056781,
+  "c": 5.448192,
+  "isFictionTerm": 0.0,
+  "trainedOn": "project_gutenberg_truth",
+  "n": 200,
+  "mape": 26.5,
+  "medape": 17.6,
+  "r2": 0.746,
+  "note": "words = exp(c)*pages^a. Trained on exact word counts from Project Gutenberg full texts; pages from Open Library (same source the app auto-fills). Fiction/nonfiction made no difference on true data."
+}

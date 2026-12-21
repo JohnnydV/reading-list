@@ -3,7 +3,7 @@
 //   {{include path if FLAG}}    → the same, only when FLAG is on for that target; otherwise nothing
 // Targets:
 //   dist/Reading List.html  the app (Mac app and browsers), no demo library
-//   dist/web/index.html     the same app for hosting (GitHub Pages)
+//   dist/web/index.html     the app for hosting (GitHub Pages): starts with the demo library; an imported one takes its place
 //   dist/web/demo.html      the app with the built-in demo library
 //   dist/web/sw.js          copied from app/web/sw.js
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from "node:fs";
@@ -15,7 +15,7 @@ const APP = join(ROOT, "app");
 
 export const TARGETS = {
   app:  { out: "dist/Reading List.html", flags: [] },
-  web:  { out: "dist/web/index.html",    flags: [] },
+  web:  { out: "dist/web/index.html",    flags: ["demo"] },   // the site opens with the demo until a library is imported
   demo: { out: "dist/web/demo.html",     flags: ["demo"] },
 };
 
