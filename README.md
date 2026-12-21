@@ -22,7 +22,7 @@ live in iCloud Drive → **Reading List App**:
 - `npm run deploy` — backs up the live iCloud file to `archive/app/`, then installs the build.
   It refuses if the live file changed since the last deploy (someone edited it directly);
   bring that change into `app/` first, or pass `--force`.
-- `npm run dev` — design playground at http://127.0.0.1:5178: the app built fresh from `app/`,
+- `npm run dev` — design playground at http://127.0.0.1:5178 (opens it in the browser, or reloads it if open): the app built fresh from `app/`,
   reading your iCloud data read-only (saves stay in memory). Select elements to change text,
   type, size, arrangement and colors; **Export changes** copies a summary to bring back into `app/`.
 
