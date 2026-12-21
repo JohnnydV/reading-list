@@ -222,7 +222,7 @@ function tileHtml(inst){
     `<button data-wact="dup" title="Duplicate" aria-label="Duplicate">⧉</button>`+
     `<button data-wact="remove" title="Remove tile" aria-label="Remove tile">✕</button></div>`;
   const ov=dashOverview(), sel=DASH_EDIT&&DASH_SEL===inst.id;
-  return `<div class="card wcard${def?"":" wtile-empty"}${inst.w===1?" w1":""}${sel?" wsel":""}" data-wid="${inst.id}" data-type="${inst.type||""}"${DASH_EDIT?' tabindex="0"':""} style="grid-column:span ${inst.w};grid-row:span ${inst.h}">
+  return `<div class="card wcard${def?"":" wtile-empty"}${def&&!tileFeatureOn(inst.type)?" feat-hidden":""}${inst.w===1?" w1":""}${sel?" wsel":""}" data-wid="${inst.id}" data-type="${inst.type||""}"${DASH_EDIT?' tabindex="0"':""} style="grid-column:span ${inst.w};grid-row:span ${inst.h}">
     <div class="whead"><h3>${ov?escapeHtml(tileLabel(inst))+(inst.h===1?` <span class="wov-size">· ${inst.w} × 1</span>`:""):def?def.title(inst.opts):"Empty tile"}</h3>${tools}</div>
     <div class="wbody">${ov?(inst.h===1?"":`<span class="wov-size">${inst.w} × ${inst.h}</span>`):def?"":`<button class="btn" data-wact="edit">Choose what to show</button>`}</div>
     ${DASH_EDIT?'<div class="wgrip" title="Drag to resize"></div>':""}</div>`;
@@ -255,7 +255,7 @@ function renderDashboard(){
   document.getElementById("dashEditHint").hidden=!DASH_EDIT;
   host.innerHTML=ws.map(tileHtml).join("")+
     (!ws.length?`<div class="card wcard wempty-card" style="grid-column:1/-1">This page is empty. Use <b>＋ Add or remove tiles</b> to add one.</div>`:"");
-  if(!dashOverview())ws.forEach(inst=>{const el=host.querySelector(`[data-wid="${inst.id}"] .wbody`);const c=drawWidget(el,inst,ctx);if(c)charts[inst.id]=c;});
+  if(!dashOverview())ws.forEach(inst=>{if(!tileFeatureOn(inst.type))return;const el=host.querySelector(`[data-wid="${inst.id}"] .wbody`);const c=drawWidget(el,inst,ctx);if(c)charts[inst.id]=c;});
   if(!dashOverview()&&matchMedia("(max-width:760px)").matches)fitPhoneTiles(host);
   const scoped=ws.some(x=>x.type&&WIDGETS[x.type].scoped);
   document.getElementById("dashScope").hidden=!scoped;const sl=document.querySelector('label[for="dashScope"]');if(sl)sl.hidden=!scoped;
@@ -793,7 +793,7 @@ function openWidgetPicker(){
     groups.map((g,gi)=>`<div class="wp-group">${WIDGET_GROUPS[g]}</div><div class="wp-grid">`+
       (gi===0?wpCell("",`<span class="wp-name">Empty tile</span><span class="wp-desc">Place and size it now, choose what it shows later</span>
       <span class="wbody wp-prev"><span class="wp-blank">＋</span></span>`," wp-empty"):"")+
-      Object.entries(WIDGETS).filter(([k,d])=>(d.group||"reading")===g).map(([k,d])=>wpCell(k,`<span class="wp-name">${d.name}</span><span class="wp-desc">${d.desc}</span><span class="wbody wp-prev"></span>`)).join("")+`</div>`).join("");
+      Object.entries(WIDGETS).filter(([k,d])=>(d.group||"reading")===g&&tileFeatureOn(k)).map(([k,d])=>wpCell(k,`<span class="wp-name">${d.name}</span><span class="wp-desc">${d.desc}</span><span class="wbody wp-prev"></span>`)).join("")+`</div>`).join("");
   document.getElementById("widgetOverlay").classList.add("open");
   body.querySelectorAll(".wp-tile:not(.wp-empty)").forEach(t=>{const c=drawWidget(t.querySelector(".wp-prev"),newTile(t.dataset.type),ctx);if(c)wpCharts.push(c);});
 }

@@ -187,12 +187,15 @@ function fileSettings(){const s={};
   try{const t=JSON.parse(localStorage.getItem(TABS_ORDER_KEY));if(Array.isArray(t))s.tabOrder=t;}catch(e){}
   try{const c=JSON.parse(localStorage.getItem(CAT_KEY));if(c&&typeof c==="object"&&!Array.isArray(c))s.catColors=c;}catch(e){}
   const hc=hiddenColsAll();if(Object.keys(hc).length)s.hiddenColumns=hc;
+  const fo=featuresOff();if(fo.length)s.featuresOff=fo;
   return Object.keys(s).length?s:undefined;}
 function applyFileSettings(s){
   try{
     if(Array.isArray(s.tabOrder)){localStorage.setItem(TABS_ORDER_KEY,JSON.stringify(s.tabOrder));applyTabOrder();}
     if(s.catColors&&typeof s.catColors==="object"&&!Array.isArray(s.catColors))localStorage.setItem(CAT_KEY,JSON.stringify(s.catColors));
     if(s.hiddenColumns&&typeof s.hiddenColumns==="object"&&!Array.isArray(s.hiddenColumns))localStorage.setItem(COLS_KEY,JSON.stringify(s.hiddenColumns));
+    // a file saved before features could be turned off has none off; keep this device's choice then
+    if(Array.isArray(s.featuresOff)){localStorage.setItem(FEAT_KEY,JSON.stringify(s.featuresOff));applyFeatures();}
   }catch(e){}}   // a settings problem must never block loading the library
 
 async function persist(){
@@ -741,7 +744,7 @@ const COLUMNS=[
   {k:"author",label:"Author",get:b=>`${b.authorFirst||""} ${b.authorLast||""}`.trim()},
   {k:"year",label:"Year",cls:"num hide-m",get:b=>yearOf(b)},
   {k:"genre",label:"Genre",render:b=>{if(!b.genre)return"";const name=b.subgenre||b.genre,col=catColor(name);
-    return `<span class="tag" style="background:${hexToRgba(col,0.2)};color:${col}">${escapeHtml(name)}</span>`;}},
+    return `<span class="tag" style="background:${hexToRgba(col,0.2)};color:color-mix(in srgb, ${col} 62%, var(--ink))">${escapeHtml(name)}</span>`;}},
   {k:"gender",label:"Gender",cls:"hide-m",render:b=>escapeHtml(personGender(b.gender))},
   {k:"country",label:"Country",cls:"hide-m"},
   {k:"region",label:"Region",cls:"hide-m"},
@@ -760,6 +763,8 @@ const COLUMNS=[
   {k:"status",label:"Status",get:b=>b.abandoned?0:(b.completed!==false&&b.dateFinished?2:1),
     render:b=>b.abandoned?`<span class="muted">Abandoned</span>`:(b.completed!==false&&b.dateFinished?`<span class="pill-done">✓ ${b.dateFinished}</span>`:`<span class="pill-read">Reading</span>`)}
 ];
+// Columns for features that are off (highlights, tags) are left out.
+function libColumns(){return COLUMNS.filter(c=>!(c.k==="highlights"&&!featureOn("highlights"))&&!(c.k==="tags"&&!featureOn("tags")));}
 function val(b,c){return c.get?c.get(b):(b[c.k]??"");}
 
 function render(){
@@ -770,6 +775,7 @@ function render(){
   TITLE_COUNTS={};
   BOOKS.forEach(b=>{const t=normTitle(b.title);if(t)TITLE_COUNTS[t]=(TITLE_COUNTS[t]||0)+1;});
   // view toggle
+  if(!tabOn(currentView))applyFeatures();   // its tab was turned off: back to the Library
   const v=currentView, isList=(v==="library"||v==="reading");
   document.getElementById("dashboard").style.display=v==="dashboard"?"block":"none";
   document.getElementById("model").style.display=v==="model"?"block":"none";
@@ -779,7 +785,7 @@ function render(){
   document.getElementById("queue").style.display=v==="queue"?"block":"none";
   document.querySelector("main > .toolbar").style.display=isList?"flex":"none";
   document.getElementById("tablewrap").style.display=isList?"block":"none";
-  document.getElementById("stats").style.display=(v==="library")?"block":"none";   // ribbons only on Library
+  document.getElementById("stats").style.display=(v==="library"&&featureOn("stats"))?"block":"none";   // ribbons only on Library
   if(v==="dashboard"||v==="model"){useBoard(v);renderDashboard();return;}
   if(v==="highlights"){renderHighlightsView();return;}
   if(v==="vocab"){renderVocab();return;}
@@ -791,7 +797,7 @@ function render(){
   fillSelect("fRegion",REGIONS.filter(r=>BOOKS.some(b=>b.region===r)),"All regions");
   // header
   const hr=document.getElementById("headrow");hr.innerHTML="";
-  COLUMNS.forEach(c=>{const th=document.createElement("th");th.className=(c.cls||"").replace("title","").trim();
+  libColumns().forEach(c=>{const th=document.createElement("th");th.className=(c.cls||"").replace("title","").trim();
     th.innerHTML=c.label+(sortKey===c.k?` <span class="ar">${sortDir>0?"▲":"▼"}</span>`:"");
     th.onclick=()=>{if(sortKey===c.k)sortDir*=-1;else{sortKey=c.k;sortDir=1;}render();};hr.appendChild(th);});
 
@@ -812,7 +818,7 @@ function renderRows(v){
   const tb=document.getElementById("rows");tb.innerHTML="";
   list.forEach(b=>{const tr=document.createElement("tr");tr.onclick=()=>openProfile(b,list);
     if(b.perennial)tr.classList.add("perennial-row");
-    COLUMNS.forEach(c=>{const td=document.createElement("td");
+    libColumns().forEach(c=>{const td=document.createElement("td");
       if(c.cls)td.className=c.cls;
       td.innerHTML=c.render?c.render(b):escapeHtml(String(val(b,c)??""));tr.appendChild(td);});
     tb.appendChild(tr);});
@@ -841,11 +847,12 @@ function applyFilters(arr){
   const y=document.getElementById("fYear").value,g=document.getElementById("fGenre").value,r=document.getElementById("fRegion").value;
   const tagOnly=q.startsWith("#")?q.slice(1).trim():null, words=tagOnly==null?q.split(/\s+/).filter(Boolean):[];
   const tagsOf=new Map();   // book → its tags (shared by all readings), worked out once per search
-  const tags=b=>{const k=bookKey(b);if(!tagsOf.has(k))tagsOf.set(k,bookTags(b).map(t=>t.toLowerCase()));return tagsOf.get(k);};
+  const useTags=featureOn("tags"),useNotes=featureOn("notes");
+  const tags=b=>{if(!useTags)return [];const k=bookKey(b);if(!tagsOf.has(k))tagsOf.set(k,bookTags(b).map(t=>t.toLowerCase()));return tagsOf.get(k);};
   return arr.filter(b=>{
     if(currentView==="reading" && ((b.completed!==false && b.dateFinished) || b.abandoned))return false;
     if(tagOnly!=null){if(tagOnly&&!tags(b).includes(tagOnly))return false;}
-    else if(words.length){const hay=[b.title,b.subtitle,b.authorFirst,b.authorLast,b.genre,b.subgenre,b.country,b.region,b.published,yearOf(b),...notesFor(b).map(n=>n.text),...tags(b)]
+    else if(words.length){const hay=[b.title,b.subtitle,b.authorFirst,b.authorLast,b.genre,b.subgenre,b.country,b.region,b.published,yearOf(b),...(useNotes?notesFor(b).map(n=>n.text):[]),...tags(b)]
         .filter(x=>x!=null&&x!=="").join(" ").normalize("NFC").toLowerCase();
       if(!words.every(w=>hay.includes(w.normalize("NFC"))))return false;}
     if(y&&String(yearOf(b))!==y)return false;
@@ -914,7 +921,7 @@ function openModal(book){
   {const ss=document.getElementById("splitSuggest");ss.style.display="none";ss.dataset.dismissed="";}
   document.getElementById("acList").style.display="none";
   // highlights: only for an existing (saved) book
-  document.getElementById("hlSection").style.display=book?"flex":"none";
+  document.getElementById("hlSection").style.display=book&&featureOn("highlights")?"flex":"none";
   document.getElementById("hlPaste").style.display="none";
   document.getElementById("hlText").value="";
   renderHlList(book);
@@ -1222,17 +1229,46 @@ function initLists(){
 }
 
 /* ============ THEME ============ */
-const THEME_KEY="rlTheme";
-function applyTheme(name){
-  document.documentElement.dataset.theme=name;
-  localStorage.setItem(THEME_KEY,name);
+const THEME_KEY="rlTheme",THEME_LIGHT_KEY="rlThemeLight",THEME_DARK_KEY="rlThemeDark";
+// [value, label, light?, group]
+const THEMES=[
+  ["light","☀️ Light",true,"Simple"],["dark","🌑 Dark",false,"Simple"],
+  ["latte","☕ Catppuccin Latte",true,"Light"],["paper","📜 Paper",true,"Light"],["solarized-light","🌅 Solarized Light",true,"Light"],
+  ["gruvbox-light","🌾 Gruvbox Light",true,"Light"],["rose-pine-dawn","🌸 Rosé Pine Dawn",true,"Light"],["high-contrast","◐ High Contrast",true,"Light"],
+  ["mocha","🌿 Catppuccin Mocha",false,"Dark"],["macchiato","🌙 Catppuccin Macchiato",false,"Dark"],["frappe","🪻 Catppuccin Frappé",false,"Dark"],
+  ["nord","❄️ Nord",false,"Dark"],["gruvbox","🍂 Gruvbox",false,"Dark"],["dracula","🧛 Dracula",false,"Dark"],
+  ["solarized-dark","🌌 Solarized Dark",false,"Dark"],["tokyo-night","🌃 Tokyo Night",false,"Dark"],["rose-pine","🌹 Rosé Pine",false,"Dark"],
+  ["everforest","🌲 Everforest",false,"Dark"],["kanagawa","🌊 Kanagawa",false,"Dark"],["one-dark","🌘 One Dark",false,"Dark"]];
+const SYS_DARK=matchMedia("(prefers-color-scheme: dark)");
+function themeOpts(list){const groups=[...new Set(list.map(t=>t[3]))];
+  return groups.map(g=>`<optgroup label="${g}">`+list.filter(t=>t[3]===g).map(t=>`<option value="${t[0]}">${t[1]}</option>`).join("")+`</optgroup>`).join("");}
+function lsGet(k,d){try{return localStorage.getItem(k)||d;}catch(e){return d;}}
+// "system" follows the device's light/dark appearance, using the light and dark themes chosen for it.
+function resolveTheme(name){
+  if(name!=="system")return THEMES.some(t=>t[0]===name)?name:"mocha";
+  const n=SYS_DARK.matches?lsGet(THEME_DARK_KEY,"dark"):lsGet(THEME_LIGHT_KEY,"light");
+  return THEMES.some(t=>t[0]===n)?n:(SYS_DARK.matches?"dark":"light");
+}
+function setThemeAttr(){
+  const name=lsGet(THEME_KEY,"mocha"),real=resolveTheme(name),t=THEMES.find(x=>x[0]===real);
+  document.documentElement.dataset.theme=real;
+  document.documentElement.style.colorScheme=t&&t[2]?"light":"dark";   // native scrollbars and controls match
   document.getElementById("themeSel").value=name;
+  document.getElementById("themeSysRow").hidden=name!=="system";
+  document.getElementById("themeLightSel").value=lsGet(THEME_LIGHT_KEY,"light");
+  document.getElementById("themeDarkSel").value=lsGet(THEME_DARK_KEY,"dark");
+}
+function applyTheme(name){
+  try{localStorage.setItem(THEME_KEY,name);}catch(e){}
+  setThemeAttr();
   if(currentView==="dashboard"||currentView==="model")render(); // recolor charts
 }
 function initTheme(){
-  const saved=localStorage.getItem(THEME_KEY)||"mocha";
-  document.documentElement.dataset.theme=saved;
-  document.getElementById("themeSel").value=saved;
+  document.getElementById("themeSel").innerHTML=`<optgroup label="Automatic"><option value="system">🌓 Match system</option></optgroup>`+themeOpts(THEMES);
+  document.getElementById("themeLightSel").innerHTML=themeOpts(THEMES.filter(t=>t[2]));
+  document.getElementById("themeDarkSel").innerHTML=themeOpts(THEMES.filter(t=>!t[2]));
+  setThemeAttr();
+  SYS_DARK.addEventListener("change",()=>{if(lsGet(THEME_KEY,"")==="system")applyTheme("system");});
 }
 function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
 function themeColors(){
@@ -1508,14 +1544,15 @@ function buildSub(id,ctx){
 /*@include profile.js*/
 /*@include queue.js*/
 /*@include columns.js*/
+/*@include features.js*/
 /* --- settings --- */
 function openSettings(){
-  document.getElementById("themeSel").value=document.documentElement.dataset.theme||"mocha";
+  setThemeAttr();
   // always open on the Theme tab
   document.querySelectorAll(".set-tab").forEach((x,i)=>x.classList.toggle("active",i===0));
   document.querySelectorAll(".set-pane").forEach(p=>{p.hidden = p.dataset.spane!=="theme";});
   renderCatColorList(); renderCatPalette();
-  renderLibraries();
+  renderLibraries(); renderFeatureSettings();
   document.getElementById("settingsOverlay").classList.add("open");
 }
 function closeSettings(){document.getElementById("settingsOverlay").classList.remove("open");}
@@ -1877,7 +1914,7 @@ applyTabOrder(); initTabDrag();
 // ---- swipe left/right to switch tabs (touch devices) ----
 function switchTabByOffset(dir){
   if(document.querySelector(".overlay.open"))return;        // don't switch while a modal is open
-  const tabs=[...document.querySelectorAll(".tabs .tab")];
+  const tabs=[...document.querySelectorAll(".tabs .tab")].filter(t=>!t.hidden);
   let i=tabs.findIndex(t=>t.dataset.view===currentView); if(i<0)return;
   const j=Math.min(tabs.length-1,Math.max(0,i+dir)); if(j===i)return;
   tabs.forEach(x=>x.classList.remove("active")); tabs[j].classList.add("active");
@@ -1906,6 +1943,8 @@ function switchTabByOffset(dir){
 })();
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal();closeSettings();document.getElementById("exportOverlay").classList.remove("open");}});
 document.getElementById("themeSel").addEventListener("change",e=>applyTheme(e.target.value));
+document.getElementById("themeLightSel").addEventListener("change",e=>{try{localStorage.setItem(THEME_LIGHT_KEY,e.target.value);}catch(_){}applyTheme("system");});
+document.getElementById("themeDarkSel").addEventListener("change",e=>{try{localStorage.setItem(THEME_DARK_KEY,e.target.value);}catch(_){}applyTheme("system");});
 document.getElementById("dashScope").addEventListener("change",renderDashboard);
 document.getElementById("hlSearch").addEventListener("input",renderHighlightsView);
 document.getElementById("hlFavOnly").addEventListener("change",renderHighlightsView);
@@ -1966,7 +2005,7 @@ document.getElementById("libName").addEventListener("keydown",e=>{if(e.key==="En
 document.getElementById("libLoadBtn").onclick=()=>{const v=document.getElementById("libSelect").value;if(v)loadLibrary(v);};
 if(!supportsFS)document.getElementById("connectBtn").style.display="none";
 
-initTheme();initLists();
+initTheme();initLists();applyFeatures();
 const _poId=popoutBookId();
 init().then(()=>{ if(_poId)enterPopout(_poId); else { render(); maybeAutoBackup(); } });
 // Build stamp (so you can confirm the device is running the latest version)

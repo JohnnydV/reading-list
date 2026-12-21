@@ -95,7 +95,7 @@ function renderProfile(){
     S("Published",b.published||"—"),
     S("Days to read",avgDays?Math.round(avgDays)+(paced.length>1?" avg":""):"—"),
     S("Pages / day",pace?pace.toFixed(1):"—",pace&&usual?`your usual ${usual.toFixed(1)}`:""),
-    S("Highlights",hls.length,favs?`${favs} favorite${favs!==1?"s":""}`:""),
+    featureOn("highlights")?S("Highlights",hls.length,favs?`${favs} favorite${favs!==1?"s":""}`:""):"",
   ].join("");
 
   // author, with your other books by them
@@ -146,7 +146,8 @@ function renderProfile(){
       `<input id="profTagInput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="profTagHint"`+
       ` placeholder="${bookTags(b).length?"Add a tag":"Add tags, separated by commas"}"></span></div>`+
     `<div class="ptag-hint muted" id="profTagHint" aria-live="polite"></div></div>`;
-  document.getElementById("profBody").innerHTML=`<div class="pglance">${glance}</div>`+tagsSec+author+hlSec+vocabSec+notesSec;
+  document.getElementById("profBody").innerHTML=`<div class="pglance">${glance}</div>`+(featureOn("tags")?tagsSec:"")+author+
+    (featureOn("highlights")?hlSec:"")+(featureOn("vocab")?vocabSec:"")+(featureOn("notes")?notesSec:"");
   document.getElementById("profFoot").innerHTML=
     `<button class="btn" id="profEditReading">${rs.length>1?"Edit a reading…":"Edit reading"}</button>`+
     `<span style="flex:1"></span><button class="btn" id="profEdit">Edit details</button><button class="btn primary" id="profDone">Done</button>`;

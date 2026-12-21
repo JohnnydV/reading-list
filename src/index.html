@@ -170,7 +170,7 @@
           <span class="hint" id="estHint">Estimated from page count</span></div>
         <div class="field full reading-only"><label>Status</label>
           <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
-            <label class="chk"><input type="checkbox" id="fPerennial"> ★ Perennial <span class="muted">(favorite to reread)</span></label>
+            <label class="chk feat-perennial"><input type="checkbox" id="fPerennial"> ★ Perennial <span class="muted">(favorite to reread)</span></label>
             <label class="chk"><input type="checkbox" id="fAbandoned"> Abandoned <span class="muted">(didn't finish)</span></label>
           </div></div>
         <div class="field full queue-only"><label>Notes</label><textarea id="fNotes" rows="2"></textarea></div>
@@ -208,6 +208,7 @@
     <div class="body">
       <div class="set-tabs">
         <button class="set-tab active" data-spane="theme">Theme</button>
+        <button class="set-tab" data-spane="features">Features</button>
         <button class="set-tab" data-spane="layout">Dashboard</button>
         <button class="set-tab" data-spane="libraries">Library</button>
         <button class="set-tab" data-spane="colors">Colors</button>
@@ -215,20 +216,17 @@
 
       <div class="set-pane" data-spane="theme">
         <label class="setlabel">Display theme</label>
-        <select id="themeSel" class="setselect">
-          <optgroup label="Catppuccin">
-            <option value="mocha">🌿 Mocha</option>
-            <option value="macchiato">🌙 Macchiato</option>
-            <option value="frappe">🪻 Frappé</option>
-            <option value="latte">☕ Latte</option>
-          </optgroup>
-          <optgroup label="More">
-            <option value="nord">❄️ Nord</option>
-            <option value="gruvbox">🍂 Gruvbox</option>
-            <option value="dracula">🧛 Dracula</option>
-            <option value="solarized-light">🌅 Solarized Light</option>
-          </optgroup>
-        </select>
+        <select id="themeSel" class="setselect"></select>
+        <div id="themeSysRow" class="themesys" hidden>
+          <label>Light mode<select id="themeLightSel" class="setselect"></select></label>
+          <label>Dark mode<select id="themeDarkSel" class="setselect"></select></label>
+          <p class="hint" style="margin:0">Switches with your device's light and dark appearance.</p>
+        </div>
+      </div>
+
+      <div class="set-pane" data-spane="features" hidden>
+        <p class="hint" style="margin:0 0 10px">Turn off what you don't use, down to a plain Library list. Turning something off only hides it: nothing is deleted, and turning it back on brings everything back.</p>
+        <div id="featureList"></div>
       </div>
 
       <div class="set-pane" data-spane="layout" hidden>
