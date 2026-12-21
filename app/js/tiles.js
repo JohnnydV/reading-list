@@ -120,17 +120,17 @@ const WIDGETS={
     size:[4,4],defOpts:{basis:"finished",metric:"books",color:""},html:true,scoped:true,
     opts:[{k:"basis",label:"Count by",choices:[["finished","Date finished"],["started","Date started"]]},METRIC_OPT,
       {k:"colorBy",label:"Color by",choices:()=>[["","Count only"],...dimChoices("author","newAuthor")]},COLOR_OPT],
-    title:o=>`${METRIC_NAME[o.metric]} ${o.basis==="started"?"started":"finished"} by month${o.colorBy&&DIMS[o.colorBy]?` <span class="cardsub">· colored by ${DIMS[o.colorBy].label.toLowerCase()}</span>`:""}`,
+    title:o=>`${METRIC_NAME[o.metric]} ${o.basis==="started"?"started":"finished"} by month`,
     render:renderWaffle},
   yearVsAvg:{name:"Reading trend",desc:"Running total this year versus the average year and last year",
     size:[4,3],defOpts:{metric:"books",color:""},scoped:true,opts:[METRIC_OPT,COLOR_OPT],
-    title:o=>`Reading trend <span class="cardsub">· ${METRIC_NAME[o.metric].toLowerCase()}, running total</span>`,
+    title:o=>`Reading trend`,
     render:renderYearVsAvg},
   hlBooks:{name:"Highlights per book",desc:"Books with the most highlights",
     size:[2,3],defOpts:{top:"10",count:"all",color:""},scoped:true,
     opts:[{k:"top",label:"Show",choices:[["10","Top 10"],["20","Top 20"],["all","All books"]]},
           {k:"count",label:"Count",choices:[["all","All highlights"],["fav","Favorites only"]]},COLOR_OPT],
-    title:o=>`${o.count==="fav"?"Favorites":"Highlights"} per book <span class="cardsub">· select a bar to view highlights</span>`,
+    title:o=>`${o.count==="fav"?"Favorites":"Highlights"} per book`,
     render:renderHlBooks},
   randomHl:{name:"Daily highlight",desc:"A random highlight, new each day",
     size:[2,2],defOpts:{from:"all"},html:true,scoped:true,
@@ -147,18 +147,18 @@ const WIDGETS={
     size:[4,2],defOpts:{source:"mine"},html:true,opts:[MODEL_SRC],
     title:o=>o.source==="training"?"Word-count model":"Model vs library",render:renderModelSummary},
   modelStats:{group:"model",name:"Regression statistics",desc:"Coefficients, R², error and the other factors tested",
-    size:[4,3],defOpts:{},html:true,title:()=>`Regression statistics <span class="cardsub">· Project Gutenberg historical sample</span>`,render:renderModelStats},
+    size:[4,3],defOpts:{},html:true,title:()=>`Regression statistics`,render:renderModelStats},
   modelFit:{group:"model",name:"Words vs pages",desc:"Word count against page count for each title, with the model's curve",
     size:[2,3],defOpts:{source:"mine",colorBy:"subgenre",legend:"show"},opts:[MODEL_SRC,MODEL_COLOR,LEGEND_OPT],catColors:true,
-    title:o=>o.source==="training"?`Word count by page count <span class="cardsub">· Project Gutenberg historical sample: points = actual words, line = model estimate</span>`
-      :`Predicted words vs pages <span class="cardsub">· model estimate for each title in the library</span>`,render:renderModelFit},
+    title:o=>o.source==="training"?`Word count by page count: Project Gutenberg sample`
+      :`Estimated word count by page count: library`,render:renderModelFit},
   // (key kept from the old "Estimate accuracy" scatter, so saved layouts pick up this chart)
   modelCalib:{group:"model",name:"Estimate error",desc:"How far off word-count estimates are, as box plots by group",
     size:[4,3],defOpts:{groupBy:"topic"},opts:[{k:"groupBy",label:"Group by",choices:ERR_GROUPS.map(g=>[g.k,g.label])}],html:true,
-    title:o=>`Estimate error <span class="cardsub">· by ${(ERR_GROUPS.find(g=>g.k===(o&&o.groupBy))||ERR_GROUPS[0]).label.toLowerCase()}, Project Gutenberg historical sample; right: share within ±20%</span>`,render:renderModelErr},
+    title:o=>`Estimate error by ${(ERR_GROUPS.find(g=>g.k===(o&&o.groupBy))||ERR_GROUPS[0]).label.toLowerCase()}`,render:renderModelErr},
   modelShare:{name:"Library vs Project Gutenberg historical sample",desc:"Genre, gender or region mix compared with the Project Gutenberg historical sample",
     size:[2,2],defOpts:{compare:"genre",legend:"show"},opts:[{k:"compare",label:"Compare",choices:[["genre","Genre"],["gender","Author gender"],["region","Region"]]},LEGEND_OPT],catColors:true,
-    title:o=>`${SHARE_NAME[o.compare]||"Genre mix"} <span class="cardsub">· library vs Project Gutenberg historical sample</span>`,render:renderModelShare},
+    title:o=>`${SHARE_NAME[o.compare]||"Genre mix"}: library vs Project Gutenberg sample`,render:renderModelShare},
 };
 const WIDGET_GROUPS={reading:"Reading",model:"Word-count model"};
 const NEW_WIDGETS=["waffle","yearVsAvg","hlBooks"];   // appended once when the old per-device layout is migrated
@@ -659,11 +659,11 @@ function renderWaffle(el,inst,ctx){
     const cols=`grid-template-columns:${labW}px repeat(12,${c.toFixed(1)}px)${mini?"":` ${totW}px`};gap:${gap}px`;
     let past="";for(let y=CY-1;y>=CY-pastAll;y--)past+=row(y,false);
     el.innerHTML=`<div class="waffle-wrap${mini?" mini":""}"${tileColor(o)?` style="--wf:${tileColor(o)}"`:""}>`+
+      (legendGroups.length?`<div class="wf-groups wf-top">${legendGroups.map(([k,c])=>`<span class="wf-g"><span class="sw" style="background:${c}"></span>${escapeHtml(k)}</span>`).join("")}</div>`:"")+
       `<div class="waffle cur" style="${cols}">${noHead?"":`<span></span>${MON.map(m=>`<span class="mh">${m[0]}</span>`).join("")}`+
       `${mini?"":'<span class="tot mh">Total</span>'}`}${row(CY,true)}</div>`+
       (pastAll?`<div class="waffle-past"><div class="waffle" style="${cols}">${past}</div></div>`:"")+
-      (showLegend?`<div class="wlegend">${legendGroups.length?`<span class="wf-groups">${legendGroups.map(([k,c])=>`<span class="wf-g"><span class="sw" style="background:${c}"></span>${escapeHtml(k)}</span>`).join("")}</span>`:""}`+
-        `<span class="wf-ramp">Fewer ${[0,1,2,3,4,5].map(l=>`<span class="sw wf-l${l}"${dim?` style="background:color-mix(in srgb, var(--muted) ${SHADE[l]}%, var(--surface0))"`:""}></span>`).join("")} More</span></div>`:"")+`</div>`;};
+      (showLegend?`<div class="wlegend"><span class="wf-ramp">Fewer ${[0,1,2,3,4,5].map(l=>`<span class="sw wf-l${l}"${dim?` style="background:color-mix(in srgb, var(--muted) ${SHADE[l]}%, var(--surface0))"`:""}></span>`).join("")} More</span></div>`:"")+`</div>`;};
   let c=Math.max(6,Math.min(100,(W-fixed)/12));
   draw(c);
   if(el.clientHeight){            // only measurable once on screen

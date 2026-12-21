@@ -35,7 +35,7 @@ function catColor(name){
 
 /* --- card registry & layout --- */
 const CARD_DEFS={
-  genre:{title:'Genre &amp; subgenre <span class="cardsub">· inner: genre, outer: subgenre</span>',name:"Genre & subgenre",build:buildGenre},
+  genre:{title:'Genre &amp; subgenre',name:"Genre & subgenre",build:buildGenre},
   gender:{title:"Author gender",name:"Author gender",build:buildGender},
   region:{title:"Books read by region",name:"Books read by region",build:buildRegion},
   sub:{title:"Top subgenres",name:"Top subgenres",build:buildSub},
