@@ -198,8 +198,8 @@ function toastUndo(msg,undo){
 function openWidgetEditor(tile,isNew){
   wpClear();
   wpState={draft:{...tile,opts:{...tile.opts}},isNew:!!isNew,place:isNew?(DASH_SEL&&DASH_EDIT?"after:"+DASH_SEL:"top"):null,order:{}};
-  document.getElementById("wpTitle").textContent=isNew?"Add a tile":"Edit tile";
-  document.getElementById("wpOk").textContent=isNew?"Add to Dashboard":"Save";
+  document.getElementById("wpTitle").textContent=isNew?"Add a Tile":"Edit Tile";
+  document.getElementById("wpOk").textContent=isNew?`Add to ${getDash().name||"Dashboard"}`:"Save";
   document.getElementById("wpFoot").style.display="";
   document.getElementById("widgetOverlay").classList.add("open");
   wpForm();
