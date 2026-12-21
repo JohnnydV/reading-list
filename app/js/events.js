@@ -184,8 +184,23 @@ function switchPageByOffset(dir){
     switchPageByOffset(dx<0?1:-1);   // swipe left → next tab, swipe right → previous
   },{passive:true});
 })();
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&THEME_ED){e.stopImmediatePropagation();closeThemeEditor();}},true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(document.getElementById("newLibOverlay").classList.contains("open")){closeNewLibrary();return;}closeModal();closeSettings();document.getElementById("exportOverlay").classList.remove("open");}});
-document.getElementById("themeSel").addEventListener("change",e=>applyTheme(e.target.value));
+document.getElementById("themeList").addEventListener("click",e=>{
+  const ed=e.target.closest("[data-theme-edit]");if(ed){e.stopPropagation();openThemeEditor(ed.dataset.themeEdit);return;}
+  const b=e.target.closest("[data-theme-id]");if(b)applyTheme(b.dataset.themeId);});
+document.getElementById("themeList").addEventListener("keydown",e=>{const ed=e.target.closest("[data-theme-edit]");
+  if(ed&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopPropagation();openThemeEditor(ed.dataset.themeEdit);}});
+document.getElementById("themeNewBtn").onclick=()=>openThemeEditor(null);
+document.getElementById("themeEdOverlay").addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.tv;
+  if(k&&THEME_ED){THEME_ED.vars[k]=e.target.value;themeEdPreview();}});
+document.getElementById("themeEdFrom").addEventListener("change",e=>{if(!THEME_ED||!e.target.value)return;
+  const src=themeVars(e.target.value);THEME_ED_BASE.concat(THEME_ED_COLORS).forEach(([k])=>{if(src[k])THEME_ED.vars[k]=toHex(src[k]);});
+  themeEdFields();themeEdPreview();});
+document.getElementById("themeEdSave").onclick=saveThemeEditor;
+document.getElementById("themeEdCancel").onclick=closeThemeEditor;
+document.getElementById("themeEdClose").onclick=closeThemeEditor;
+document.getElementById("themeEdDelete").onclick=deleteThemeEditor;
 document.getElementById("themeLightSel").addEventListener("change",e=>{try{localStorage.setItem(THEME_LIGHT_KEY,e.target.value);}catch(_){}applyTheme("system");});
 document.getElementById("themeDarkSel").addEventListener("change",e=>{try{localStorage.setItem(THEME_DARK_KEY,e.target.value);}catch(_){}applyTheme("system");});
 document.getElementById("dashScope").addEventListener("change",renderDashboard);

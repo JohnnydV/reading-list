@@ -203,7 +203,8 @@
 
       <div class="set-pane" data-spane="theme">
         <label class="setlabel">Display theme</label>
-        <select id="themeSel" class="setselect"></select>
+        <div id="themeList" class="themelist" role="radiogroup" aria-label="Display theme"></div>
+        <button class="btn" type="button" id="themeNewBtn" style="margin-top:10px">+ New theme</button>
         <div id="themeSysRow" class="themesys" hidden>
           <label>Light mode<select id="themeLightSel" class="setselect"></select></label>
           <label>Dark mode<select id="themeDarkSel" class="setselect"></select></label>
@@ -313,6 +314,28 @@
     <footer>
       <button class="btn" id="exportCancel">Cancel</button>
       <button class="btn primary" id="exportConfirm">Save</button>
+    </footer>
+  </div>
+</div>
+
+<div class="overlay" id="themeEdOverlay">
+  <div class="modal" style="max-width:520px" role="dialog" aria-modal="true" aria-labelledby="themeEdTitle">
+    <header><h2 id="themeEdTitle">New theme</h2><button class="xbtn" id="themeEdClose" aria-label="Close">×</button></header>
+    <div class="body">
+      <div class="themesys" style="margin-top:0">
+        <label>Name<input type="text" id="themeEdName" class="setselect" maxlength="40" placeholder="My theme"></label>
+        <label>Start from<select id="themeEdFrom" class="setselect"></select></label>
+      </div>
+      <label class="setlabel" style="margin-top:16px">Page</label>
+      <div class="themeed-grid" id="themeEdBase"></div>
+      <label class="setlabel" style="margin-top:14px">Accent, charts and tags</label>
+      <div class="themeed-grid" id="themeEdColors"></div>
+      <p class="hint" style="margin:12px 0 0">The app shows your changes as you make them. Borders and in-between shades are worked out from the page colors. Themes are saved on this device.</p>
+    </div>
+    <footer>
+      <button class="btn ghost" id="themeEdDelete" style="margin-right:auto;color:var(--red)" hidden>Delete theme</button>
+      <button class="btn" id="themeEdCancel">Cancel</button>
+      <button class="btn primary" id="themeEdSave">Save theme</button>
     </footer>
   </div>
 </div>
