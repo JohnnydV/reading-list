@@ -241,7 +241,9 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .waffle.cur .wf{aspect-ratio:1;border-radius:4px}
 .waffle .wf.live{outline:1.5px dashed var(--muted);outline-offset:2px}
 .waffle .wf.future{border:1px dashed var(--surface1);cursor:default;outline:none}
-.wf-l0{background:var(--surface0)} .wf-l1{background:color-mix(in srgb,var(--wf,var(--blue)) 28%,var(--surface0))}
+.wf-l0{background:var(--surface0)}
+/* light themes: empty cells sit close to the tile's color, so every cell gets a faint edge */
+.theme-light .waffle .wf:not(.future){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 11%,transparent)} .wf-l1{background:color-mix(in srgb,var(--wf,var(--blue)) 28%,var(--surface0))}
 .wf-l2{background:color-mix(in srgb,var(--wf,var(--blue)) 48%,var(--surface0))} .wf-l3{background:color-mix(in srgb,var(--wf,var(--blue)) 68%,var(--surface0))}
 .wf-l4{background:color-mix(in srgb,var(--wf,var(--blue)) 86%,var(--surface0))} .wf-l5{background:var(--wf,var(--blue))}
 .wlegend{display:flex;align-items:center;gap:4px;margin-top:10px;flex:none;font-size:11.5px;color:var(--muted)}

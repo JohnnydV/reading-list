@@ -23,6 +23,7 @@ function setThemeAttr(){
   const name=lsGet(THEME_KEY,"mocha"),real=resolveTheme(name),t=THEMES.find(x=>x[0]===real);
   document.documentElement.dataset.theme=real;
   document.documentElement.style.colorScheme=t&&t[2]?"light":"dark";   // native scrollbars and controls match
+  document.documentElement.classList.toggle("theme-light",!!(t&&t[2]));   // light themes get softer outlines (charts, grid)
   document.getElementById("themeSel").value=name;
   document.getElementById("themeSysRow").hidden=name!=="system";
   document.getElementById("themeLightSel").value=lsGet(THEME_LIGHT_KEY,"light");
@@ -41,6 +42,12 @@ function initTheme(){
   SYS_DARK.addEventListener("change",()=>{if(lsGet(THEME_KEY,"")==="system")applyTheme("system");});
 }
 function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+// Mix two #rrggbb colors (t = share of b). Anything else comes back as a.
+function mixHex(a,b,t){const p=h=>/^#[0-9a-f]{6}$/i.test(h)?[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)):null,x=p(a),y=p(b);
+  if(!x||!y)return a;return "#"+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,"0")).join("");}
+// The thin line between chart segments: the text color in dark themes (light lines), a light grey in light themes
+// (near-black outlines there look heavy).
+function segLine(){return document.documentElement.classList.contains("theme-light")?mixHex(cssVar("--panel"),cssVar("--ink"),0.16):cssVar("--ink");}
 function themeColors(){
   const v=n=>cssVar("--"+n);
   const C={blue:v("blue"),mauve:v("mauve"),green:v("green"),peach:v("peach"),yellow:v("yellow"),

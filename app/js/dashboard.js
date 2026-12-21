@@ -225,8 +225,8 @@ function buildGenre(id,ctx){
   const outerBooks=groups.flatMap(([g,ss])=>ss.map(([s])=>gset.filter(b=>b.genre===g&&(b.subgenre||"(unspecified)")===s)));
   const ink=cssVar("--ink");
   return new Chart(id,{type:"doughnut",data:{labels:outerLabels,datasets:[
-      {data:innerData,backgroundColor:innerLabels.map(catColor),borderColor:cssVar("--ink"),borderWidth:0.5,weight:0.7,_labels:innerLabels,_books:innerBooks},
-      {data:outerData,backgroundColor:outerColors,borderColor:cssVar("--ink"),borderWidth:0.5,weight:1.1,_labels:outerLabels,_books:outerBooks}]},
+      {data:innerData,backgroundColor:innerLabels.map(catColor),borderColor:segLine(),borderWidth:0.5,weight:0.7,_labels:innerLabels,_books:innerBooks},
+      {data:outerData,backgroundColor:outerColors,borderColor:segLine(),borderWidth:0.5,weight:1.1,_labels:outerLabels,_books:outerBooks}]},
     options:{maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,onHover:barBooksHover,plugins:{legend:{display:false},
       sunburstLabels:{ink:ink,pill:hexToRgba(ctx.panel,0.78)},
       tooltip:{callbacks:{title:cs=>{const c=cs[0];if(!c)return "";const ds=c.dataset;return (ds._labels&&ds._labels[c.dataIndex])||c.label||"";},
@@ -239,7 +239,7 @@ function buildGender(id,ctx){
   const many=ctx.list.some(b=>valsOf(b,"gender").length>1);
   const ink=cssVar("--ink");
   return new Chart(id,{type:"doughnut",data:{labels:genders.map(p=>p[0]),
-    datasets:[{data:genders.map(p=>p[1].length),backgroundColor:genders.map(p=>catColor(p[0])),borderColor:ink,borderWidth:0.5,_labels:genders.map(p=>p[0]),_books:genders.map(p=>p[1])}]},
+    datasets:[{data:genders.map(p=>p[1].length),backgroundColor:genders.map(p=>catColor(p[0])),borderColor:segLine(),borderWidth:0.5,_labels:genders.map(p=>p[0]),_books:genders.map(p=>p[1])}]},
     options:{maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,onHover:barBooksHover,plugins:{legend:{display:false},
       subtitle:{display:many,text:ORIGIN_NOTE.gender,position:"bottom",color:cssVar("--muted"),font:{size:11}},
       wedgeLabels:{ink:ink,pill:hexToRgba(ctx.panel,0.78)},

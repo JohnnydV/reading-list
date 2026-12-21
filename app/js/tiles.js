@@ -517,7 +517,7 @@ function renderModelShare(el,inst){
   else if(what==="gender"){mine=pct(count(BOOKS.filter(b=>keys.includes(b.gender)),b=>b.gender,keys));train=pct(count(TRAIN_DATA.filter(t=>keys.includes(t.gn)),t=>t.gn,keys));
     keys=keys.filter(k=>(mine[k]||0)+(train[k]||0)>0);}
   else{const RG=BASE_CATS.region;mine=pct(count(BOOKS.filter(b=>RG.includes(b.region)),b=>b.region,keys));train=pct(count(TRAIN_DATA.filter(t=>RG.includes(t.r)),t=>t.r,keys));}
-  const ds=keys.map(k=>({label:k,backgroundColor:catColor(k),data:[mine[k]||0,train[k]||0],stack:"s",borderWidth:0.5,borderColor:cssVar("--ink"),borderRadius:3,maxBarThickness:34}));
+  const ds=keys.map(k=>({label:k,backgroundColor:catColor(k),data:[mine[k]||0,train[k]||0],stack:"s",borderWidth:0.5,borderColor:segLine(),borderRadius:3,maxBarThickness:34}));
   return new Chart(fillCanvas(el),{type:"bar",data:{labels:["Library","Project Gutenberg historical sample"],datasets:ds},
     options:{indexAxis:"y",maintainAspectRatio:false,
       scales:{x:{stacked:true,max:100,grid:{display:false},ticks:{color:mut,font:{size:LABEL_MIN},callback:v=>v+"%"}},
