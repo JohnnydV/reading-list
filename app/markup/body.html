@@ -137,16 +137,16 @@
               <label class="af"><span>Last name</span><input id="fLast" data-a="last"></label>
               <label class="af"><span>Role</span><select id="fRole" data-a="role"><option value="">Author</option><option value="editor">Editor</option></select></label>
               <button class="arow-x" type="button" data-arm title="Remove this author" aria-label="Remove this author">×</button>
-              <label class="af"><span>Gender</span><select id="fGender" data-a="gender"><option value="">—</option><option>Men</option><option>Women</option><option>Non-binary</option></select></label>
+              <label class="af"><span>Gender</span><select id="fGender" data-a="gender" data-cat="gender"><option value="">—</option></select></label>
               <label class="af"><span>Country of origin</span><input id="fCountry" data-a="country" list="countryList" placeholder="Where the author was born"></label>
-              <label class="af"><span>Region of origin</span><select id="fRegionSel" data-a="region"><option value="">—</option></select></label>
+              <label class="af"><span>Region of origin</span><select id="fRegionSel" data-a="region" data-cat="region"><option value="">—</option></select></label>
             </div>
           </div>
-          <datalist id="countryList"></datalist>
+          <datalist id="countryList"></datalist><datalist id="subList"></datalist>
           <button class="btn sm add-author" type="button" id="addAuthorBtn">+ Author</button></div>
         <div class="field"><label>Genre</label>
-          <select id="fGenreSel"><option value="">—</option><option>Fiction</option><option>Nonfiction</option></select></div>
-        <div class="field"><label>Subgenre</label><input id="fSub" list="subList"><datalist id="subList"></datalist></div>
+          <select id="fGenreSel" data-cat="genre"><option value="">—</option></select></div>
+        <div class="field"><label>Subgenre</label><select id="fSub" data-cat="subgenre"><option value="">—</option></select></div>
         <div class="field"><label>Pages</label><input id="fPages" type="number" inputmode="numeric"></div>
         <div class="field"><label>Published (year)</label>
           <div style="display:flex;gap:6px">
@@ -321,6 +321,20 @@
     <footer>
       <button class="btn" id="exportCancel">Cancel</button>
       <button class="btn primary" id="exportConfirm">Save</button>
+    </footer>
+  </div>
+</div>
+
+<div class="overlay" id="catAddOverlay">
+  <div class="modal" style="max-width:400px" role="dialog" aria-modal="true" aria-labelledby="catAddTitle">
+    <header><h2 id="catAddTitle">New genre</h2><button class="xbtn" id="catAddClose" aria-label="Close">×</button></header>
+    <div class="body">
+      <input type="text" id="catAddName" class="setselect" maxlength="40">
+      <p class="hint" style="margin:10px 0 0">Adds it to the list for every title. Manage the lists in App Settings › Categories.</p>
+    </div>
+    <footer>
+      <button class="btn" id="catAddCancel">Cancel</button>
+      <button class="btn primary" id="catAddOk">Add</button>
     </footer>
   </div>
 </div>

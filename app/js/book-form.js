@@ -27,27 +27,28 @@ function writeForm(book,onlyBook){             // populate form from a book (or 
     if(onlyBook && d.scope!=="book")return;
     const el=document.getElementById(d.el);
     if(d.type==="check")el.checked=book?!!book[d.key]:false;
-    else el.value=(book&&book[d.key]!=null)?book[d.key]:"";
+    else setRowValue(el,(book&&book[d.key]!=null)?String(book[d.key]):"");   // a select keeps a value that isn't in its list
   });
   writeAuthorRows(book?authorsOf(book):[{}]);   // authors are part of the work
 }
 // Author rows in the form. The first row is the main author (its inputs keep the old field ids).
 function authorRowHtml(){
-  const opts=k=>'<option value="">—</option>'+catList(k).map(v=>`<option>${escapeHtml(v)}</option>`).join("");
+  const opts=catOptions;
   return `<div class="arow">
     <label class="af"><span>First name</span><input data-a="first"></label>
     <label class="af"><span>Last name</span><input data-a="last"></label>
     <label class="af"><span>Role</span><select data-a="role"><option value="">Author</option><option value="editor">Editor</option></select></label>
     <button class="arow-x" type="button" data-arm title="Remove this author" aria-label="Remove this author">×</button>
-    <label class="af"><span>Gender</span><select data-a="gender">${opts("gender")}</select></label>
+    <label class="af"><span>Gender</span><select data-a="gender" data-cat="gender">${opts("gender")}</select></label>
     <label class="af"><span>Country of origin</span><input data-a="country" list="countryList" placeholder="Where the author was born"></label>
-    <label class="af"><span>Region of origin</span><select data-a="region">${opts("region")}</select></label></div>`;}
+    <label class="af"><span>Region of origin</span><select data-a="region" data-cat="region">${opts("region")}</select></label></div>`;}
 function readAuthorRows(){
   return [...document.querySelectorAll("#authorRows .arow")].map(r=>{const a={};
     r.querySelectorAll("[data-a]").forEach(el=>{const v=el.value.trim();if(v)a[el.dataset.a]=v;});return a;});}
 function setRowValue(el,v){
-  if(el.tagName==="SELECT"&&v&&![...el.options].some(o=>o.value===v)){const o=document.createElement("option");o.textContent=v;el.appendChild(o);}
-  el.value=v||"";}
+  if(el.tagName==="SELECT"&&v&&![...el.options].some(o=>o.value===v)){const o=document.createElement("option");o.textContent=v;
+    el.insertBefore(o,el.querySelector('option[value="__add"]'));}
+  el.value=v||"";if(el.dataset.cat)el.dataset.prev=el.value;}
 function writeAuthorRows(list){
   const host=document.getElementById("authorRows");if(!host)return;
   list=list&&list.length?list:[{}];
@@ -318,7 +319,7 @@ async function autofill(){
     let genre=subj.length?(isFic?"Fiction":"Nonfiction"):"";
     if(subj.some(s=>/biography|memoir/.test(s)))genre="Nonfiction";
     document.getElementById("fGenreSel").value=genre;
-    document.getElementById("fSub").value=guessSub(subj,genre);
+    setRowValue(document.getElementById("fSub"),guessSub(subj,genre));
     // nationality via Wikidata
     msg.innerHTML='<span class="spinner"></span> Looking up author origin…';
     let country=null;
@@ -398,13 +399,40 @@ function initLists(){
   document.getElementById("countryList").innerHTML=Object.keys(COUNTRY_REGION).map(c=>`<option value="${c}">`).join("");
   refreshCategoryPickers();
 }
-// The book form's genre, subgenre, gender and region choices follow the category lists.
+// The book form's genre, subgenre, gender and region choices follow the category lists,
+// each ending with "+ Add new…", which asks for a name and adds it to that list (as Settings › Categories does).
+function catOptions(k){return '<option value="">—</option>'+catList(k).map(v=>`<option>${escapeHtml(v)}</option>`).join("")+
+  '<option value="__add">+ Add new…</option>';}
 function refreshCategoryPickers(){
-  const sel=(id,k)=>{const s=document.getElementById(id);if(!s)return;const cur=s.value;
-    s.innerHTML='<option value="">—</option>'+catList(k).map(v=>`<option>${escapeHtml(v)}</option>`).join("");s.value=cur;};
-  sel("fGenreSel","genre");sel("fGender","gender");sel("fRegionSel","region");
-  document.querySelectorAll('#authorRows .arow:not([data-main]) select[data-a="gender"],#authorRows .arow:not([data-main]) select[data-a="region"]').forEach(s=>{
-    const cur=s.value;s.innerHTML='<option value="">—</option>'+catList(s.dataset.a).map(v=>`<option>${escapeHtml(v)}</option>`).join("");setRowValue(s,cur);});
-  const dl=document.getElementById("subList");if(dl)dl.innerHTML=catList("subgenre").map(v=>`<option value="${escapeHtml(v)}">`).join("");
+  document.querySelectorAll("select[data-cat]").forEach(s=>{const cur=s.value==="__add"?(s.dataset.prev||""):s.value;
+    s.innerHTML=catOptions(s.dataset.cat);setRowValue(s,cur);});
+  const dl=document.getElementById("subList");if(dl)dl.innerHTML=catList("subgenre").map(v=>`<option value="${escapeHtml(v)}">`).join("");   // profile's inline edit
 }
+const CAT_ADD_NAME={genre:"genre",subgenre:"subgenre",gender:"gender",region:"region"};
+let CAT_ADD=null;   // {sel, k} while the New … dialog is open
+document.addEventListener("focusin",e=>{const s=e.target.closest&&e.target.closest("select[data-cat]");if(s&&s.value!=="__add")s.dataset.prev=s.value;});
+document.addEventListener("change",e=>{const s=e.target.closest&&e.target.closest("select[data-cat]");if(!s)return;
+  if(s.value!=="__add"){s.dataset.prev=s.value;return;}
+  e.stopImmediatePropagation();
+  s.value=s.dataset.prev||"";   // back to what it was until a name is added
+  CAT_ADD={sel:s,k:s.dataset.cat};
+  document.getElementById("catAddTitle").textContent="New "+CAT_ADD_NAME[s.dataset.cat];
+  const inp=document.getElementById("catAddName");inp.value="";inp.placeholder="Name";
+  document.getElementById("catAddOverlay").classList.add("open");setTimeout(()=>inp.focus(),0);},true);
+function closeCatAdd(){document.getElementById("catAddOverlay").classList.remove("open");
+  const c=CAT_ADD;CAT_ADD=null;if(c)c.sel.focus();}
+async function confirmCatAdd(){if(!CAT_ADD)return;
+  const {sel,k}=CAT_ADD,v=document.getElementById("catAddName").value.replace(/\s+/g," ").trim().slice(0,40);
+  if(!v){document.getElementById("catAddName").focus();return;}
+  const have=catList(k).find(x=>x.toLowerCase()===v.toLowerCase());
+  closeCatAdd();
+  if(!have)await addCategory(k,v);   // saves the list and refreshes every picker
+  setRowValue(sel,have||v);sel.dataset.prev=sel.value;sel.dispatchEvent(new Event("input",{bubbles:true}));
+  if(have)toast(`“${have}” was already in the list`);}
+document.getElementById("catAddOk").onclick=confirmCatAdd;
+document.getElementById("catAddCancel").onclick=closeCatAdd;
+document.getElementById("catAddClose").onclick=closeCatAdd;
+document.getElementById("catAddName").addEventListener("keydown",e=>{
+  if(e.key==="Enter"){e.preventDefault();confirmCatAdd();}
+  else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeCatAdd();}});
 
