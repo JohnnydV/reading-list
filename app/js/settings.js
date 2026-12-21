@@ -1,0 +1,209 @@
+/* ============ COLUMN PICKER ============ */
+// Every table can show or hide its columns from the ⋮ button in its first header cell.
+// Choices are remembered per table by header label, and travel in library.json's settings
+// (so the iPad matches the Mac). The first column, and any header marked data-lock or
+// without a label (like the Reading List's buttons), always shows.
+const COLS_KEY="readingListHiddenCols";
+const COL_DEFAULT_HIDDEN={library:["Gender","Country","Tags","Published"],reading:["Gender","Country","Tags","Published"],queue:["Country","Region"]};
+function hiddenColsAll(){try{const o=JSON.parse(localStorage.getItem(COLS_KEY));return o&&typeof o==="object"&&!Array.isArray(o)?o:{};}catch(e){return {};}}
+function hiddenColsFor(key){const o=hiddenColsAll();return new Set(Array.isArray(o[key])?o[key]:(COL_DEFAULT_HIDDEN[key]||[]));}
+function colHeads(table){
+  const ths=table&&table.tHead&&table.tHead.rows[0]?[...table.tHead.rows[0].cells]:[];
+  ths.forEach(th=>{if(th.dataset.col==null)th.dataset.col=th.textContent.replace(/[▲▼⋮]/g,"").trim();});
+  return ths;
+}
+function colLocked(th,i){return !i||th.hasAttribute("data-lock")||th.hasAttribute("data-colanchor")||!th.dataset.col;}
+// Apply the saved choices to `table` and give it a ⋮ button. Call after each time the table is drawn.
+function colToggle(table,key){
+  const ths=colHeads(table);if(!ths.length)return;
+  const hid=hiddenColsFor(key),off=new Set();
+  ths.forEach((th,i)=>{if(!colLocked(th,i)&&hid.has(th.dataset.col))off.add(i);});
+  [...table.rows].forEach(r=>{if(r.cells.length!==ths.length)return;   // skip rows that span columns
+    [...r.cells].forEach((c,i)=>c.classList.toggle("colhid",off.has(i)));});
+  const anchor=ths.find(th=>th.hasAttribute("data-colanchor"))||ths[0];
+  if(anchor.querySelector(".colbtn"))return;
+  const b=document.createElement("button");
+  b.type="button";b.className="colbtn";b.textContent="⋮";b.title="Show or hide columns";b.setAttribute("aria-label","Show or hide columns");
+  b.onclick=e=>{e.stopPropagation();e.preventDefault();
+    if(COL_MENU&&COL_MENU.btn===b){closeColMenu();return;}
+    openColMenu(table,key,b);};
+  anchor.appendChild(b);
+}
+let COL_MENU=null;
+function closeColMenu(){if(!COL_MENU)return;COL_MENU.el.remove();
+  document.removeEventListener("mousedown",COL_MENU.out,true);document.removeEventListener("keydown",COL_MENU.esc,true);COL_MENU=null;}
+function openColMenu(table,key,btn){
+  closeColMenu();
+  const opts=colHeads(table).filter((th,i)=>!colLocked(th,i)).map(th=>th.dataset.col);
+  const hid=hiddenColsFor(key);
+  const m=document.createElement("div");m.className="colmenu";
+  m.innerHTML=`<div class="colmenu-h">Columns</div>`+
+    opts.map(l=>`<label><input type="checkbox" data-col="${escapeHtml(l)}"${hid.has(l)?"":" checked"}><span>${escapeHtml(l)}</span></label>`).join("")+
+    `<button type="button" class="btn" data-colall>Show all</button>`;
+  const save=()=>{const now=new Set([...m.querySelectorAll("input[data-col]")].filter(x=>!x.checked).map(x=>x.dataset.col));
+    // keep choices for columns this table isn't showing right now
+    hid.forEach(l=>{if(!opts.includes(l))now.add(l);});
+    const o=hiddenColsAll();o[key]=[...now];
+    try{localStorage.setItem(COLS_KEY,JSON.stringify(o));}catch(e){}
+    colToggle(table,key);saveDash();};
+  m.addEventListener("change",save);
+  m.querySelector("[data-colall]").onclick=()=>{m.querySelectorAll("input[data-col]").forEach(x=>x.checked=true);save();};
+  document.body.appendChild(m);
+  const r=btn.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+"px";
+  m.style.top=(r.bottom+4+h>innerHeight-8?Math.max(8,r.top-h-4):r.bottom+4)+"px";
+  const out=e=>{if(!m.contains(e.target)&&e.target!==btn)closeColMenu();};
+  const esc=e=>{if(e.key==="Escape"){e.stopPropagation();closeColMenu();btn.focus();}};
+  document.addEventListener("mousedown",out,true);document.addEventListener("keydown",esc,true);
+  COL_MENU={el:m,btn,out,esc};
+  const first=m.querySelector("input");if(first)first.focus();
+}
+window.addEventListener("resize",closeColMenu);
+window.addEventListener("scroll",e=>{if(COL_MENU&&!COL_MENU.el.contains(e.target))closeColMenu();},true);
+
+/* ============ FEATURES ============
+   Settings → Features turns tabs and parts of the app off, down to a plain Library list.
+   Off only hides things: no data is removed, and turning a feature back on brings it all back.
+   The list of what's off travels in library.json's settings, like the tab order. */
+const FEAT_KEY="readingListFeaturesOff";
+// tab: the tab it shows or hides. needs: only available while that feature is on.
+const FEATURE_DEFS=[
+  {k:"dashboard",tab:"dashboard",label:"Dashboard",desc:"Charts and summary tiles"},
+  {k:"reading",tab:"reading",label:"Currently Reading",desc:"Titles in progress"},
+  {k:"queue",tab:"queue",label:"Queue",desc:"Titles to read next"},
+  {k:"perennial",tab:"perennial",label:"Perennial Shelf",desc:"Titles to re-read, and the ★ Perennial button"},
+  {k:"highlights",tab:"highlights",label:"Highlights",desc:"Kindle import, added highlights, favorites and highlight tiles"},
+  // Sub-features: listed under their parent, and only available while it's on.
+  {k:"vocab",tab:"vocab",label:"Vocabulary",desc:"Treat single-word highlights as vocabulary words, with definitions",needs:"highlights"},
+  {k:"dedupe",label:"Smart de-duplication",desc:"Skip repeated passages on Kindle import, keeping the longest, and show Remove duplicates",needs:"highlights"},
+  {k:"model",tab:"model",label:"Model",desc:"The regression model used to estimate word count"},
+  {k:"stats",label:"Library summary",desc:"The ribbon of summary statistics above the Bookshelf"},
+  {k:"tags",label:"Tags",desc:"Searchable tags for titles"},
+  {k:"notes",label:"Notes",desc:"Notes on titles, added in the book profile"},
+];
+function featuresOff(){try{const a=JSON.parse(localStorage.getItem(FEAT_KEY));return Array.isArray(a)?a:[];}catch(e){return [];}}
+function featureOn(k){
+  const d=FEATURE_DEFS.find(x=>x.k===k);if(!d)return true;          // Library and anything unknown: always on
+  return !featuresOff().includes(k)&&(!d.needs||featureOn(d.needs));
+}
+function tabOn(view){const d=FEATURE_DEFS.find(x=>x.tab===view);return !d||featureOn(d.k);}
+// Show or hide everything that depends on a feature. Safe to call any time.
+function applyFeatures(){
+  const root=document.documentElement;
+  FEATURE_DEFS.forEach(d=>root.classList.toggle("off-"+d.k,!featureOn(d.k)));
+  document.querySelectorAll(".tabs .tab[data-view]").forEach(t=>{t.hidden=!tabOn(t.dataset.view);});
+  const q=document.getElementById("search");
+  if(q)q.placeholder="Search title, author"+(featureOn("tags")?", tag":"")+(featureOn("notes")?", notes":"")+"…";
+  if(!tabOn(currentView)){currentView="library";
+    document.querySelectorAll(".tabs .tab").forEach(x=>x.classList.toggle("active",x.dataset.view==="library"));}
+}
+function setFeature(k,on){
+  const off=new Set(featuresOff());if(on)off.delete(k);else off.add(k);
+  try{localStorage.setItem(FEAT_KEY,JSON.stringify([...off]));}catch(e){}
+  applyFeatures();renderFeatureSettings();render();saveDash();   // saveDash: the choice is saved with the library
+}
+function renderFeatureSettings(){
+  const host=document.getElementById("featureList");if(!host)return;
+  const off=new Set(featuresOff());
+  // A sub-feature keeps its own on/off while its parent is off: it's shown greyed out, as it will be when the parent comes back.
+  const row=d=>{const blocked=d.needs&&!featureOn(d.needs),on=!off.has(d.k);
+    return `<label class="featrow${d.needs?" sub":""}${blocked?" blocked":""}"><input type="checkbox" data-feat="${d.k}"${on?" checked":""}${blocked?" disabled":""}>`+
+      `<span><b>${d.label}</b><span class="muted">${d.desc}</span></span></label>`;};
+  const withSubs=d=>row(d)+FEATURE_DEFS.filter(x=>x.needs===d.k).map(row).join("");
+  const top=FEATURE_DEFS.filter(d=>!d.needs);
+  host.innerHTML=`<div class="setlabel">Tabs</div>`+
+    `<label class="featrow"><input type="checkbox" checked disabled><span><b>Bookshelf</b><span class="muted">Always on</span></span></label>`+
+    top.filter(d=>d.tab).map(withSubs).join("")+
+    `<div class="setlabel" style="margin-top:14px">Details</div>`+top.filter(d=>!d.tab).map(withSubs).join("");
+  host.querySelectorAll("[data-feat]").forEach(x=>x.onchange=()=>setFeature(x.dataset.feat,x.checked));
+}
+// Dashboard tiles that belong to a feature that's off are hidden (and left out of the tile gallery).
+// The model's own charts go with the Model tab; "your reading vs training sample" is about your reading, so it stays.
+const TILE_FEATURE={hlBooks:"highlights",randomHl:"highlights"};
+function tileFeatureOn(type){const def=type&&WIDGETS[type];
+  if(TILE_FEATURE[type])return featureOn(TILE_FEATURE[type]);
+  return !(def&&def.group==="model")||featureOn("model");}
+
+/* --- settings --- */
+function openSettings(){
+  setThemeAttr();
+  // always open on the Theme tab
+  document.querySelectorAll(".set-tab").forEach((x,i)=>x.classList.toggle("active",i===0));
+  document.querySelectorAll(".set-pane").forEach(p=>{p.hidden = p.dataset.spane!=="theme";});
+  renderCatColorList(); renderCatPalette();
+  renderLibraries(); renderFeatureSettings(); renderCatEditor();
+  document.getElementById("settingsOverlay").classList.add("open");
+}
+function closeSettings(){document.getElementById("settingsOverlay").classList.remove("open");}
+/* ----- category color picker ----- */
+const CAT_GROUPS=()=>[["Genre",catList("genre")],["Subgenre",catList("subgenre")],
+  ["Region",catList("region")],["Gender",catList("gender")]];
+let catSel=null;
+/* ============ CATEGORY LISTS (Settings › Categories) ============ */
+const CAT_KINDS=[["genre","Genres","New genre"],["subgenre","Subgenres","New subgenre"],["region","Regions of origin","New region"],["gender","Author genders","New gender"]];
+function renderCatEditor(){
+  const host=document.getElementById("catEditor");if(!host)return;
+  host.innerHTML=CAT_KINDS.map(([k,label,ph])=>`<div class="catgroup"><label class="setlabel">${label}</label>
+    <div class="catchips">${catList(k).map(v=>{const n=catUses(k,v),canX=!n&&!CAT_LOCKED.has(k+":"+v);
+      return `<span class="catchip${canX?"":" nox"}" title="${n?`${n} title${n===1?"":"s"}`:"Not used yet"}">${escapeHtml(v)} <span class="n">${n}</span>`+
+        (canX?`<button class="catx" data-ck="${k}" data-cv="${escapeHtml(v)}" aria-label="Remove ${escapeHtml(v)}">×</button>`:"")+`</span>`;}).join("")}</div>
+    <div class="hexrow"><input type="text" data-cadd="${k}" placeholder="${ph}" maxlength="40" style="flex:1"><button class="btn" data-caddbtn="${k}">Add</button></div></div>`).join("");
+}
+async function catChanged(msg){
+  await persist();refreshCategoryPickers();render();renderCatEditor();
+  try{renderCatColorList();}catch(e){}
+  if(msg)toast(msg);}
+async function addCategory(k,v){
+  v=(v||"").replace(/\s+/g," ").trim().slice(0,40);if(!v)return;
+  const have=catList(k);if(have.some(x=>x.toLowerCase()===v.toLowerCase())){toast(`“${v}” is already in the list`);return;}
+  if(!CATS)CATS={};if(!Array.isArray(CATS[k]))CATS[k]=catReg(k).slice();
+  CATS[k].push(v);await catChanged(`Added “${v}”`);}
+async function removeCategory(k,v){
+  if(catUses(k,v)||CAT_LOCKED.has(k+":"+v))return;
+  if(!CATS)CATS={};if(!Array.isArray(CATS[k]))CATS[k]=catReg(k).slice();
+  CATS[k]=CATS[k].filter(x=>x!==v);
+  await catChanged();
+  toastUndo(`Removed “${v}”`,async()=>{if(!CATS[k].includes(v))CATS[k].push(v);await catChanged(`“${v}” restored`);});}
+(function wireCatEditor(){
+  const host=document.getElementById("catEditor");if(!host)return;
+  host.addEventListener("click",e=>{
+    const x=e.target.closest(".catx");if(x){removeCategory(x.dataset.ck,x.dataset.cv);return;}
+    const a=e.target.closest("[data-caddbtn]");if(a){const inp=host.querySelector(`[data-cadd="${a.dataset.caddbtn}"]`);addCategory(a.dataset.caddbtn,inp&&inp.value);}});
+  host.addEventListener("keydown",e=>{const inp=e.target.closest("[data-cadd]");
+    if(inp&&e.key==="Enter"){e.preventDefault();addCategory(inp.dataset.cadd,inp.value);}});
+})();
+function renderCatColorList(){
+  const chip=name=>`<button class="catchip ${catSel===name?'sel':''}" data-cat="${name}">
+       <span class="sw" style="background:${catColor(name)}"></span>${escapeHtml(name)}</button>`;
+  document.getElementById("catColorList").innerHTML=CAT_GROUPS().map(([label,names])=>
+    `<div class="catgroup"><div class="catgroup-label">${label}</div><div class="catgroup-chips">${names.map(chip).join("")}</div></div>`).join("");
+}
+function renderCatPalette(){
+  const host=document.getElementById("catPalette");
+  if(!catSel){host.style.display="none";return;}
+  const cur=catColor(catSel), ov=getCatColors()[catSel];
+  host.style.display="block";
+  host.innerHTML=`
+    <div class="pphead">Color for “${escapeHtml(catSel)}”
+      <button class="btn ghost" id="catUseDefault" style="padding:2px 7px;float:right">Use default</button></div>
+    <div class="pplabel">Catppuccin (follows the theme)</div>
+    <div class="swrow">${CPP_SWATCHES.map(n=>`<button class="swatch ${ov==='cat:'+n?'active':''}" title="${n}" data-set="cat:${n}" style="background:${cssVar('--'+n)}"></button>`).join("")}</div>
+    <div class="pplabel">More colors</div>
+    <div class="swrow">${EXTENDED_SWATCHES.map(h=>`<button class="swatch ${(ov||'').toLowerCase()===h?'active':''}" data-set="${h}" style="background:${h}"></button>`).join("")}</div>
+    <div class="hexrow">
+      <input type="color" class="nativecol" id="catNative" value="${/^#/.test(cur)?cur:'#888888'}" title="Custom color">
+      <input type="text" id="catHex" placeholder="#rrggbb" value="${/^#/.test(cur)?cur:''}">
+      <button class="btn" id="catHexApply">Apply hex</button>
+    </div>`;
+}
+function setCatColor(value){
+  if(!catSel)return;
+  const m=getCatColors(); m[catSel]=value; saveCatColors(m);
+  renderCatColorList(); renderCatPalette(); render();
+}
+function clearCatColor(){
+  if(!catSel)return;
+  const m=getCatColors(); delete m[catSel]; saveCatColors(m);
+  renderCatColorList(); renderCatPalette(); render();
+}
+

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reading List</title>
+  <style>
+    html,body{margin:0;height:100%;background:#1e1e2e;color:#cdd6f4;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+    #boot{display:flex;height:100%;align-items:center;justify-content:center;
+      flex-direction:column;gap:10px;opacity:.85;text-align:center;padding:24px}
+    #boot .t{font-size:15px}
+    #boot .s{font-size:12.5px;opacity:.7;max-width:420px}
+    a{color:#89b4fa}
+  </style>
+</head>
+<body>
+  <!-- This tiny shell is the only thing baked into the Mac app. It loads the REAL app
+       (Reading List.html) live from the iCloud folder at launch, so updating the app
+       never needs a rebuild — just change Reading List.html and reopen / ↻ Load latest. -->
+  <div id="boot"><div class="t">Loading your library…</div></div>
+  <script>
+    (async function () {
+      const boot = document.getElementById("boot");
+      try {
+        const html = await window.__TAURI__.core.invoke("read_html");
+        if (!html || !html.trim()) {
+          boot.innerHTML = '<div class="t">Couldn’t find Reading List.html</div>' +
+            '<div class="s">Expected it in your iCloud Drive → <b>Reading List App</b> folder, ' +
+            'next to library.json.</div>';
+          return;
+        }
+        // Render the live app. document.write runs its inline scripts; window (and the
+        // Tauri bridge) persist across the rewrite, so read_library/write_library keep working.
+        document.open();
+        document.write(html);
+        document.close();
+      } catch (e) {
+        boot.innerHTML = '<div class="t">Could not load the app</div>' +
+          '<div class="s">' + String(e) + '</div>';
+      }
+    })();
+  </script>
+</body>
+</html>

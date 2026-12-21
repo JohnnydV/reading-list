@@ -1,0 +1,85 @@
+/* ===== Catppuccin flavors: raw palettes ===== */
+html[data-theme="latte"]{
+  --crust:#dce0e8; --mantle:#e6e9ef; --base:#eff1f5;
+  --surface0:#ccd0da; --surface1:#bcc0cc; --surface2:#acb0be;
+  --overlay0:#9ca0b0; --overlay1:#8c8fa1;
+  --text:#4c4f69; --subtext1:#5c5f77; --subtext0:#6c6f85;
+  --blue:#1e66f5; --lavender:#7287fd; --sapphire:#209fb5; --sky:#04a5e5; --teal:#179299;
+  --green:#40a02b; --yellow:#df8e1d; --peach:#fe640b; --mauve:#8839ef; --pink:#ea76cb;
+  --red:#d20f39; --maroon:#e64553;
+}
+html[data-theme="frappe"]{
+  --crust:#232634; --mantle:#292c3c; --base:#303446;
+  --surface0:#414559; --surface1:#51576d; --surface2:#626880;
+  --overlay0:#737994; --overlay1:#838ba7;
+  --text:#c6d0f5; --subtext1:#b5bfe2; --subtext0:#a5adce;
+  --blue:#8caaee; --lavender:#babbf1; --sapphire:#85c1dc; --sky:#99d1db; --teal:#81c8be;
+  --green:#a6d189; --yellow:#e5c890; --peach:#ef9f76; --mauve:#ca9ee6; --pink:#f4b8e4;
+  --red:#e78284; --maroon:#ea999c;
+}
+html[data-theme="macchiato"]{
+  --crust:#181926; --mantle:#1e2030; --base:#24273a;
+  --surface0:#363a4f; --surface1:#494d64; --surface2:#5b6078;
+  --overlay0:#6e738d; --overlay1:#8087a2;
+  --text:#cad3f5; --subtext1:#b8c0e0; --subtext0:#a5adcb;
+  --blue:#8aadf4; --lavender:#b7bdf8; --sapphire:#7dc4e4; --sky:#91d7e3; --teal:#8bd5ca;
+  --green:#a6da95; --yellow:#eed49f; --peach:#f5a97f; --mauve:#c6a0f6; --pink:#f5bde6;
+  --red:#ed8796; --maroon:#ee99a0;
+}
+html[data-theme="mocha"]{
+  --crust:#11111b; --mantle:#181825; --base:#1e1e2e;
+  --surface0:#313244; --surface1:#45475a; --surface2:#585b70;
+  --overlay0:#6c7086; --overlay1:#7f849c;
+  --text:#cdd6f4; --subtext1:#bac2de; --subtext0:#a6adc8;
+  --blue:#89b4fa; --lavender:#b4befe; --sapphire:#74c7ec; --sky:#89dceb; --teal:#94e2d5;
+  --green:#a6e3a1; --yellow:#f9e2af; --peach:#fab387; --mauve:#cba6f7; --pink:#f5c2e7;
+  --red:#f38ba8; --maroon:#eba0ac;
+}
+html[data-theme="nord"]{
+  --crust:#242933; --mantle:#2b3140; --base:#2e3440;
+  --surface0:#3b4252; --surface1:#434c5e; --surface2:#4c566a;
+  --overlay0:#4c566a; --overlay1:#616e88;
+  --text:#eceff4; --subtext1:#e5e9f0; --subtext0:#d8dee9;
+  --blue:#81a1c1; --lavender:#b48ead; --sapphire:#5e81ac; --sky:#88c0d0; --teal:#8fbcbb;
+  --green:#a3be8c; --yellow:#ebcb8b; --peach:#d08770; --mauve:#b48ead; --pink:#ca9dbb;
+  --red:#bf616a; --maroon:#b4636b;
+}
+html[data-theme="gruvbox"]{
+  --crust:#1b1b1b; --mantle:#1d2021; --base:#282828;
+  --surface0:#3c3836; --surface1:#504945; --surface2:#665c54;
+  --overlay0:#7c6f64; --overlay1:#928374;
+  --text:#ebdbb2; --subtext1:#d5c4a1; --subtext0:#bdae93;
+  --blue:#83a598; --lavender:#d3869b; --sapphire:#458588; --sky:#8ec07c; --teal:#8ec07c;
+  --green:#b8bb26; --yellow:#fabd2f; --peach:#fe8019; --mauve:#d3869b; --pink:#e6a0b0;
+  --red:#fb4934; --maroon:#cc241d;
+}
+html[data-theme="dracula"]{
+  --crust:#191a21; --mantle:#21222c; --base:#282a36;
+  --surface0:#343746; --surface1:#44475a; --surface2:#565869;
+  --overlay0:#6272a4; --overlay1:#7b88b8;
+  --text:#f8f8f2; --subtext1:#e2e2dc; --subtext0:#c8c8c2;
+  --blue:#8be9fd; --lavender:#bd93f9; --sapphire:#6272a4; --sky:#8be9fd; --teal:#50fa7b;
+  --green:#50fa7b; --yellow:#f1fa8c; --peach:#ffb86c; --mauve:#bd93f9; --pink:#ff79c6;
+  --red:#ff5555; --maroon:#ff6e6e;
+}
+html[data-theme="solarized-light"]{
+  --crust:#fdf6e3; --mantle:#f4eeda; --base:#eee8d5;
+  --surface0:#e3ddc8; --surface1:#d6cfb8; --surface2:#c9c2a8;
+  --overlay0:#93a1a1; --overlay1:#839496;
+  --text:#073642; --subtext1:#586e75; --subtext0:#657b83;
+  --blue:#268bd2; --lavender:#6c71c4; --sapphire:#2076c2; --sky:#2aa198; --teal:#2aa198;
+  --green:#859900; --yellow:#b58900; --peach:#cb4b16; --mauve:#6c71c4; --pink:#d33682;
+  --red:#dc322f; --maroon:#c1504a;
+}
+html[data-theme="light"]{--crust:#e3e5e8; --mantle:#f2f3f5; --base:#fafafa; --surface0:#e8eaed; --surface1:#d9dce0; --surface2:#c4c8cd; --overlay0:#9aa0a6; --overlay1:#80868b; --text:#1f2328; --subtext1:#3c4248; --subtext0:#5f6670; --blue:#2563eb; --lavender:#4f46e5; --sapphire:#0e7490; --sky:#0284c7; --teal:#0f766e; --green:#15803d; --yellow:#b45309; --peach:#c2410c; --mauve:#7c3aed; --pink:#be185d; --red:#dc2626; --maroon:#9f1239;}
+html[data-theme="dark"]{--crust:#111113; --mantle:#1f1f23; --base:#18181b; --surface0:#2a2a2f; --surface1:#3a3a40; --surface2:#4a4a52; --overlay0:#6b6b75; --overlay1:#85858f; --text:#e8e8ec; --subtext1:#c9c9d0; --subtext0:#a1a1aa; --blue:#60a5fa; --lavender:#93c5fd; --sapphire:#38bdf8; --sky:#7dd3fc; --teal:#2dd4bf; --green:#4ade80; --yellow:#facc15; --peach:#fb923c; --mauve:#c084fc; --pink:#f472b6; --red:#f87171; --maroon:#e11d48;}
+html[data-theme="paper"]{--crust:#e6dbc6; --mantle:#efe6d4; --base:#f6efe1; --surface0:#e8dcc5; --surface1:#dccdb2; --surface2:#cdbb9c; --overlay0:#a8977a; --overlay1:#8f7f64; --text:#3b3024; --subtext1:#54473a; --subtext0:#6b5c4b; --blue:#2f6690; --lavender:#4f7fa8; --sapphire:#2a7d8c; --sky:#3b8fa6; --teal:#3a8075; --green:#5d7c2f; --yellow:#a87a12; --peach:#b85c26; --mauve:#7a4f8f; --pink:#a5507a; --red:#a33a2e; --maroon:#8a3b34;}
+html[data-theme="high-contrast"]{--crust:#e8e8e8; --mantle:#f4f4f4; --base:#ffffff; --surface0:#ececec; --surface1:#d6d6d6; --surface2:#bdbdbd; --overlay0:#6e6e6e; --overlay1:#555555; --text:#000000; --subtext1:#222222; --subtext0:#444444; --blue:#0b57d0; --lavender:#0842a0; --sapphire:#00739a; --sky:#0087b0; --teal:#00796b; --green:#2e7d32; --yellow:#a86b00; --peach:#c2410c; --mauve:#7b1fa2; --pink:#ad1457; --red:#c62828; --maroon:#8e2424;}
+html[data-theme="gruvbox-light"]{--crust:#ebdbb2; --mantle:#f2e5bc; --base:#fbf1c7; --surface0:#ebdbb2; --surface1:#d5c4a1; --surface2:#bdae93; --overlay0:#a89984; --overlay1:#928374; --text:#3c3836; --subtext1:#504945; --subtext0:#665c54; --blue:#076678; --lavender:#458588; --sapphire:#458588; --sky:#427b58; --teal:#427b58; --green:#79740e; --yellow:#b57614; --peach:#af3a03; --mauve:#8f3f71; --pink:#b16286; --red:#9d0006; --maroon:#cc241d;}
+html[data-theme="rose-pine-dawn"]{--crust:#f2e9e1; --mantle:#f4ede8; --base:#faf4ed; --surface0:#ebe3dc; --surface1:#dfdad9; --surface2:#cecacd; --overlay0:#9893a5; --overlay1:#797593; --text:#575279; --subtext1:#625d82; --subtext0:#797593; --blue:#286983; --lavender:#907aa9; --sapphire:#56949f; --sky:#3e8fb0; --teal:#56949f; --green:#5f8c6f; --yellow:#ea9d34; --peach:#d7827e; --mauve:#907aa9; --pink:#c77fa0; --red:#b4637a; --maroon:#a3485f;}
+html[data-theme="solarized-dark"]{--crust:#001f27; --mantle:#002731; --base:#002b36; --surface0:#073642; --surface1:#0d4250; --surface2:#3a5a63; --overlay0:#586e75; --overlay1:#657b83; --text:#e4ddc8; --subtext1:#93a1a1; --subtext0:#839496; --blue:#268bd2; --lavender:#6c71c4; --sapphire:#2076c2; --sky:#2aa198; --teal:#2aa198; --green:#859900; --yellow:#b58900; --peach:#cb4b16; --mauve:#6c71c4; --pink:#d33682; --red:#dc322f; --maroon:#c1504a;}
+html[data-theme="tokyo-night"]{--crust:#101014; --mantle:#16161e; --base:#1a1b26; --surface0:#292e42; --surface1:#3b4261; --surface2:#414868; --overlay0:#565f89; --overlay1:#737aa2; --text:#c0caf5; --subtext1:#a9b1d6; --subtext0:#9aa5ce; --blue:#7aa2f7; --lavender:#bb9af7; --sapphire:#2ac3de; --sky:#7dcfff; --teal:#73daca; --green:#9ece6a; --yellow:#e0af68; --peach:#ff9e64; --mauve:#9d7cd8; --pink:#f78ec1; --red:#f7768e; --maroon:#db4b4b;}
+html[data-theme="rose-pine"]{--crust:#13111c; --mantle:#16141f; --base:#191724; --surface0:#26233a; --surface1:#403d52; --surface2:#524f67; --overlay0:#6e6a86; --overlay1:#908caa; --text:#e0def4; --subtext1:#c9c5e0; --subtext0:#908caa; --blue:#9ccfd8; --lavender:#c4a7e7; --sapphire:#31748f; --sky:#9ccfd8; --teal:#7fb4be; --green:#8fc0a9; --yellow:#f6c177; --peach:#ea9a97; --mauve:#c4a7e7; --pink:#ebbcba; --red:#eb6f92; --maroon:#b4637a;}
+html[data-theme="everforest"]{--crust:#1e2326; --mantle:#232a2e; --base:#2d353b; --surface0:#343f44; --surface1:#3d484d; --surface2:#475258; --overlay0:#7a8478; --overlay1:#859289; --text:#d3c6aa; --subtext1:#c9bfa5; --subtext0:#9da9a0; --blue:#7fbbb3; --lavender:#83c092; --sapphire:#6ea8a0; --sky:#93c9c0; --teal:#83c092; --green:#a7c080; --yellow:#dbbc7f; --peach:#e69875; --mauve:#d699b6; --pink:#e0a3c0; --red:#e67e80; --maroon:#c46d6f;}
+html[data-theme="kanagawa"]{--crust:#16161d; --mantle:#1a1a22; --base:#1f1f28; --surface0:#2a2a37; --surface1:#363646; --surface2:#54546d; --overlay0:#727169; --overlay1:#8a8980; --text:#dcd7ba; --subtext1:#c8c093; --subtext0:#a6a69c; --blue:#7e9cd8; --lavender:#9cabca; --sapphire:#658594; --sky:#7fb4ca; --teal:#7aa89f; --green:#98bb6c; --yellow:#e6c384; --peach:#ffa066; --mauve:#957fb8; --pink:#d27e99; --red:#e46876; --maroon:#c34043;}
+html[data-theme="one-dark"]{--crust:#1b1f23; --mantle:#21252b; --base:#282c34; --surface0:#2c313a; --surface1:#3e4451; --surface2:#4b5263; --overlay0:#5c6370; --overlay1:#737c8c; --text:#d7dae0; --subtext1:#abb2bf; --subtext0:#9da5b4; --blue:#61afef; --lavender:#8cc2f2; --sapphire:#56b6c2; --sky:#7fd1db; --teal:#4fb3a5; --green:#98c379; --yellow:#e5c07b; --peach:#d19a66; --mauve:#c678dd; --pink:#e48ccb; --red:#e06c75; --maroon:#be5046;}

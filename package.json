@@ -1,0 +1,15 @@
+{
+  "name": "reading-list",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "deploy": "node tools/deploy.mjs",
+    "dev": "node tools/dev.mjs",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

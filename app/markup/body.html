@@ -1,0 +1,393 @@
+<body>
+<header class="app">
+  <div class="bar">
+    <div class="brand"><h1 id="brandName">Reading List</h1><span class="sub" id="yearsub"></span></div>
+    <div class="status" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Loading…</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" data-view="library">Bookshelf</button>
+    <button class="tab" data-view="reading">Currently Reading</button>
+    <button class="tab" data-view="queue">Queue</button>
+    <button class="tab" data-view="dashboard">Dashboard</button>
+    <button class="tab" data-view="model">Model</button>
+    <button class="tab" data-view="highlights">Highlights</button>
+    <button class="tab" data-view="vocab">Vocabulary</button>
+    <button class="tab" data-view="perennial">Perennial Shelf</button>
+    <div class="actions">
+      <button class="btn" id="settingsBtn" title="Settings">⚙ Settings</button>
+      <button class="btn" id="connectBtn" title="Choose the library.json file to save changes to automatically.">Connect file</button>
+      <button class="btn" id="reloadBtn" title="Load latest saved library.">Load latest</button>
+      <button class="btn primary" id="addBtn">Add title</button>
+    </div>
+  </div>
+
+  <div id="syncHelp" class="help" style="display:none"></div>
+
+  <div id="stats" class="statwrap"></div>
+
+  <div class="toolbar">
+    <input type="search" id="search" placeholder="Search title, author, tag, notes…" title="Every word must match. #tag finds one tag.">
+    <select id="fYear"><option value="">All years</option></select>
+    <select id="fGenre"><option value="">All genres</option></select>
+    <select id="fRegion"><option value="">All regions</option></select>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="tablewrap" id="tablewrap">
+    <table>
+      <thead><tr id="headrow"></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" style="display:none">No titles match.</div>
+  </div>
+
+  <div id="perennialShelf" style="display:none"></div>
+  <section id="queue" style="display:none">
+    <div class="queue-head"><h2 class="viewtitle">Queue</h2><span class="muted" id="queueCount"></span>
+      <button class="btn primary" id="queueAddBtn">Add to Queue</button></div>
+    <div id="queueBody"></div>
+  </section>
+
+  <section id="dashboard" style="display:none">
+    <div id="boardHost">
+    <nav class="dash-pages" id="dashPages" hidden aria-label="Pages"></nav>
+    <div class="dash-toolbar">
+      <label for="dashScope" style="text-transform:none;font-weight:600;color:var(--ink)">Show</label>
+      <select id="dashScope">
+        <option value="all">All titles</option>
+        <option value="current">Current year</option>
+        <option value="reading">Currently Reading</option>
+        <option value="perennial">Perennial</option>
+        <option value="abandoned">Abandoned</option>
+      </select>
+      <span class="dash-scopehint" id="dashScopeHint">Filter data by attribute</span>
+      <div class="dash-actions">
+        <button class="btn" id="dashAddBtn">Add or remove tiles</button>
+        <button class="btn" id="dashZoomBtn" hidden>Show charts</button>
+        <button class="btn" id="dashEditBtn">Edit layout</button>
+      </div>
+    </div>
+    <p class="dash-edithint" id="dashEditHint" hidden><span class="hint-kbd">Select a tile to edit it. Drag or use the arrow keys to move it, and drag a corner to resize.</span><span class="hint-touch">Select a tile to edit it. Drag its title to move it<span class="hint-grip">, and drag a corner to resize</span>.</span></p>
+    <div class="charts" id="dashCharts"></div>
+    <p class="dashnote" id="dashNote"></p>
+    </div>
+  </section>
+
+  <section id="model" style="display:none">
+  </section>
+
+  <section id="highlights" style="display:none">
+    <div class="toolbar">
+      <input type="search" id="hlSearch" placeholder="Search highlights or titles…">
+      <label class="chk" style="white-space:nowrap"><input type="checkbox" id="hlFavOnly"> ★ Favorites only</label>
+      <button class="btn" id="hlDedupeBtn" title="Finds repeated highlights of the same passage and keeps the longest. A backup is saved first.">Remove duplicates</button>
+      <button class="btn" id="kindleBtn" style="display:none" title="Choose My Clippings.txt from a Kindle">Import from Kindle</button>
+      <span class="count" id="hlViewCount"></span>
+    </div>
+    <p class="dashnote" id="hlUpdated" style="margin:-4px 0 12px"></p>
+    <p id="hlDedupeStatus" style="margin:-4px 0 12px;color:var(--accent);font-size:13px;display:none"></p>
+    <div class="hl-layout">
+      <div id="hlNav" class="hl-nav"></div>
+      <div id="hlMain"><div id="hlGroups"></div></div>
+    </div>
+  </section>
+
+  <section id="vocab" style="display:none">
+    <div class="toolbar">
+      <input type="search" id="vocabSearch" placeholder="Search words or titles…">
+      <button class="btn" id="vocabLookupBtn" title="Look up words that don't have a definition yet">📖 Look up definitions</button>
+      <span class="count" id="vocabCount"></span>
+    </div>
+    <p class="dashnote" style="margin:-4px 0 12px">Single-word Kindle highlights, with definitions.</p>
+    <div class="hl-layout">
+      <div id="vocabNav" class="hl-nav"></div>
+      <div id="vocabMain"><div id="vocabGroups"></div></div>
+    </div>
+  </section>
+  <div id="buildStamp" style="text-align:center;color:var(--muted);font-size:11px;padding:14px 0 4px"></div>
+</main>
+
+<!-- Edit modal -->
+<div class="overlay" id="overlay">
+  <div class="modal" id="editModal" role="dialog" aria-modal="true">
+    <header id="editHead">
+      <h2 id="modalTitle">Add title</h2>
+      <button class="xbtn" id="closeBtn" aria-label="Close">×</button>
+    </header>
+    <div class="body">
+      <div class="autofill">
+        <div class="field grow" style="position:relative"><label>Title</label>
+          <input id="afTitle" placeholder="e.g. The Overstory" autocomplete="off">
+          <div id="acList" class="ac-list" style="display:none"></div></div>
+        <div class="field grow"><label>Author</label><input id="afAuthor" placeholder="e.g. Richard Powers"></div>
+        <button class="btn primary" id="fillBtn" type="button">Auto-fill</button>
+      </div>
+      <div class="fillmsg" id="fillMsg"></div>
+      <div class="split-suggest" id="splitSuggest" style="display:none"></div>
+      <div class="grid">
+        <div class="field full"><label>Subtitle</label><input id="fSubtitle" placeholder="Optional">
+          <span class="hint">Not shown on the Bookshelf</span></div>
+        <div class="field full authors-field"><label id="authorsLabel">Author</label>
+          <div id="authorRows">
+            <div class="arow" data-main>
+              <label class="af"><span>First name</span><input id="fFirst" data-a="first"></label>
+              <label class="af"><span>Last name</span><input id="fLast" data-a="last"></label>
+              <label class="af"><span>Role</span><select id="fRole" data-a="role"><option value="">Author</option><option value="editor">Editor</option></select></label>
+              <button class="arow-x" type="button" data-arm title="Remove this author" aria-label="Remove this author">×</button>
+              <label class="af"><span>Gender</span><select id="fGender" data-a="gender"><option value="">—</option><option>Men</option><option>Women</option><option>Non-binary</option></select></label>
+              <label class="af"><span>Country of origin</span><input id="fCountry" data-a="country" list="countryList" placeholder="Where the author was born"></label>
+              <label class="af"><span>Region of origin</span><select id="fRegionSel" data-a="region"><option value="">—</option></select></label>
+            </div>
+          </div>
+          <datalist id="countryList"></datalist>
+          <button class="btn sm add-author" type="button" id="addAuthorBtn">+ Author</button></div>
+        <div class="field"><label>Genre</label>
+          <select id="fGenreSel"><option value="">—</option><option>Fiction</option><option>Nonfiction</option></select></div>
+        <div class="field"><label>Subgenre</label><input id="fSub" list="subList"><datalist id="subList"></datalist></div>
+        <div class="field"><label>Pages</label><input id="fPages" type="number" inputmode="numeric"></div>
+        <div class="field"><label>Published (year)</label>
+          <div style="display:flex;gap:6px">
+            <input id="fPublished" type="number" inputmode="numeric" placeholder="year" style="flex:1">
+            <button class="btn" type="button" id="pubLookup" title="Look up publication year">🔎</button></div></div>
+        <div class="field reading-only"><label>Date started</label><input id="fStart" type="date"></div>
+        <div class="field reading-only"><label>Date finished</label><input id="fFinish" type="date"></div>
+        <div class="field"><label>Estimated words</label><input id="fWordsEst" readonly>
+          <span class="hint" id="estHint">Word count estimated from page count</span></div>
+        <div class="field full reading-only"><label>Status</label>
+          <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+            <label class="chk feat-perennial"><input type="checkbox" id="fPerennial"> ★ Perennial <span class="muted">(favorite to reread)</span></label>
+            <label class="chk"><input type="checkbox" id="fAbandoned"> Abandoned <span class="muted">(didn't finish)</span></label>
+          </div></div>
+        <div class="field full queue-only"><label>Notes</label><textarea id="fNotes" rows="2"></textarea></div>
+        <div class="field full" id="hlSection">
+          <label>Highlights (<span id="hlCount">0</span>)
+            <span style="float:right;display:inline-flex;gap:4px">
+              <button class="btn ghost" type="button" id="hlWinBtn" style="padding:2px 8px;text-transform:none">⤢ Window</button>
+              <button class="btn ghost" type="button" id="hlAddToggle" style="padding:2px 8px;text-transform:none">Add</button>
+            </span></label>
+          <div id="hlPaste" style="display:none;margin-bottom:8px">
+            <textarea id="hlText" rows="4" placeholder="Paste or type passages. Leave a blank line between them."></textarea>
+            <div style="display:flex;gap:6px;margin-top:6px">
+              <button class="btn primary" type="button" id="hlSaveBtn">Add</button>
+              <button class="btn" type="button" id="hlCancelBtn">Cancel</button></div>
+          </div>
+          <div id="hlList" class="hl-list"></div>
+        </div>
+      </div>
+    </div>
+    <footer>
+      <button class="btn" id="deleteBtn" style="margin-right:auto;color:var(--red);display:none">Delete</button>
+      <button class="btn" id="cancelBtn">Cancel</button>
+      <button class="btn primary" id="saveBtn">Save</button>
+    </footer>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div class="overlay" id="settingsOverlay">
+  <div class="modal" role="dialog" aria-modal="true">
+    <header>
+      <h2>Settings</h2>
+      <button class="xbtn" id="settingsClose" aria-label="Close">×</button>
+    </header>
+    <div class="body">
+      <div class="set-tabs">
+        <button class="set-tab active" data-spane="theme">Theme</button>
+        <button class="set-tab" data-spane="features">Features</button>
+        <button class="set-tab" data-spane="layout">Layout</button>
+        <button class="set-tab" data-spane="libraries">Library</button>
+        <button class="set-tab" data-spane="cats">Categories</button>
+        <button class="set-tab" data-spane="colors">Colors</button>
+      </div>
+
+      <div class="set-pane" data-spane="theme">
+        <label class="setlabel">Display theme</label>
+        <select id="themeSel" class="setselect"></select>
+        <div id="themeSysRow" class="themesys" hidden>
+          <label>Light mode<select id="themeLightSel" class="setselect"></select></label>
+          <label>Dark mode<select id="themeDarkSel" class="setselect"></select></label>
+          <p class="hint" style="margin:0">Follows the system's light or dark mode.</p>
+        </div>
+      </div>
+
+      <div class="set-pane" data-spane="features" hidden>
+        <p class="hint" style="margin:0 0 10px">Turn features on or off. The Bookshelf is always on. Turning a feature off hides it but deletes no data.</p>
+        <div id="featureList"></div>
+      </div>
+
+      <div class="set-pane" data-spane="layout" hidden>
+        <p class="hint" style="margin:0 0 12px">A layout is the order of Pages, which Pages are on, the Tabs and Tiles on the Dashboard and Model, the Bookshelf's columns and the category colors. Each library keeps its own layout.</p>
+        <label class="setlabel">Default layout</label>
+        <p class="hint" style="margin:2px 0 6px">Shared by all libraries. New libraries can start from it.</p>
+        <div class="hexrow" style="margin:0 0 16px;flex-wrap:wrap">
+          <button class="btn" id="layoutSaveDefaultBtn">Save this layout as the default</button>
+          <button class="btn" id="layoutUseDefaultBtn">Use the default layout</button>
+        </div>
+        <label class="setlabel">Copy a layout from another library</label>
+        <p class="hint" style="margin:2px 0 6px">Replaces this library's layout. Titles, highlights and notes don't change.</p>
+        <div class="hexrow" style="margin:0 0 6px">
+          <select id="layoutFromSel" class="setselect" style="flex:1"></select>
+          <button class="btn" id="layoutCopyBtn">Copy layout</button>
+        </div>
+        <p class="hint" id="layoutFromMsg" style="margin:0 0 16px"></p>
+        <label class="setlabel">Built-in tiles</label>
+        <p class="hint" style="margin:2px 0 6px">Change tiles with <b>Add or remove tiles</b> and <b>Edit layout</b> on the Dashboard and Model.</p>
+        <button class="btn" id="dashResetBtn">Reset Dashboard to built-in tiles</button> <button class="btn" id="modelResetBtn">Reset Model to built-in tiles</button>
+      </div>
+
+      <div class="set-pane" data-spane="libraries" hidden>
+        <label class="setlabel">Rename current library</label>
+        <div class="hexrow" style="margin:2px 0 16px">
+          <input type="text" id="libRenameInput" style="flex:1" placeholder="Library name">
+          <button class="btn" id="libRenameBtn">Rename</button>
+        </div>
+
+        <label class="setlabel">New library</label>
+        <p class="hint" style="margin:2px 0 6px">Starts an empty library with a choice of layout. The current library is kept in the Switch library list.</p>
+        <div class="hexrow" style="margin:0 0 16px">
+          <button class="btn" id="libNewBtn">New library…</button>
+        </div>
+
+        <label class="setlabel">Save a copy as a new library</label>
+        <p class="hint" style="margin:2px 0 6px">Saves a copy under a new name and switches to it.</p>
+        <div class="hexrow" style="margin:0 0 16px">
+          <input type="text" id="libName" placeholder="New library name…" style="flex:1">
+          <button class="btn" id="libSaveBtn">Save as</button>
+        </div>
+
+        <label class="setlabel">Switch library</label>
+        <p class="hint" style="margin:2px 0 6px">The current library is kept as <b>Previous library</b>, for switching back.</p>
+        <div class="hexrow">
+          <select id="libSelect" class="setselect" style="flex:1"></select>
+          <button class="btn" id="libLoadBtn">Load</button>
+        </div>
+        <p class="hint" id="libMsg" style="margin:10px 0 0"></p>
+
+        <label class="setlabel" style="margin-top:16px">Import / Export</label>
+        <p class="hint" style="margin:2px 0 6px">Open a library file, or save this library to one.</p>
+        <div class="hexrow">
+          <button class="btn" id="importBtn">Import</button>
+          <button class="btn" id="exportBtn">Export</button>
+        </div>
+      </div>
+
+      <div class="set-pane" data-spane="cats" hidden>
+        <p class="hint" style="margin:0 0 12px">The choices offered when adding or editing a title. Charts, filters and colors follow these lists. Each library keeps its own lists, and a new library starts with the current ones. An entry can be removed when no title uses it. The word-count model doesn't use categories.</p>
+        <div id="catEditor"></div>
+      </div>
+
+      <div class="set-pane" data-spane="colors" hidden>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <label class="setlabel" style="margin:0">Category colors</label>
+          <button class="btn ghost" id="catColorReset" style="margin-left:auto;padding:4px 8px">Reset all</button>
+        </div>
+        <p class="hint" style="margin:0 0 10px">Select a category, then a color. Colors are used in all charts and on the Bookshelf.</p>
+        <div id="catColorList" class="catcolor-list"></div>
+        <div id="catPalette" class="catpalette" style="display:none"></div>
+      </div>
+    </div>
+    <footer>
+      <button class="btn primary" id="settingsDone">Done</button>
+    </footer>
+  </div>
+</div>
+
+<!-- Dashboard widget picker / options -->
+<div class="overlay" id="widgetOverlay">
+  <div class="modal" style="max-width:780px" role="dialog" aria-modal="true">
+    <header><h2 id="wpTitle">Add a tile</h2><button class="xbtn" id="wpClose" aria-label="Close" style="margin-left:auto">×</button></header>
+    <div class="body" id="wpBody"></div>
+    <footer id="wpFoot"><button class="btn" id="wpCancel">Cancel</button><button class="btn primary" id="wpOk">Add to Dashboard</button></footer>
+  </div>
+</div>
+
+<!-- Export / save modal (Chrome/Edge folder save) -->
+<div class="overlay" id="exportOverlay">
+  <div class="modal" style="max-width:440px" role="dialog" aria-modal="true">
+    <header><h2>Save library</h2><button class="xbtn" id="exportClose" aria-label="Close">×</button></header>
+    <div class="body">
+      <p id="exportMsg" style="margin:.2em 0 .9em;color:var(--subtext1)"></p>
+      <label class="chk"><input type="checkbox" id="archiveChk"> Also keep a dated backup copy</label>
+    </div>
+    <footer>
+      <button class="btn" id="exportCancel">Cancel</button>
+      <button class="btn primary" id="exportConfirm">Save</button>
+    </footer>
+  </div>
+</div>
+
+<div class="overlay" id="newLibOverlay">
+  <div class="modal" style="max-width:460px" role="dialog" aria-modal="true" aria-labelledby="newLibTitle">
+    <header><h2 id="newLibTitle">New library</h2><button class="xbtn" id="newLibClose" aria-label="Close">×</button></header>
+    <div class="body">
+      <label class="setlabel" for="newLibName">Name</label>
+      <input type="text" id="newLibName" placeholder="Library name" style="width:100%" maxlength="60">
+      <label class="setlabel" style="margin-top:14px">Layout</label>
+      <div class="radiolist">
+        <label class="chk"><input type="radio" name="newLibLayout" value="default" checked> Default layout</label>
+        <label class="chk"><input type="radio" name="newLibLayout" value="copy"> Same layout as <b id="newLibCur"></b></label>
+        <label class="chk"><input type="radio" name="newLibLayout" value="scratch"> Start from scratch <span class="muted">· no tiles, built-in Page order</span></label>
+      </div>
+      <p class="hint" style="margin:12px 0 0">The new library starts with no titles. The current library is saved first.</p>
+    </div>
+    <footer>
+      <button class="btn" id="newLibCancel">Cancel</button>
+      <button class="btn primary" id="newLibCreate">Create</button>
+    </footer>
+  </div>
+</div>
+
+<!-- Book profile -->
+<div class="overlay" id="profileOverlay">
+  <div class="modal profile" role="dialog" aria-modal="true" aria-labelledby="profTitle">
+    <header class="phead">
+      <div class="ptitle">
+        <h2 id="profTitle"></h2>
+        <div class="psub" id="profSub"></div>
+        <div class="pby" id="profAuthor"></div>
+        <div class="ptags"><button class="btn sm pper" id="profPerennial" type="button"></button><span id="profTags"></span></div>
+      </div>
+      <div class="pnav" id="profNav" hidden>
+        <button class="btn sm" id="profPrev" aria-label="Previous title">‹</button>
+        <span class="muted" id="profPos"></span>
+        <button class="btn sm" id="profNext" aria-label="Next title">›</button>
+      </div>
+      <button class="xbtn" id="profClose" aria-label="Close">×</button>
+    </header>
+    <div class="body" id="profBody"></div>
+    <footer id="profFoot"></footer>
+  </div>
+</div>
+
+<!-- Floating Highlights window (draggable + resizable) -->
+<div id="hlWindow" class="floatwin" style="display:none">
+  <header class="floatwin-head" id="hlWinHead">
+    <h3 id="hlWinTitle">Highlights</h3>
+    <button class="xbtn" id="hlWinClose" aria-label="Close">×</button>
+  </header>
+  <div class="floatwin-body hl-list" id="hlWinBody" style="max-height:none"></div>
+  <div class="floatwin-grip" id="hlWinGrip" title="Drag to resize"></div>
+</div>
+
+<!-- Floating list of books behind a clicked dashboard bar -->
+<div id="barBooksWin" class="floatwin" style="display:none">
+  <header class="floatwin-head" id="barBooksHead">
+    <h3 id="barBooksTitle">Titles</h3>
+    <button class="xbtn" id="barBooksClose" aria-label="Close">×</button>
+  </header>
+  <div class="floatwin-body" id="barBooksBody"></div>
+  <div class="floatwin-grip" id="barBooksGrip" title="Drag to resize"></div>
+</div>
+
+<!-- Native pop-out (Mac app) renders only this; hidden otherwise -->
+<div id="popoutRoot" style="display:none">
+  <h2 id="poTitle">Highlights</h2>
+  <div class="hl-list" id="poBody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="fileInput" accept="application/json,.json" style="display:none">
+<input type="file" id="kindleInput" accept=".txt,text/plain" style="display:none">

@@ -1,0 +1,272 @@
+/* ============ TOAST ============ */
+let toastT;function toast(m){const t=document.getElementById("toast");if(typeof undoT!=="undefined")clearTimeout(undoT);t.classList.remove("undo");t.textContent=m;t.classList.add("show");
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2200);}
+
+/* ============ EVENTS ============ */
+document.getElementById("addBtn").onclick=()=>openModal(null);
+document.getElementById("closeBtn").onclick=closeModal;
+document.getElementById("cancelBtn").onclick=closeModal;
+document.getElementById("saveBtn").onclick=saveBook;
+document.getElementById("deleteBtn").onclick=deleteBook;
+document.getElementById("fillBtn").onclick=autofill;
+document.getElementById("afTitle").addEventListener("blur",maybeSuggestSplit);
+document.getElementById("afTitle").addEventListener("input",renderAutocomplete);
+document.getElementById("afTitle").addEventListener("blur",()=>setTimeout(()=>{document.getElementById("acList").style.display="none";},150));
+document.getElementById("acList").addEventListener("mousedown",e=>{
+  const it=e.target.closest(".ac-item"); if(!it)return;
+  e.preventDefault();                                  // keep focus, avoid blur race
+  const src=BOOKS.find(b=>bookKey(b)===decodeURIComponent(it.dataset.key));
+  if(src)fillFromBook(src);
+});
+document.getElementById("pubLookup").onclick=lookupPublished;
+// editor highlights
+document.getElementById("hlAddToggle").onclick=()=>{const p=document.getElementById("hlPaste");
+  p.style.display=p.style.display==="none"?"block":"none";if(p.style.display==="block")document.getElementById("hlText").focus();};
+document.getElementById("hlCancelBtn").onclick=()=>{document.getElementById("hlPaste").style.display="none";document.getElementById("hlText").value="";};
+document.getElementById("hlSaveBtn").onclick=()=>{
+  if(!editing){toast("Save the title first, then add highlights");return;}
+  const parsed=parseHighlightText(document.getElementById("hlText").value);
+  if(!parsed.length){toast("Nothing to add");return;}
+  addManualHighlights(editing,parsed);
+  document.getElementById("hlText").value="";document.getElementById("hlPaste").style.display="none";
+  renderHlList(editing);render();toast(`Added ${parsed.length} highlight${parsed.length!==1?"s":""}`);};
+document.getElementById("hlList").addEventListener("click",e=>{
+  const btn=e.target.closest(".hl-del");if(!btn||!editing)return;
+  deleteHighlight(btn.dataset.id);renderHlList(editing);render();});
+// highlights window + draggable/resizable panels
+document.getElementById("hlWinBtn").onclick=()=>openHighlightsWindow(editing);
+document.getElementById("hlWinClose").onclick=()=>document.getElementById("hlWindow").style.display="none";
+makeDraggable(document.getElementById("hlWindow"),document.getElementById("hlWinHead"));
+makeResizable(document.getElementById("hlWindow"),document.getElementById("hlWinGrip"));
+// Rename the active library: write library.json with the new name, keep its saved snapshot in sync,
+// and surface any failure in the status pill (used by the title dbl-click AND the Library settings tab).
+async function renameLibrary(v){
+  v=(v||"").trim(); const cur=LIB_NAME||"My Library";
+  if(!v||v===cur)return false;
+  const st=document.getElementById("statusText");
+  try{
+    LIB_NAME=v;updateBrand();touchData();
+    const data=serialize();
+    try{localStorage.setItem(LS_KEY,data);}catch(_){}     // isolate: a storage error must not block the file write
+    if(isNative){
+      if(!DATA_LOADED)throw new Error("no library loaded");
+      await tauriInvoke("write_library",{contents:data});
+      setStatus("native");await renameSnapshot(cur,v);
+      toast(`Renamed to “${v}”`);
+    }else if(fileHandle){
+      const w=await fileHandle.createWritable();await w.write(data);await w.close();
+      setStatus("live");await renameSnapshot(cur,v);
+      toast(`Renamed to “${v}”`);
+    }else{
+      toast(`Renamed to “${v}”. Export to save the change to the library file.`);doExport();
+    }
+    renderLibraries();
+    return true;
+  }catch(e){
+    const msg="Rename save failed: "+((e&&e.message)||e);
+    toast(msg); if(st)st.textContent=msg;
+    return false;
+  }
+}
+// Double-click the title to rename; Enter saves, Escape cancels.
+(function(){const brand=document.getElementById("brandName");brand.title="Double-click to rename";
+  brand.addEventListener("dblclick",()=>{
+    const cur=LIB_NAME||"My Library";
+    const inp=document.createElement("input");inp.className="brand-edit";inp.value=cur;
+    brand.replaceWith(inp);inp.focus();inp.select();
+    let done=false;
+    const finish=async save=>{if(done)return;done=true;
+      const v=inp.value.trim();
+      inp.replaceWith(brand);
+      if(save&&v&&v!==cur){await renameLibrary(v);} else updateBrand();
+    };
+    inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();finish(true);}
+      else if(e.key==="Escape"){e.preventDefault();finish(false);}});
+    inp.addEventListener("blur",()=>finish(true));
+  });
+})();
+document.getElementById("connectBtn").onclick=connectFile;
+document.getElementById("importBtn").onclick=doImport;
+document.getElementById("reloadBtn").onclick=loadLatest;
+document.getElementById("exportBtn").onclick=doExport;
+document.getElementById("overlay").onclick=e=>{if(e.target.id==="overlay")closeModal();};
+["search","fYear","fGenre","fRegion"].forEach(id=>document.getElementById(id).addEventListener("input",render));
+// bar-books popup window
+document.getElementById("barBooksClose").onclick=()=>document.getElementById("barBooksWin").style.display="none";
+makeDraggable(document.getElementById("barBooksWin"),document.getElementById("barBooksHead"));
+makeResizable(document.getElementById("barBooksWin"),document.getElementById("barBooksGrip"));
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));t.classList.add("active");
+  currentView=t.dataset.view;render();});
+// ---- drag-to-reorder tabs (cached in localStorage and saved in library.json, so it syncs across devices) ----
+const TABS_ORDER_KEY="readingListTabOrder";
+const DEFAULT_TAB_ORDER=["library","reading","queue","dashboard","model","highlights","vocab","perennial"];
+function getTabOrder(){
+  try{const s=JSON.parse(localStorage.getItem(TABS_ORDER_KEY));
+    if(Array.isArray(s)){const known=new Set(DEFAULT_TAB_ORDER);
+      const ordered=s.filter(v=>known.has(v));
+      DEFAULT_TAB_ORDER.forEach((v,i)=>{if(ordered.includes(v))return;   // heal: a new tab goes after its neighbor in the default order
+        const prev=DEFAULT_TAB_ORDER.slice(0,i).reverse().find(x=>ordered.includes(x));
+        ordered.splice(prev?ordered.indexOf(prev)+1:0,0,v);});
+      return ordered;}}catch(e){}
+  return DEFAULT_TAB_ORDER.slice();
+}
+function applyTabOrder(){
+  const tabsEl=document.querySelector(".tabs");if(!tabsEl)return;
+  const actions=tabsEl.querySelector(".actions");
+  getTabOrder().forEach(v=>{const btn=tabsEl.querySelector(`.tab[data-view="${v}"]`);
+    if(btn)tabsEl.insertBefore(btn,actions);});   // move into saved order, always before the action buttons
+}
+// Pointer-based dragging (HTML5 drag-and-drop is unreliable in the Tauri/WKWebView Mac app).
+function saveTabOrder(){localStorage.setItem(TABS_ORDER_KEY,
+  JSON.stringify([...document.querySelectorAll(".tabs .tab")].map(x=>x.dataset.view)));saveDash();}
+let tabDragMoved=false;   // set true when a real drag happened, to suppress the click that follows
+function initTabDrag(){
+  const tabsEl=document.querySelector(".tabs");if(!tabsEl)return;
+  let dragEl=null,startX=0,dragging=false;
+  function reorderTo(clientX){
+    const others=[...tabsEl.querySelectorAll(".tab")].filter(t=>t!==dragEl);
+    let target=null;
+    for(const t of others){const r=t.getBoundingClientRect();
+      if(clientX < r.left + r.width/2){target=t;break;}}
+    tabsEl.insertBefore(dragEl, target || tabsEl.querySelector(".actions"));
+  }
+  function onMove(e){
+    if(!dragEl)return;
+    if(!dragging){ if(Math.abs(e.clientX-startX)<5)return; dragging=true; tabDragMoved=true;
+      dragEl.classList.add("tab-dragging"); document.body.style.userSelect="none"; }
+    reorderTo(e.clientX); e.preventDefault();
+  }
+  function onUp(){
+    document.removeEventListener("pointermove",onMove);
+    document.removeEventListener("pointerup",onUp);
+    if(dragEl)dragEl.classList.remove("tab-dragging");
+    document.body.style.userSelect="";
+    if(dragging){ saveTabOrder(); setTimeout(()=>{tabDragMoved=false;},0); }  // clear after the click fires
+    dragEl=null;dragging=false;
+  }
+  tabsEl.querySelectorAll(".tab").forEach(t=>{
+    t.addEventListener("pointerdown",e=>{ if(e.button!==0)return;
+      dragEl=t;startX=e.clientX;dragging=false;
+      document.addEventListener("pointermove",onMove);
+      document.addEventListener("pointerup",onUp);
+    });
+    // if this turned into a drag, swallow the click so the view doesn't switch
+    t.addEventListener("click",e=>{ if(tabDragMoved){e.stopPropagation();e.preventDefault();} },true);
+  });
+}
+applyTabOrder(); initTabDrag();
+// ---- swipe left/right to switch tabs (touch devices) ----
+function switchTabByOffset(dir){
+  if(document.querySelector(".overlay.open"))return;        // don't switch while a modal is open
+  const tabs=[...document.querySelectorAll(".tabs .tab")].filter(t=>!t.hidden);
+  let i=tabs.findIndex(t=>t.dataset.view===currentView); if(i<0)return;
+  const j=Math.min(tabs.length-1,Math.max(0,i+dir)); if(j===i)return;
+  tabs.forEach(x=>x.classList.remove("active")); tabs[j].classList.add("active");
+  currentView=tabs[j].dataset.view; render();
+  try{tabs[j].scrollIntoView({inline:"nearest",block:"nearest"});}catch(_){}
+}
+(function initSwipeTabs(){
+  const inHScroll=el=>{ for(let n=el;n&&n!==document.body;n=n.parentElement){
+    if(n.scrollWidth-n.clientWidth>4){const ov=getComputedStyle(n).overflowX; if(ov==="auto"||ov==="scroll")return true;} } return false; };
+  let sx=0,sy=0,st=0,starget=null;
+  // touchstart stays trivial (just record) — no style reads, so it can't add latency to taps/scrolls
+  document.addEventListener("touchstart",e=>{
+    if(e.touches.length!==1){starget=null;return;}
+    const p=e.touches[0]; sx=p.clientX; sy=p.clientY; st=Date.now(); starget=e.target;
+  },{passive:true});
+  document.addEventListener("touchend",e=>{
+    const t=starget; starget=null; if(!t)return;
+    const p=e.changedTouches[0]; if(!p)return;
+    const dx=p.clientX-sx, dy=p.clientY-sy;
+    if(Date.now()-st>=800 || Math.abs(dx)<60 || Math.abs(dx)<=Math.abs(dy)*1.8)return;  // not a horizontal swipe
+    // only now (rarely) do the costlier ignore checks
+    if(t.closest&&t.closest("input,textarea,select,button,a,.tabs,.floatwin,.modal,canvas"))return;
+    if(inHScroll(t))return;
+    switchTabByOffset(dx<0?1:-1);   // swipe left → next tab, swipe right → previous
+  },{passive:true});
+})();
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(document.getElementById("newLibOverlay").classList.contains("open")){closeNewLibrary();return;}closeModal();closeSettings();document.getElementById("exportOverlay").classList.remove("open");}});
+document.getElementById("themeSel").addEventListener("change",e=>applyTheme(e.target.value));
+document.getElementById("themeLightSel").addEventListener("change",e=>{try{localStorage.setItem(THEME_LIGHT_KEY,e.target.value);}catch(_){}applyTheme("system");});
+document.getElementById("themeDarkSel").addEventListener("change",e=>{try{localStorage.setItem(THEME_DARK_KEY,e.target.value);}catch(_){}applyTheme("system");});
+document.getElementById("dashScope").addEventListener("change",renderDashboard);
+document.getElementById("hlSearch").addEventListener("input",renderHighlightsView);
+document.getElementById("hlFavOnly").addEventListener("change",renderHighlightsView);
+document.getElementById("hlDedupeBtn").onclick=cleanupDuplicates;
+document.getElementById("vocabSearch").addEventListener("input",renderVocab);
+document.getElementById("vocabNav").addEventListener("click",e=>{
+  const it=e.target.closest(".navitem"); if(!it)return;
+  VOCAB_SELECTED=it.dataset.key?decodeURIComponent(it.dataset.key):null;
+  renderVocab();});
+document.getElementById("vocabLookupBtn").onclick=()=>{
+  const missing=vocabItems().map(it=>it.word).filter(w=>!DEFS[w.toLowerCase()]);
+  if(!missing.length){toast("All words already have definitions");return;}
+  toast(`Looking up ${new Set(missing.map(w=>w.toLowerCase())).size} word${missing.length!==1?"s":""}…`);
+  fetchMissingDefs(missing);};
+document.getElementById("hlNav").addEventListener("click",e=>{
+  const it=e.target.closest(".navitem"); if(!it)return;
+  HL_SELECTED=it.dataset.key?decodeURIComponent(it.dataset.key):null;
+  renderHighlightsView();});
+document.getElementById("exportConfirm").onclick=confirmExport;
+document.getElementById("exportCancel").onclick=()=>document.getElementById("exportOverlay").classList.remove("open");
+document.getElementById("exportClose").onclick=()=>document.getElementById("exportOverlay").classList.remove("open");
+document.getElementById("exportOverlay").onclick=e=>{if(e.target.id==="exportOverlay")document.getElementById("exportOverlay").classList.remove("open");};
+document.getElementById("kindleBtn").onclick=importKindle;
+document.getElementById("kindleBtn").style.display="inline-flex";
+document.getElementById("kindleInput").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>ingestClippings(r.result); r.readAsText(f); e.target.value="";});
+// settings modal
+document.getElementById("settingsBtn").onclick=openSettings;
+document.getElementById("settingsClose").onclick=closeSettings;
+document.getElementById("settingsDone").onclick=closeSettings;
+document.getElementById("settingsOverlay").onclick=e=>{if(e.target.id==="settingsOverlay")closeSettings();};
+// category color picker
+document.getElementById("catColorList").addEventListener("click",e=>{
+  const chip=e.target.closest(".catchip");if(!chip)return;
+  catSel=(catSel===chip.dataset.cat)?null:chip.dataset.cat;
+  renderCatColorList();renderCatPalette();});
+document.getElementById("catPalette").addEventListener("click",e=>{
+  const sw=e.target.closest(".swatch[data-set]");
+  if(sw){setCatColor(sw.dataset.set);return;}
+  if(e.target.id==="catUseDefault"){clearCatColor();return;}
+  if(e.target.id==="catHexApply"){const v=document.getElementById("catHex").value.trim();
+    if(/^#?[0-9a-fA-F]{6}$/.test(v))setCatColor(v[0]==="#"?v:"#"+v);else toast("Enter a 6-digit hex, e.g. #a6e3a1");}});
+document.getElementById("catPalette").addEventListener("input",e=>{if(e.target.id==="catNative")setCatColor(e.target.value);});
+document.getElementById("catColorReset").onclick=()=>{saveCatColors({});catSel=null;
+  renderCatColorList();renderCatPalette();render();toast("Category colors reset");};
+// settings tabs
+document.querySelectorAll(".set-tab").forEach(t=>t.onclick=()=>{
+  const pane=t.dataset.spane;
+  document.querySelectorAll(".set-tab").forEach(x=>x.classList.toggle("active",x===t));
+  document.querySelectorAll(".set-pane").forEach(p=>{p.hidden = p.dataset.spane!==pane;});
+});
+// library tab: rename / save-as / switch
+document.getElementById("libRenameBtn").onclick=()=>renameLibrary(document.getElementById("libRenameInput").value);
+document.getElementById("libRenameInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();renameLibrary(e.target.value);}});
+document.getElementById("libNewBtn").onclick=openNewLibrary;
+document.getElementById("newLibCreate").onclick=createLibrary;
+document.getElementById("newLibCancel").onclick=closeNewLibrary;
+document.getElementById("newLibClose").onclick=closeNewLibrary;
+document.getElementById("newLibOverlay").onclick=e=>{if(e.target.id==="newLibOverlay")closeNewLibrary();};
+document.getElementById("newLibName").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();createLibrary();}};
+document.getElementById("layoutSaveDefaultBtn").onclick=saveDefaultLayout;
+document.getElementById("layoutUseDefaultBtn").onclick=async()=>replaceLayout(await readDefaultLayout(),"Now using the default layout");
+document.getElementById("layoutCopyBtn").onclick=()=>copyLayoutFrom(document.getElementById("layoutFromSel").value);
+document.getElementById("libSaveBtn").onclick=()=>saveLibraryAs(document.getElementById("libName").value);
+document.getElementById("libName").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();saveLibraryAs(e.target.value);}});
+document.getElementById("libLoadBtn").onclick=()=>{const v=document.getElementById("libSelect").value;if(v)loadLibrary(v);};
+if(!supportsFS)document.getElementById("connectBtn").style.display="none";
+
+initTheme();initLists();applyFeatures();
+const _poId=popoutBookId();
+init().then(()=>{ if(_poId)enterPopout(_poId); else { render(); maybeAutoBackup(); } });
+// Build stamp (so you can confirm the device is running the latest version)
+const BUILD="2026-12-19 tiles";
+(function(){const el=document.getElementById("buildStamp"); if(el)el.textContent="Reading List · build "+(BUILD||"dev");})();
+// Hosted web version only: a network-first service worker keeps the installed iPad/iPhone app
+// up to date (iOS otherwise serves a stale cached shell). Not used in the native Mac app.
+if(!isNative && location.protocol==="https:" && "serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}

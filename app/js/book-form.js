@@ -1,0 +1,419 @@
+/* ============ MODAL / EDIT ============ */
+let editing=null;
+// Single source of truth for the book form: record key ↔ DOM element, type, and scope.
+//   scope "book"    = an attribute of the work (copied to a re-read via the autocomplete)
+//   scope "reading" = specific to this reading instance (left blank on a re-read)
+// Add a new field by adding one row here (+ the input in the modal HTML).
+const FIELD_DEFS=[
+  {key:"title",       el:"afTitle",   type:"text", scope:"book"},
+  {key:"subtitle",    el:"fSubtitle", type:"text", scope:"book"},
+  {key:"authorFirst", el:"fFirst",    type:"text", scope:"book"},
+  {key:"authorLast",  el:"fLast",     type:"text", scope:"book"},
+  {key:"genre",       el:"fGenreSel", type:"text", scope:"book"},
+  {key:"subgenre",    el:"fSub",      type:"text", scope:"book"},
+  {key:"gender",      el:"fGender",   type:"text", scope:"book"},
+  {key:"country",     el:"fCountry",  type:"text", scope:"book"},
+  {key:"region",      el:"fRegionSel",type:"text", scope:"book"},
+  {key:"pages",       el:"fPages",    type:"num",  scope:"book"},
+  {key:"published",   el:"fPublished",type:"num",  scope:"book"},
+  {key:"perennial",   el:"fPerennial",type:"check",scope:"book"},
+  {key:"dateStarted", el:"fStart",    type:"text", scope:"reading"},
+  {key:"dateFinished",el:"fFinish",   type:"text", scope:"reading"},
+  {key:"abandoned",   el:"fAbandoned",type:"check",scope:"reading"},
+  {key:"notes",       el:"fNotes",    type:"text", scope:"reading"},
+];
+function writeForm(book,onlyBook){             // populate form from a book (or blank if null)
+  FIELD_DEFS.forEach(d=>{
+    if(onlyBook && d.scope!=="book")return;
+    const el=document.getElementById(d.el);
+    if(d.type==="check")el.checked=book?!!book[d.key]:false;
+    else el.value=(book&&book[d.key]!=null)?book[d.key]:"";
+  });
+  writeAuthorRows(book?authorsOf(book):[{}]);   // authors are part of the work
+}
+// Author rows in the form. The first row is the main author (its inputs keep the old field ids).
+function authorRowHtml(){
+  const opts=k=>'<option value="">—</option>'+catList(k).map(v=>`<option>${escapeHtml(v)}</option>`).join("");
+  return `<div class="arow">
+    <label class="af"><span>First name</span><input data-a="first"></label>
+    <label class="af"><span>Last name</span><input data-a="last"></label>
+    <label class="af"><span>Role</span><select data-a="role"><option value="">Author</option><option value="editor">Editor</option></select></label>
+    <button class="arow-x" type="button" data-arm title="Remove this author" aria-label="Remove this author">×</button>
+    <label class="af"><span>Gender</span><select data-a="gender">${opts("gender")}</select></label>
+    <label class="af"><span>Country of origin</span><input data-a="country" list="countryList" placeholder="Where the author was born"></label>
+    <label class="af"><span>Region of origin</span><select data-a="region">${opts("region")}</select></label></div>`;}
+function readAuthorRows(){
+  return [...document.querySelectorAll("#authorRows .arow")].map(r=>{const a={};
+    r.querySelectorAll("[data-a]").forEach(el=>{const v=el.value.trim();if(v)a[el.dataset.a]=v;});return a;});}
+function setRowValue(el,v){
+  if(el.tagName==="SELECT"&&v&&![...el.options].some(o=>o.value===v)){const o=document.createElement("option");o.textContent=v;el.appendChild(o);}
+  el.value=v||"";}
+function writeAuthorRows(list){
+  const host=document.getElementById("authorRows");if(!host)return;
+  list=list&&list.length?list:[{}];
+  host.querySelectorAll(".arow:not([data-main])").forEach(r=>r.remove());
+  list.forEach((a,i)=>{let row=host.querySelector(".arow[data-main]");
+    if(i>0){host.insertAdjacentHTML("beforeend",authorRowHtml());row=host.lastElementChild;}
+    row.querySelectorAll("[data-a]").forEach(el=>setRowValue(el,a[el.dataset.a]));});
+  updateAuthorRowsUi();}
+function updateAuthorRowsUi(){
+  const host=document.getElementById("authorRows"),n=host.querySelectorAll(".arow").length;
+  host.classList.toggle("single",n<2);
+  const eds=readAuthorRows().filter(a=>a.first||a.last);
+  document.getElementById("authorsLabel").textContent=n<2?(eds[0]&&eds[0].role==="editor"?"Editor":"Author"):
+    (eds.length&&eds.every(a=>a.role==="editor")?"Editors":"Authors");}
+(function wireAuthorRows(){
+  const host=document.getElementById("authorRows");
+  document.getElementById("addAuthorBtn").onclick=()=>{host.insertAdjacentHTML("beforeend",authorRowHtml());updateAuthorRowsUi();
+    host.lastElementChild.querySelector('[data-a="first"]').focus();};
+  host.addEventListener("click",e=>{const x=e.target.closest("[data-arm]");if(!x)return;
+    const rows=[...host.querySelectorAll(".arow")];if(rows.length<2)return;
+    const list=readAuthorRows();list.splice(rows.indexOf(x.closest(".arow")),1);writeAuthorRows(list);});
+  host.addEventListener("change",e=>{const el=e.target;
+    if(el.dataset.a==="country"){const r=COUNTRY_REGION[el.value.trim()];if(r)setRowValue(el.closest(".arow").querySelector('[data-a="region"]'),r);}
+    if(el.dataset.a==="role")updateAuthorRowsUi();});
+})();
+function readForm(){                           // collect a record from the form
+  const rec={};
+  FIELD_DEFS.forEach(d=>{
+    const el=document.getElementById(d.el);
+    if(d.type==="check")rec[d.key]=el.checked;
+    else if(d.type==="num"){const v=el.value;rec[d.key]=v?+v:null;}
+    else rec[d.key]=el.value.trim()||null;
+  });
+  setAuthors(rec,readAuthorRows());   // first author → flat fields; the list when there's more than one
+  return rec;
+}
+function openModal(book){
+  editing=book||null;
+  document.getElementById("modalTitle").textContent=book?"Edit title":"Add title";
+  document.getElementById("deleteBtn").style.display=book?"inline-flex":"none";
+  resetDelete();
+  writeForm(book,false);
+  if(!book){                                   // Add book: suggest today as the start date (still editable), leave finished blank
+    const d=new Date();
+    document.getElementById("fStart").value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  }
+  document.getElementById("afAuthor").value=book?`${book.authorFirst||""} ${book.authorLast||""}`.trim():"";
+  // perennial is a property of the work — reflect it if any copy of this book is flagged
+  if(book)document.getElementById("fPerennial").checked=BOOKS.some(b=>bookKey(b)===bookKey(book)&&b.perennial);
+  const fm=document.getElementById("fillMsg");fm.textContent="";fm.className="fillmsg";
+  {const ss=document.getElementById("splitSuggest");ss.style.display="none";ss.dataset.dismissed="";}
+  document.getElementById("acList").style.display="none";
+  // highlights: only for an existing (saved) book
+  document.getElementById("hlSection").style.display=book&&featureOn("highlights")?"flex":"none";
+  document.getElementById("hlPaste").style.display="none";
+  document.getElementById("hlText").value="";
+  renderHlList(book);
+  updateEst();
+  document.getElementById("overlay").classList.add("open");
+}
+function renderHlList(book){
+  const items=book?highlightsFor(book):[];
+  document.getElementById("hlCount").textContent=items.length;
+  const meta=hlMeta;
+  document.getElementById("hlList").innerHTML=items.length?items.map(h=>`
+    <div class="hl-item"><div class="hl-text">${escapeHtml(h.text)}</div>
+      <div class="hl-meta">${meta(h)}${favBtn(h)}<button class="hl-del" data-id="${h.id}" title="Delete">×</button></div></div>`).join("")
+    :`<div class="muted" style="font-size:12.5px">No highlights yet. Import them from a Kindle, or add them with Add.</div>`;
+}
+// drag a panel by a handle (move freely within the window)
+function makeDraggable(panel,handle){
+  let drag=false,sx,sy,ox,oy;
+  handle.addEventListener("mousedown",e=>{
+    if(e.target.closest("button,input,select,textarea,a"))return;
+    const r=panel.getBoundingClientRect();
+    panel.style.position="fixed";panel.style.margin="0";panel.style.transform="none";
+    panel.style.left=r.left+"px";panel.style.top=r.top+"px";
+    drag=true;sx=e.clientX;sy=e.clientY;ox=r.left;oy=r.top;
+    document.body.style.userSelect="none";e.preventDefault();
+  });
+  window.addEventListener("mousemove",e=>{if(!drag)return;
+    // clamp so the panel always keeps part of itself on-screen (can't be lost off an edge)
+    const maxX=window.innerWidth-60, maxY=window.innerHeight-40;
+    panel.style.left=Math.min(maxX,Math.max(0,ox+e.clientX-sx))+"px";
+    panel.style.top =Math.min(maxY,Math.max(0,oy+e.clientY-sy))+"px";});
+  window.addEventListener("mouseup",()=>{if(drag){drag=false;document.body.style.userSelect="";}});
+}
+// Custom corner-grip resize (CSS `resize` doesn't expose a grabbable handle inside a flex panel / WKWebView)
+function makeResizable(panel,grip){
+  let res=false,sx,sy,sw,sh;
+  grip.addEventListener("mousedown",e=>{
+    const r=panel.getBoundingClientRect();res=true;sx=e.clientX;sy=e.clientY;
+    sw=r.width||parseFloat(panel.style.width)||panel.offsetWidth||480;
+    sh=r.height||parseFloat(panel.style.height)||panel.offsetHeight||540;
+    document.body.style.userSelect="none";e.preventDefault();e.stopPropagation();
+  });
+  window.addEventListener("mousemove",e=>{if(!res)return;
+    panel.style.width=Math.max(300,sw+(e.clientX-sx))+"px";
+    panel.style.height=Math.max(220,sh+(e.clientY-sy))+"px";});
+  window.addEventListener("mouseup",()=>{if(res){res=false;document.body.style.userSelect="";}});
+}
+// Build the highlight list HTML for a book (shared by the float window and the native pop-out)
+function hlItemsHtml(items,readOnly){
+  const meta=hlMeta;
+  return items.length?items.map(h=>
+    `<div class="hl-item"><div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}${readOnly?(h.fav===true?'<span class="hl-fav on" title="Favorite">★</span>':""):favBtn(h)}</div></div>`).join("")
+    :`<div class="muted" style="font-size:12.5px">No highlights yet.</div>`;
+}
+// Dispatcher: in the Mac app TRY a real OS window (draggable outside the app). If that isn't permitted
+// (capability not granted) or fails for any reason, ALWAYS fall back to the in-app float window so the
+// button reliably does something everywhere.
+function openHighlightsWindow(book){
+  if(!book){toast("Save the title first");return;}
+  const WW = window.__TAURI__ && window.__TAURI__.webviewWindow && window.__TAURI__.webviewWindow.WebviewWindow;
+  if(isNative && WW){
+    try{
+      const label="hl_"+String(book.id);
+      const ex = WW.getByLabel ? WW.getByLabel(label) : null;
+      if(ex && ex.setFocus){ex.setFocus();return;}
+      let created=false;
+      const w=new WW(label,{url:"index.html#hl="+encodeURIComponent(book.id),
+        title:book.title+" — Highlights",width:480,height:600,resizable:true});
+      if(w&&w.once){
+        w.once("tauri://created",()=>{created=true;});
+        w.once("tauri://error",()=>{if(!created)openHighlightsFloat(book);}); // capability missing → in-app window
+      }
+      return;
+    }catch(e){/* fall through to in-app window */}
+  }
+  openHighlightsFloat(book);
+}
+function openHighlightsFloat(book){
+  const items=highlightsFor(book);
+  document.getElementById("hlWinTitle").textContent=`${book.title} — ${items.length} highlight${items.length!==1?"s":""}`;
+  document.getElementById("hlWinBody").innerHTML=hlItemsHtml(items);
+  const w=document.getElementById("hlWindow");
+  w.style.left="50%";w.style.top="90px";w.style.transform="translateX(-50%)";w.style.width="480px";w.style.height="540px";w.style.position="fixed";w.style.margin="0";
+  w.style.display="flex";
+}
+// Pop-out mode: a Tauri window opened with #hl=<id> shows ONLY that book's highlights, filling the window.
+function popoutBookId(){const m=(location.hash||"").match(/^#hl=(.+)$/);return m?decodeURIComponent(m[1]):null;}
+function enterPopout(id){
+  const book=BOOKS.find(b=>String(b.id)===String(id));
+  const hdr=document.querySelector("header.app"),mn=document.querySelector("main");
+  if(hdr)hdr.style.display="none"; if(mn)mn.style.display="none";
+  const items=book?highlightsFor(book):[];
+  document.title=(book?book.title:"Highlights")+" — Highlights";
+  document.getElementById("poTitle").textContent=`${book?book.title:"Highlights"} — ${items.length} highlight${items.length!==1?"s":""}`;
+  document.getElementById("poBody").innerHTML=hlItemsHtml(items,true);   // this window can't save: star in the main window
+  document.getElementById("popoutRoot").style.display="block";
+}
+function closeModal(){document.getElementById("overlay").classList.remove("open");editing=null;closeQueueForm();}
+function updateEst(){
+  const pages=+document.getElementById("fPages").value,genre=document.getElementById("fGenreSel").value;
+  const est=WORD_MODEL.est(pages,genre);
+  document.getElementById("fWordsEst").value=est?est.toLocaleString():"";
+  document.getElementById("estHint").textContent="Word count estimated from page count";
+}
+["fPages","fGenreSel"].forEach(id=>document.getElementById(id).addEventListener("input",updateEst));
+
+
+function saveBook(){
+  if(QUEUE_FORM){saveQueueItem();return;}
+  const rec=readForm();delete rec.notes;   // book notes live in the profile's notes list
+  rec.id=editing?editing.id:nextId();
+  if(!rec.title){toast("Please enter a title");return;}
+  rec.completed = !!rec.dateFinished && !rec.abandoned;
+  rec.year = rec.dateFinished?+rec.dateFinished.slice(0,4):(rec.dateStarted?+rec.dateStarted.slice(0,4):(editing?editing.year:new Date().getFullYear()));
+  if(rec.dateStarted&&rec.dateFinished){rec.days=Math.round((new Date(rec.dateFinished)-new Date(rec.dateStarted))/864e5)+1;}
+  // if an existing book's title changed, move its highlights to the new title key
+  if(editing)moveHighlightsToTitle(hlKey(editing),rec.title);
+  const oldKey=editing?bookKey(editing):null;
+  if(editing){Object.assign(editing,rec);if(!rec.authors)delete editing.authors;}else{BOOKS.push(rec);}
+  if(oldKey)BOOKS.forEach(b=>{if(b!==editing&&bookKey(b)===oldKey)setAuthors(b,jclone(authorsOf(editing)));});
+  // "Perennial" is a property of the book (title+author), not one reading — sync across all copies
+  const k=bookKey(rec); let synced=0;
+  BOOKS.forEach(b=>{if(b!==editing && bookKey(b)===k && b.perennial!==rec.perennial){b.perennial=rec.perennial;synced++;}});
+  touchData();persist();render();closeModal();
+  fillPublished(editing||rec);   // look up a missing publication year in the background
+  toast(editing?(synced?`Updated · ★ Perennial set on all ${synced+1} readings`:"Updated"):"Added");
+}
+// Two-step inline confirm (window.confirm is a no-op in the Tauri webview)
+let delArmed=false, delTimer=null;
+function resetDelete(){delArmed=false;clearTimeout(delTimer);const b=document.getElementById("deleteBtn");if(b)b.textContent="Delete";}
+function deleteBook(){
+  if(QUEUE_FORM){removeQueueItem();return;}
+  if(!editing)return;
+  const btn=document.getElementById("deleteBtn");
+  if(!delArmed){delArmed=true;btn.textContent="Select again to delete";
+    clearTimeout(delTimer);delTimer=setTimeout(resetDelete,4000);return;}
+  resetDelete();
+  BOOKS=BOOKS.filter(b=>b!==editing);touchData();persist();render();closeModal();toast("Deleted");
+}
+
+/* ============ TITLE / SUBTITLE SPLIT GUESS ============ */
+function splitTitleGuess(t){
+  t=(t||"").trim();const i=t.indexOf(": ");
+  if(i<2)return null;
+  const main=t.slice(0,i).trim(), sub=t.slice(i+2).trim();
+  if(!main||!sub)return null;
+  // skip likely series / volume patterns (the part after ":" is usually the real book title)
+  if(/\b(book|vol\.?|volume|part)\s*(\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(main))return null;
+  if(/\b(trilogy|saga|series|cycle|chronicles)\b/i.test(main))return null;
+  if(/\s\d+$/.test(main))return null;
+  if(/^(part|book|vol\.?|volume|no\.?|#)\s*\d/i.test(sub))return null;
+  if(/^[ivxlc]+$/i.test(sub))return null;
+  return {title:main, subtitle:sub};
+}
+function maybeSuggestSplit(){
+  const titleEl=document.getElementById("afTitle"), sugg=document.getElementById("splitSuggest");
+  const g=splitTitleGuess(titleEl.value), subFilled=document.getElementById("fSubtitle").value.trim();
+  if(g && !subFilled && sugg.dataset.dismissed!==titleEl.value){
+    sugg.innerHTML=`<span>Looks like a subtitle. Split into <b>“${escapeHtml(g.title)}”</b> + subtitle <b>“${escapeHtml(g.subtitle)}”</b>?</span>
+      <span class="ss-actions"><button type="button" class="btn primary" id="splitApply">Split</button>
+      <button type="button" class="btn" id="splitDismiss">Keep as is</button></span>`;
+    sugg.style.display="flex";
+    document.getElementById("splitApply").onclick=()=>{
+      titleEl.value=g.title;document.getElementById("fSubtitle").value=g.subtitle;sugg.style.display="none";};
+    document.getElementById("splitDismiss").onclick=()=>{sugg.style.display="none";sugg.dataset.dismissed=titleEl.value;};
+  }else{sugg.style.display="none";}
+}
+
+/* ============ TITLE AUTOCOMPLETE (from existing library) ============ */
+function renderAutocomplete(){
+  const inp=document.getElementById("afTitle"), list=document.getElementById("acList");
+  if(editing){list.style.display="none";return;}          // only when adding a new book
+  const q=inp.value.trim().toLowerCase();
+  if(q.length<2){list.style.display="none";return;}
+  const seen=new Set(), matches=[];
+  for(const b of BOOKS){
+    if(!b.title || !b.title.toLowerCase().includes(q))continue;
+    const k=bookKey(b); if(seen.has(k))continue; seen.add(k); matches.push(b);
+  }
+  if(!matches.length){list.style.display="none";return;}
+  list.innerHTML=matches.slice(0,8).map(b=>`<div class="ac-item" data-key="${encodeURIComponent(bookKey(b))}">
+     <span class="ac-t">${escapeHtml(b.title)}</span>
+     <span class="ac-a">${escapeHtml(authorLine(b))}</span></div>`).join("")
+     +`<div class="ac-hint">Re-reading? Select the title to copy its details.</div>`;
+  list.style.display="block";
+}
+function fillFromBook(src){
+  writeForm(src,true);   // book-scope fields only; reading-scope (dates/words/abandoned/notes) stay blank
+  document.getElementById("afAuthor").value=[src.authorFirst,src.authorLast].filter(Boolean).join(" ");
+  document.getElementById("acList").style.display="none";
+  updateEst(); toast("Details copied from the library");
+}
+
+/* ============ AUTO-FILL (Open Library + Wikidata) ============ */
+async function autofill(){
+  const title=document.getElementById("afTitle").value.trim();
+  const author=document.getElementById("afAuthor").value.trim();
+  const msg=document.getElementById("fillMsg");
+  if(!title){msg.className="fillmsg err";msg.textContent="Enter at least a title.";return;}
+  msg.className="fillmsg";msg.innerHTML='<span class="spinner"></span> Searching Open Library…';
+  try{
+    const params=new URLSearchParams({title,limit:"3",
+      fields:"title,subtitle,author_name,author_key,first_publish_year,number_of_pages_median,subject,key"});
+    if(author)params.set("author",author);
+    const res=await fetch("https://openlibrary.org/search.json?"+params.toString());
+    const data=await res.json();
+    const doc=(data.docs||[]).find(d=>d.number_of_pages_median)|| (data.docs||[])[0];
+    if(!doc){msg.className="fillmsg err";msg.textContent="No match found. Fill in the details yourself.";return;}
+    // names
+    const an=(doc.author_name&&doc.author_name[0])||author;
+    if(an){const parts=an.split(" ");document.getElementById("fLast").value=parts.slice(-1)[0];
+      document.getElementById("fFirst").value=parts.slice(0,-1).join(" ");}
+    // subtitle (only fill if empty, so we don't overwrite a manual entry)
+    if(doc.subtitle && !document.getElementById("fSubtitle").value)document.getElementById("fSubtitle").value=doc.subtitle;
+    // pages, published year
+    if(doc.number_of_pages_median)document.getElementById("fPages").value=doc.number_of_pages_median;
+    if(doc.first_publish_year && !document.getElementById("fPublished").value)document.getElementById("fPublished").value=doc.first_publish_year;
+    // genre guess
+    const subj=(doc.subject||[]).map(s=>s.toLowerCase());
+    const isFic=subj.some(s=>/fiction|novel|fantasy|sci-fi|science fiction|stories|literary/.test(s)) &&
+                !subj.some(s=>/non-?fiction|biography|history of/.test(s));
+    let genre=subj.length?(isFic?"Fiction":"Nonfiction"):"";
+    if(subj.some(s=>/biography|memoir/.test(s)))genre="Nonfiction";
+    document.getElementById("fGenreSel").value=genre;
+    document.getElementById("fSub").value=guessSub(subj,genre);
+    // nationality via Wikidata
+    msg.innerHTML='<span class="spinner"></span> Looking up author origin…';
+    let country=null;
+    if(doc.author_key&&doc.author_key[0]){country=await authorCountry(doc.author_key[0]);}
+    if(country){document.getElementById("fCountry").value=country;
+      const reg=COUNTRY_REGION[country];if(reg)document.getElementById("fRegionSel").value=reg;}
+    updateEst();
+    const bits=[`${doc.number_of_pages_median||"?"} pages`, genre||"genre unknown", country?country:"country unknown"];
+    msg.className="fillmsg ok";
+    msg.textContent=`Filled from “${doc.title}”${doc.first_publish_year?" ("+doc.first_publish_year+")":""}: ${bits.join(" · ")}. Check the details, then save.`;
+  }catch(e){msg.className="fillmsg err";msg.textContent="Lookup failed. Check the internet connection, or fill in the details by hand.";}
+}
+function guessSub(subj,genre){
+  const t=subj.join(" ");
+  if(/fantasy/.test(t))return "Fantasy";
+  if(/science fiction|sci-fi/.test(t))return "Sci-Fi";
+  if(/horror/.test(t))return "Horror";
+  if(/satire/.test(t))return "Satire";
+  if(/biography|memoir/.test(t))return "Biography";
+  if(/histor/.test(t))return "History";
+  if(/politic|society|social/.test(t))return "Politics & Society";
+  if(/science|physics|biology/.test(t))return "Science";
+  if(genre==="Fiction")return "Literary Fiction";
+  return "";
+}
+async function authorCountry(olKey){
+  try{
+    const a=await(await fetch(`https://openlibrary.org/authors/${olKey}.json`)).json();
+    const qid=a.remote_ids&&a.remote_ids.wikidata;if(!qid)return null;
+    const cl=await(await fetch(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${qid}&property=P27&format=json&origin=*`)).json();
+    const claims=(cl.claims&&cl.claims.P27)||[];if(!claims.length)return null;
+    const cqid=claims[0].mainsnak.datavalue.value.id;
+    const lab=await(await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${cqid}&props=labels&languages=en&format=json&origin=*`)).json();
+    let name=lab.entities[cqid].labels.en.value;
+    return COUNTRY_ALIAS[name]||name;
+  }catch(e){return null;}
+}
+
+// First-publication year from Open Library. The author must match, and the most-reprinted edition
+// group wins (so a new translation doesn't hide the original date). Returns a year or null.
+async function lookupPubYear(title,author){
+  const fold=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const last=fold(String(author||"").split(",")[0].trim().split(/\s+/).pop());
+  const t=String(title||"").replace(/\s*\([^)]*\)/g,"").trim();
+  const docs=[];   // full title and both sides of a ":" (series prefixes; split volumes carry later reprint dates)
+  for(const q of [...new Set([t,t.split(":")[0].trim(),t.split(":").slice(1).join(":").trim()].filter(Boolean))]){
+    const p=new URLSearchParams({title:q,limit:"5",fields:"title,author_name,first_publish_year,edition_count"});
+    if(author)p.set("author",author);
+    const d=await(await fetch("https://openlibrary.org/search.json?"+p)).json();
+    docs.push(...(d.docs||[]).filter(x=>x.first_publish_year&&(!last||(x.author_name||[]).some(a=>fold(a).includes(last)))));
+  }
+  return docs.length?docs.reduce((a,b)=>(b.edition_count||0)>(a.edition_count||0)?b:a).first_publish_year:null;
+}
+// Fill in a missing publication year: from another reading of the same book, else Open Library.
+async function fillPublished(rec){
+  if(!rec||rec.published)return;
+  const k=bookKey(rec), other=[...BOOKS,...QUEUE].find(b=>b.published&&bookKey(b)===k);
+  let y=other?other.published:null;
+  if(!y){try{y=await lookupPubYear(rec.title,[rec.authorFirst,rec.authorLast].filter(Boolean).join(" "));}catch(e){return;}}
+  if(!y||rec.published||!(BOOKS.includes(rec)||QUEUE.includes(rec)))return;
+  [...BOOKS,...QUEUE].filter(b=>bookKey(b)===k&&!b.published).forEach(b=>b.published=y);
+  touchData();persist();render();
+}
+async function lookupPublished(){
+  const title=document.getElementById("afTitle").value.trim();
+  const author=document.getElementById("afAuthor").value.trim()||`${document.getElementById("fFirst").value} ${document.getElementById("fLast").value}`.trim();
+  if(!title){toast("Enter a title first");return;}
+  const btn=document.getElementById("pubLookup"),old=btn.textContent;btn.textContent="…";
+  try{
+    const y=await lookupPubYear(title,author);
+    if(y){document.getElementById("fPublished").value=y;toast("Published "+y);}else toast("No year found");
+  }catch(e){toast("Lookup failed. Check the internet connection.");}
+  btn.textContent=old;
+}
+
+/* ============ datalists ============ */
+function initLists(){
+  document.getElementById("countryList").innerHTML=Object.keys(COUNTRY_REGION).map(c=>`<option value="${c}">`).join("");
+  refreshCategoryPickers();
+}
+// The book form's genre, subgenre, gender and region choices follow the category lists.
+function refreshCategoryPickers(){
+  const sel=(id,k)=>{const s=document.getElementById(id);if(!s)return;const cur=s.value;
+    s.innerHTML='<option value="">—</option>'+catList(k).map(v=>`<option>${escapeHtml(v)}</option>`).join("");s.value=cur;};
+  sel("fGenreSel","genre");sel("fGender","gender");sel("fRegionSel","region");
+  document.querySelectorAll('#authorRows .arow:not([data-main]) select[data-a="gender"],#authorRows .arow:not([data-main]) select[data-a="region"]').forEach(s=>{
+    const cur=s.value;s.innerHTML='<option value="">—</option>'+catList(s.dataset.a).map(v=>`<option>${escapeHtml(v)}</option>`).join("");setRowValue(s,cur);});
+  const dl=document.getElementById("subList");if(dl)dl.innerHTML=catList("subgenre").map(v=>`<option value="${escapeHtml(v)}">`).join("");
+}
+

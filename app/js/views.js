@@ -1,0 +1,158 @@
+/* ============ MODEL TAB ============ */
+let TRAIN_DATA=[];
+try{TRAIN_DATA=JSON.parse(document.getElementById("traindata").textContent);}catch(e){TRAIN_DATA=[];}
+/* ============ HIGHLIGHTS TAB ============ */
+// Perennial Shelf: one row per unique perennial work (deduped by title+author), with times read & last read.
+function renderPerennialShelf(){
+  const host=document.getElementById("perennialShelf");
+  const groups={};
+  BOOKS.filter(b=>b.perennial).forEach(b=>{const k=bookKey(b);(groups[k]=groups[k]||[]).push(b);});
+  const rows=Object.values(groups).map(readings=>{
+    const b0=readings[0];
+    const finishedDates=readings.map(r=>r.dateFinished).filter(Boolean).sort();
+    return {b:b0, title:b0.title||"Untitled",
+      author:authorLine(b0),
+      times:timesRead(b0), last:finishedDates.slice(-1)[0]||""};
+  }).sort((a,b)=> b.times-a.times || (a.last<b.last?1:a.last>b.last?-1:0) || a.title.localeCompare(b.title));
+  document.getElementById("count").textContent=rows.length?`${rows.length} perennial${rows.length!==1?"s":""}`:"";
+  if(!rows.length){
+    host.innerHTML=`<div class="empty">No perennial titles yet.</div>`;
+    return;
+  }
+  const totalReads=rows.reduce((s,r)=>s+r.times,0);
+  const top=rows[0];
+  const summary=`<div class="shelf-summary"><b>${rows.length}</b> perennial title${rows.length!==1?"s":""} · `+
+    `<b>${totalReads}</b> total reading${totalReads!==1?"s":""}`+
+    (top&&top.times>1?` · most read: <b>${escapeHtml(top.title)}</b> (${top.times}×)`:"")+`</div>`;
+  const body=rows.map(r=>`<tr data-id="${r.b.id}">
+      <td class="title">${escapeHtml(r.title)}</td>
+      <td>${escapeHtml(r.author)}</td>
+      <td class="num">${r.times>1?`<strong>${r.times}</strong>`:1}</td>
+      <td>${r.last?escapeHtml(r.last):'<span class="muted">—</span>'}</td></tr>`).join("");
+  host.innerHTML=summary+`<div class="tablewrap"><table>
+      <thead><tr><th>Title</th><th>Author</th><th class="num">Times read</th><th>Last read</th></tr></thead>
+      <tbody id="shelfRows">${body}</tbody></table></div>`;
+  colToggle(host.querySelector("table"),"perennial");
+  host.querySelectorAll("#shelfRows tr").forEach(tr=>{
+    tr.classList.add("perennial-row");
+    tr.onclick=()=>{const bk=BOOKS.find(b=>String(b.id)===tr.dataset.id);if(bk)openProfile(bk,rows.map(r=>r.b));};});
+}
+/* ============ VOCABULARY ============ */
+// A highlight of a single word (optionally with punctuation) is treated as a vocab lookup.
+function isVocabText(t){t=(t||"").trim();return !!t && !/\s/.test(t) && /[A-Za-z]/.test(t);}
+function vocabWord(t){return (t||"").trim().replace(/^[^A-Za-z'’-]+|[^A-Za-z'’-]+$/g,"");}
+// One entry per (book, word); dedupes repeats of the same word within a title.
+function vocabItems(){
+  const seen=new Set(), out=[];
+  HL.forEach(h=>{ if(!isVocabText(h.text))return; const w=vocabWord(h.text); if(w.length<2)return;
+    const key=h.key||normTitle(h.title); const id=key+"|"+w.toLowerCase();
+    if(seen.has(id))return; seen.add(id);
+    out.push({key,title:h.title||key,word:w,added:h.added||null}); });
+  return out;
+}
+// Fetch a definition from the free Dictionary API; cache in DEFS (persisted). Returns after resolving.
+async function fetchDefinition(word){
+  const k=word.toLowerCase();
+  if(DEFS[k])return DEFS[k];
+  if(typeof fetch!=="function")return null;
+  try{
+    const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(k));
+    if(!r.ok){DEFS[k]={ok:false};return DEFS[k];}
+    const j=await r.json(); const e=Array.isArray(j)?j[0]:null;
+    const m=e&&e.meanings&&e.meanings[0]; const d=m&&m.definitions&&m.definitions[0];
+    DEFS[k]=d?{ok:true,def:d.definition,pos:m.partOfSpeech||""}:{ok:false};
+  }catch(e){DEFS[k]={ok:false};}
+  return DEFS[k];
+}
+// Fetch all missing definitions with light concurrency, then persist + re-render.
+let vocabFetching=false;
+async function fetchMissingDefs(words){
+  const need=[...new Set(words.map(w=>w.toLowerCase()))].filter(w=>!DEFS[w]);
+  if(!need.length || vocabFetching)return;
+  vocabFetching=true;
+  const q=need.slice();
+  const worker=async()=>{ while(q.length){const w=q.shift(); await fetchDefinition(w);} };
+  await Promise.all([worker(),worker(),worker()]);   // 3 at a time
+  vocabFetching=false;
+  persist(); if(currentView==="vocab")renderVocab();
+}
+function defText(word){
+  const e=DEFS[word.toLowerCase()];
+  if(!e)return `<span class="muted">Looking up…</span>`;
+  if(!e.ok)return `<span class="muted">No definition found</span>`;
+  return `${e.pos?`<i class="vpos">${escapeHtml(e.pos)}</i> `:""}${escapeHtml(e.def)}`;
+}
+function renderVocabNav(byKey){
+  const nav=document.getElementById("vocabNav"); if(!nav)return;
+  const total=Object.values(byKey).reduce((s,a)=>s+a.length,0);
+  if(VOCAB_SELECTED && !byKey[VOCAB_SELECTED])VOCAB_SELECTED=null;
+  const titles=Object.keys(byKey).map(k=>({key:k,title:byKey[k][0].title||k,n:byKey[k].length}))
+    .sort((a,b)=>a.title.toLowerCase().localeCompare(b.title.toLowerCase()));
+  const item=(key,label,count,sel)=>`<div class="navitem ${sel?"sel":""}" data-key="${key==null?"":encodeURIComponent(key)}">`+
+    `<span class="t">${escapeHtml(label)}</span><span class="c">${count}</span></div>`;
+  nav.innerHTML=item(null,"All words",total,!VOCAB_SELECTED)+titles.map(t=>item(t.key,t.title,t.n,VOCAB_SELECTED===t.key)).join("");
+}
+function renderVocab(){
+  const q=document.getElementById("vocabSearch").value.trim().toLowerCase();
+  const all=vocabItems();
+  const navGroups={}; all.forEach(it=>{(navGroups[it.key]=navGroups[it.key]||[]).push(it);});
+  renderVocabNav(navGroups);
+  let items=all;
+  if(VOCAB_SELECTED)items=items.filter(it=>it.key===VOCAB_SELECTED);
+  if(q)items=items.filter(it=>it.word.toLowerCase().includes(q)||(it.title||"").toLowerCase().includes(q));
+  const groups={}; items.forEach(it=>{(groups[it.key]=groups[it.key]||[]).push(it);});
+  const keys=Object.keys(groups).sort((a,b)=>(groups[a][0].title||a).toLowerCase().localeCompare((groups[b][0].title||b).toLowerCase()));
+  document.getElementById("vocabCount").textContent=
+    `${items.length} word${items.length!==1?"s":""} · ${keys.length} title${keys.length!==1?"s":""}`;
+  document.getElementById("vocabGroups").innerHTML=keys.length?keys.map(k=>{
+    const arr=groups[k].slice().sort((a,b)=>a.word.toLowerCase().localeCompare(b.word.toLowerCase()));
+    return `<div class="card" style="margin-bottom:12px">
+      <h3 style="text-transform:none;color:var(--ink)">${escapeHtml(arr[0].title||k)}<span class="cardsub">${arr.length} word${arr.length!==1?"s":""}</span></h3>
+      <div class="vocab-list">${arr.map(it=>`<div class="vocab-item"><span class="vword">${escapeHtml(it.word)}</span><span class="vdef">${defText(it.word)}</span></div>`).join("")}</div></div>`;
+  }).join(""):(all.length?`<div class="empty">No words match.</div>`
+    :`<div class="empty">No vocabulary yet. Single-word Kindle highlights appear here.</div>`);
+  // auto-fetch any missing definitions for what's shown
+  fetchMissingDefs(items.map(it=>it.word));
+}
+// Left nav: every title with highlights (respects the ★ filter); click to focus one title.
+function renderHlNav(){
+  const nav=document.getElementById("hlNav"); if(!nav)return;
+  const favOnly=document.getElementById("hlFavOnly").checked;
+  const base=favOnly?HL.filter(h=>h.fav):HL;
+  const g={}; base.forEach(h=>{(g[h.key]=g[h.key]||[]).push(h);});
+  if(HL_SELECTED && !g[HL_SELECTED])HL_SELECTED=null;        // selected title dropped out of the filter
+  const total=base.length;
+  const titles=Object.keys(g).map(k=>({key:k,title:(g[k][0].title||k),n:g[k].length}))
+    .sort((a,b)=>a.title.toLowerCase().localeCompare(b.title.toLowerCase()));
+  const item=(key,label,count,sel)=>`<div class="navitem ${sel?"sel":""}" data-key="${key==null?"":encodeURIComponent(key)}">`+
+    `<span class="t">${escapeHtml(label)}</span><span class="c">${count}</span></div>`;
+  nav.innerHTML=item(null,"All highlights",total,!HL_SELECTED)+
+    titles.map(t=>item(t.key,t.title,t.n,HL_SELECTED===t.key)).join("");
+}
+function renderHighlightsView(){
+  const q=document.getElementById("hlSearch").value.trim().toLowerCase();
+  const favOnly=document.getElementById("hlFavOnly").checked;
+  renderHlNav();
+  let items=favOnly?HL.filter(h=>h.fav):HL.slice();
+  if(HL_SELECTED)items=items.filter(h=>h.key===HL_SELECTED);       // focus one title
+  if(q)items=items.filter(h=>(h.text||"").toLowerCase().includes(q)||(h.title||"").toLowerCase().includes(q));
+  const groups={};items.forEach(h=>{(groups[h.key]=groups[h.key]||[]).push(h);});
+  const keys=Object.keys(groups).sort((a,b)=>groups[b].length-groups[a].length);
+  document.getElementById("hlViewCount").textContent=
+    `${items.length} highlight${items.length!==1?"s":""} · ${keys.length} title${keys.length!==1?"s":""}`;
+  let upd="";
+  if(HL_UPDATED){const d=new Date(HL_UPDATED);
+    upd=isNaN(d)?"":"Highlights last updated "+d.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});}
+  document.getElementById("hlUpdated").textContent=upd;
+  const meta=hlMeta;
+  document.getElementById("hlGroups").innerHTML=keys.length?keys.map(k=>{
+    const arr=groups[k],g0=arr[0];
+    return `<div class="card" style="margin-bottom:12px">
+      <h3 style="text-transform:none;color:var(--ink)">${bookForHighlightKey(k)?`<span class="hl-booklink" data-hlkey="${encodeURIComponent(k)}" title="Open the book profile">${escapeHtml(g0.title||k)}</span>`:escapeHtml(g0.title||k)}
+        <span class="cardsub">${escapeHtml(g0.author||"")}${g0.author?" · ":""}${arr.length}</span></h3>
+      <div class="hl-list" style="max-height:none">${arr.map(h=>`<div class="hl-item">
+        <div class="hl-text">${escapeHtml(h.text)}</div><div class="hl-meta">${meta(h)}${favBtn(h)}</div></div>`).join("")}</div></div>`;
+  }).join(""):(HL.length?`<div class="empty">No highlights match.</div>`
+    :`<div class="empty">No highlights yet. Import them from a Kindle, or add them in the book editor.</div>`);
+}
+
