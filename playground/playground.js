@@ -22,7 +22,12 @@
   function snap() { HIST.push(JSON.stringify(S)); if (HIST.length > 300) HIST.shift(); $("undoBtn").disabled = false; }
   let snapped = null;   // one undo step per control edit (typing, dragging a slider)
   function snapOnce(key) { if (snapped !== key) { snap(); snapped = key; } }
-  function changed() { save(); applyAll(); renderChanges(); if (SEL) renderProps(); }
+  function changed() {
+    save();
+    const doc = D(), live = new Set(S.ops.map((o) => o.id));
+    if (doc && [...doc.querySelectorAll("[data-pg-moved]")].some((n) => !live.has(n.dataset.pgMoved))) { frame.src = "/app?" + Date.now(); renderChanges(); return; }
+    applyAll(); renderChanges(); if (SEL) renderProps();
+  }
   function undo() {
     if (!HIST.length) return;
     S = JSON.parse(HIST.pop()); snapped = null; $("undoBtn").disabled = !HIST.length;
@@ -84,7 +89,8 @@
     const doc = D(); if (!doc || !doc.head) return;
     let st = doc.getElementById("pg-style");
     if (!st) { st = doc.createElement("style"); st.id = "pg-style"; doc.head.appendChild(st); }
-    st.textContent = cssText();
+    st.textContent = ".pg-row{display:flex;flex-basis:100%;width:100%;align-items:center;gap:10px;flex-wrap:wrap}" +
+      "*:has(> .pg-row){flex-wrap:wrap !important}\n" + cssText();
     if (S.globals.theme) doc.documentElement.setAttribute("data-theme", S.globals.theme);
   }
   /* ---------- smart Title Case (Chicago-style rules; CSS has no such option) ---------- */
@@ -146,7 +152,15 @@
       } else if (o.type === "move") {
         // a moved element is tagged, so later re-applies find it even though its path changed
         const el = D().querySelector(`[data-pg-moved="${o.id}"]`) || q(o.sel)[0], to = q(o.target)[0];
-        if (el && to && !el.contains(to)) {
+        if (el && to && !el.contains(to) && o.where === "newline") {
+          // a new line under the target's line: one shared row at the end of the target's container, so
+          // several things moved "below" the same spot line up together, in the order they were moved
+          el.dataset.pgMoved = o.id;
+          const par = to.closest("[data-pg-row]") || to.parentElement;
+          let row = par.matches("[data-pg-row]") ? par : [...par.children].find((c) => c.matches("[data-pg-row]"));
+          if (!row) { row = doc.createElement("div"); row.dataset.pgRow = "1"; row.className = "pg-row"; par.appendChild(row); }
+          if (el.parentElement !== row) row.appendChild(el);
+        } else if (el && to && !el.contains(to)) {
           el.dataset.pgMoved = o.id;
           const where = { beforebegin: to.previousElementSibling, afterend: to.nextElementSibling, afterbegin: to.firstElementChild, beforeend: to.lastElementChild }[o.where];
           if (where !== el) to.insertAdjacentElement(o.where, el);
@@ -404,7 +418,7 @@
     S.ops.forEach((o) => {
       const rm = () => { S.ops = S.ops.filter((x) => x !== o); if (o.type === "insert") { const n = D().querySelector(`[data-pg-insert="${o.id}"]`); if (n) n.remove(); } };
       if (o.type === "text") items.push({ what: `Text: “${o.from}” → “${o.text}”`, where: (o.all ? "all " : "") + o.sel, undo: rm });
-      if (o.type === "move") items.push({ what: `Moved ${o.what}`, where: `${o.where.replace("beforebegin", "before").replace("afterend", "after").replace("afterbegin", "inside, at the start of").replace("beforeend", "inside, at the end of")} ${o.to}`, undo: rm });
+      if (o.type === "move") items.push({ what: `Moved ${o.what}`, where: `${o.where.replace("beforebegin", "before").replace("afterend", "after").replace("afterbegin", "inside, at the start of").replace("beforeend", "inside, at the end of").replace("newline", "on a new line below")} ${o.to}`, undo: rm });
       if (o.type === "insert") items.push({ what: `Added text “${o.text}”`, where: "after " + o.target, undo: rm });
     });
     return items;
@@ -444,7 +458,7 @@
     if (t.length) L.push("Text", ...t.map((o) => `- “${o.from}” → “${o.text}”  (${o.all ? "everywhere it appears: " : ""}${o.sel})`), "");
     const m = S.ops.filter((o) => o.type !== "text");
     if (m.length) L.push("Arrangement", ...m.map((o) => o.type === "move"
-      ? `- Move ${o.what} (${o.sel}) ${o.where.replace("beforebegin", "before").replace("afterend", "after").replace("afterbegin", "into the start of").replace("beforeend", "into the end of")} ${o.to} (${o.target})`
+      ? `- Move ${o.what} (${o.sel}) ${o.where.replace("beforebegin", "before").replace("afterend", "after").replace("afterbegin", "into the start of").replace("beforeend", "into the end of").replace("newline", "onto a new line below")} ${o.to} (${o.target})`
       : `- Add text “${o.text}” after ${o.target}`), "");
     if (L.length <= 2) L.push("No changes yet.");
     return L.join("\n");
