@@ -1,6 +1,15 @@
 /* ============ DASHBOARD ============ */
 const charts={};
 function destroyCharts(){Object.values(charts).forEach(c=>{try{c.destroy();}catch(e){}});}
+// A finished reading's share of its pages or word count in each month ("2024-03") or year ("2024") it ran:
+// spread evenly over the days from start to finish. With no start date (or one after the finish) it all lands at the finish.
+function spreadParts(b,unit){
+  const day=x=>new Date(String(x).slice(0,10)+"T12:00:00"),f=day(b.dateFinished);let s=b.dateStarted?day(b.dateStarted):f;
+  if(isNaN(f))return new Map();if(isNaN(s)||s>f)s=f;
+  const days=Math.round((f-s)/864e5)+1,m=new Map();
+  for(const d=new Date(s);d<=f;d.setDate(d.getDate()+1)){
+    const k=unit==="year"?String(d.getFullYear()):`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;m.set(k,(m.get(k)||0)+1/days);}
+  return m;}
 function finishedBooks(){return BOOKS.filter(b=>b.completed!==false && b.dateFinished && !b.abandoned);}
 function median(arr){if(!arr.length)return 0;const s=[...arr].sort((a,b)=>a-b);const m=s.length>>1;
   return s.length%2?s[m]:Math.round((s[m-1]+s[m])/2);}
@@ -89,9 +98,13 @@ function yearGroups(ctx){
   return {labels:ys,groups:ys.map(y=>ctx.all.filter(b=>b.year===y))};
 }
 // Books, pages or words per year (or per publication year/decade): one bar per year
-function buildPerYear(id,ctx,metric,color,horiz){
-  const {labels:ys,groups}=yearGroups(ctx),val=metricVal({metric}),short=metric!=="books";
-  const data=groups.map(g=>g.reduce((s,b)=>s+val(b),0));
+// spread: pages or word count spread over each reading's days, so a book read across New Year counts in both years
+function buildPerYear(id,ctx,metric,color,horiz,spread){
+  let {labels:ys,groups}=yearGroups(ctx);const val=metricVal({metric}),short=metric!=="books";
+  let data=groups.map(g=>g.reduce((s,b)=>s+val(b),0));
+  if(spread&&metric!=="books"&&(ctx.by||"read")==="read"){const per=new Map();   // year → {v, books}
+    ctx.all.forEach(b=>spreadParts(b,"year").forEach((sh,y)=>{const p=per.get(+y)||{v:0,books:[]};p.v+=val(b)*sh;p.books.push(b);per.set(+y,p);}));
+    ys=[...per.keys()].sort((a,b)=>a-b);data=ys.map(y=>Math.round(per.get(y).v));groups=ys.map(y=>per.get(y).books);}
   return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data,backgroundColor:color,borderRadius:5,_books:groups}]},
     options:{indexAxis:horiz?"y":"x",maintainAspectRatio:false,layout:{padding:horiz?{right:46}:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
       plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink"),...(short?{fmt:fmtK}:{})},

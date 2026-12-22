@@ -30,6 +30,9 @@ function tileColor(o){return o&&o.color?resolveCatValue(o.color):"";}
 // Per-year charts and the year table can also group books by when they were published.
 const YEAR_ROWS=["read","pubDecade","pubYear"];
 const YEAR_BY_OPT={k:"by",label:"Group by",choices:[["read","Year read"],["pubDecade","Decade published"],["pubYear","Year published"]]};
+// Pages and word count: all at the finish date, or spread over each reading's days (books always count at the finish)
+const SPREAD_OPT=also=>({k:"spread",label:"Count pages and words",choices:[["","At the finish date"],["days","Spread over reading dates"]],
+  when:o=>o.metric!=="books"&&(!also||also(o))});
 const BY_TITLE={pubDecade:"by decade published",pubYear:"by year published"};
 // "· N without a year" note for publication-year groupings
 function pubNote(o){const n=BOOKS.filter(b=>!b.published).length;
@@ -124,16 +127,16 @@ const WIDGETS={
       return buildLayers(fillCanvas(el),ctx,o);}},
   // Reading per year: books, pages or words (key kept from "Books per year"; saved "Words read per year" tiles become this with Words)
   booksYear:{name:"Bars per year",desc:"Count the books, pages or words read each year, or by year published.",size:[4,3],scoped:true,
-    defOpts:{metric:"books",by:"read",orient:"v",color:""},opts:[METRIC_OPT,YEAR_BY_OPT,ORIENT_OPT,COLOR_OPT],
+    defOpts:{metric:"books",by:"read",spread:"",orient:"v",color:""},opts:[METRIC_OPT,YEAR_BY_OPT,SPREAD_OPT(o=>(o.by||"read")==="read"),ORIENT_OPT,COLOR_OPT],
     title:o=>{const m=o.metric||"books",w=m==="books"?"Books":m==="words"?"Word count":METRIC_NAME[m]+" read";
       return BY_TITLE[o.by]?`${w} ${BY_TITLE[o.by]}${pubNote(o)}`:`${w} per year`;},
     render:(el,inst,ctx)=>{const o=inst.opts,m=o.metric||"books";
-      return buildPerYear(fillCanvas(el),{...ctx,by:o.by||"read"},m,tileColor(o)||ctx.C[PER_YEAR_COLOR[m]],o.orient==="h");}},
+      return buildPerYear(fillCanvas(el),{...ctx,by:o.by||"read"},m,tileColor(o)||ctx.C[PER_YEAR_COLOR[m]],o.orient==="h",o.spread==="days");}},
   waffle:{name:"PCR chart",desc:"Map reading month by month, with a row for each year.",
     size:[4,4],defOpts:{basis:"finished",metric:"books",color:""},html:true,scoped:true,
-    opts:[{k:"basis",label:"Count by",choices:[["finished","Date finished"],["started","Date started"]]},METRIC_OPT,
+    opts:[{k:"basis",label:"Count by",choices:[["finished","Date finished"],["started","Date started"]]},METRIC_OPT,SPREAD_OPT(o=>o.basis!=="started"),
       {k:"colorBy",label:"Color by",choices:()=>[["","Count only"],...dimChoices("author","newAuthor")]},COLOR_OPT],
-    title:o=>`${o.metric==="words"?"Word count of titles":METRIC_NAME[o.metric]} ${o.basis==="started"?"started":"finished"} by month`,
+    title:o=>`${o.metric==="words"?"Word count of titles":METRIC_NAME[o.metric]} ${o.basis==="started"?"started":o.spread==="days"&&o.metric!=="books"?"read":"finished"} by month`,
     render:renderWaffle},
   yearVsAvg:{name:"Running total vs average year",desc:"Track this year’s running total against an average year and last year.",
     size:[4,3],defOpts:{metric:"books",color:""},scoped:true,opts:[METRIC_OPT,COLOR_OPT],
@@ -732,11 +735,12 @@ function defaultModelBoard(){
 
 /* --- tile: PCR chart (monthly activity grid, laid out like a PCR gel) — fits its tile: drops the oldest years, then shrinks tiles --- */
 function renderWaffle(el,inst,ctx){
-  const o=inst.opts, val=metricVal(o), started=o.basis==="started";
+  const o=inst.opts, val=metricVal(o), started=o.basis==="started", spread=!started&&o.spread==="days"&&o.metric!=="books";
   const src=inScope(ctx,started?BOOKS.filter(b=>String(b.dateStarted||"").length>=7):finishedBooks());
-  const cells={};
-  src.forEach(b=>{const k=String(started?b.dateStarted:b.dateFinished).slice(0,7);
-    (cells[k]=cells[k]||{v:0,books:[]}); cells[k].v+=val(b); cells[k].books.push(b);});
+  const cells={};   // month → {v, books, sh: each book's share of its total in this month}
+  const add=(k,b,sh)=>{const c=cells[k]=cells[k]||{v:0,books:[],sh:new Map()};c.v+=val(b)*sh;c.books.push(b);c.sh.set(b,sh);};
+  src.forEach(b=>{if(spread)spreadParts(b,"month").forEach((sh,k)=>add(k,b,sh));
+    else add(String(started?b.dateStarted:b.dateFinished).slice(0,7),b,1);});
   const now=new Date(), CY=now.getFullYear(), CM=now.getMonth();
   const yrs=Object.keys(cells).map(k=>+k.slice(0,4)).filter(y=>y>1900&&y<=CY);
   if(!yrs.length){el.innerHTML=`<div class="wempty">No ${started?"start":"finish"} dates${scopeWord(ctx)||" yet"}.</div>`;return null;}
@@ -754,7 +758,7 @@ function renderWaffle(el,inst,ctx){
     const colOf=k=>k==="Other"?cssVar("--muted"):dimColor(dim,k,ctx.palette[ord.indexOf(k)%ctx.palette.length]);
     legendGroups=[...ord,...(tot.length>keep.length?["Other"]:[])].map(k=>[k,colOf(k)]);
     Object.values(cells).forEach(c=>{const m=new Map();
-      c.books.forEach(b=>{const vs=dim.vals(b),w=val(b)/(vs.length||1);vs.forEach(v=>{const k=keep.includes(v)?v:"Other";m.set(k,(m.get(k)||0)+w);});});
+      c.books.forEach(b=>{const vs=dim.vals(b),w=val(b)*(c.sh.get(b)||1)/(vs.length||1);vs.forEach(v=>{const k=keep.includes(v)?v:"Other";m.set(k,(m.get(k)||0)+w);});});
       let parts=[...m.entries()].filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
       if(parts.length>4){const rest=parts.slice(3).reduce((t,e)=>t+e[1],0);parts=parts.slice(0,3);const oi=parts.findIndex(e=>e[0]==="Other");
         if(oi>=0)parts[oi][1]+=rest;else parts.push(["Other",rest]);}
@@ -769,7 +773,7 @@ function renderWaffle(el,inst,ctx){
   const gap=mini?2:compact?3:6, labW=mini?28:compact?58:84, totW=mini?0:compact?(o.metric==="books"?28:42):48, fixed=labW+totW+(mini?12:13)*gap;
   const pastAll=CY-Math.min(...yrs), showLegend=H>=200;
   const row=(y,cur)=>{let t=0;
-    const tiles=MON.map((m,i)=>{const k=`${y}-${String(i+1).padStart(2,"0")}`,v=cells[k]?cells[k].v:0;
+    const tiles=MON.map((m,i)=>{const k=`${y}-${String(i+1).padStart(2,"0")}`,v=cells[k]?Math.round(cells[k].v):0;
       const future=cur&&i>CM, live=cur&&i===CM; t+=v;
       const tip=future?`${m} ${y}: not yet`:`${m} ${y}: ${fmt(v)} ${unit}${v===1?"":"s"}${live?" so far (month in progress)":""}${mixCol?mixTip(cells[k]):""}`;
       const bg=mixCol&&!future&&v>0&&cells[k].mix&&cells[k].mix.length?` style="background:${mixCol(cells[k],lvl(v))}"`:"";
