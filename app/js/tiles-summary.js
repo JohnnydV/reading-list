@@ -286,8 +286,12 @@ function renderRadar(el,inst,ctx){
   const o=inst.opts,dim=dimOf(o,"spokes"),measure=metricVal(o);
   const list=o.year&&o.year!=="all"?ctx.list.filter(b=>String(b.year)===String(o.year)):ctx.list;
   const tot=list.reduce((t,b)=>t+measure(b),0);
-  const groups=groupBy(list,dim,measure).sort((a,b)=>b.v-a.v).slice(0,+o.top||8);
-  const keys=dim.cat?[...catList(o.spokes==="subgenre"?"subgenre":o.spokes),...groups.map(g=>g.name)].filter((v,i,a)=>groups.some(g=>g.name===v)&&a.indexOf(v)===i):groups.map(g=>g.name);
+  // categories with a fixed list (gender, region, subgenre…) keep every value as a spoke, even an empty one,
+  // so the shape is comparable from year to year; the rest show their most common values
+  const all=groupBy(list,dim,measure),N=+o.top||8;
+  if(dim.cat)catList(o.spokes).forEach(v=>{if(!all.some(g=>g.name===v))all.push({name:v,books:[],v:0});});
+  const groups=all.map((g,i)=>({...g,i})).sort((a,b)=>b.v-a.v||a.i-b.i).slice(0,N);
+  const keys=dim.cat?catList(o.spokes).filter(v=>groups.some(g=>g.name===v)):groups.map(g=>g.name);
   if(keys.length<3){el.innerHTML=`<div class="wempty">${keys.length?`Only ${keys.length} ${dim.plural}`:`No titles${scopeWord(ctx)}`}${o.year&&o.year!=="all"?" in "+o.year:""}; a radar needs at least 3.</div>`;return null;}
   const by=new Map(groups.map(g=>[g.name,g])),vals=keys.map(k=>tot?by.get(k).v/tot*100:0);
   const max=Math.min(100,Math.max(20,Math.ceil(Math.max(...vals)/20)*20)),base=tileColor(o)||cssVar("--accent")||ctx.C.blue,muted=cssVar("--muted");

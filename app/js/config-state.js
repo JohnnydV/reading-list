@@ -4,7 +4,7 @@
 const BASE_CATS={genre:["Fiction","Nonfiction"],
   subgenre:["Fantasy","Sci-Fi","Literary Fiction","Satire","Horror","Thriller","Biography","History","Long Form","Policy","Politics & Society","Science"],
   region:["North America","Western Europe","Eastern Europe","Asia Pacific","Latin America","Middle East","Africa"],
-  gender:["Men","Women","Non-binary"]};
+  gender:["Men","Women","Other"]};
 const CAT_LOCKED=new Set(["genre:Fiction","genre:Nonfiction"]);   // the stats ribbon and year table count these two
 let CATS=null;   // this library's lists, or null for the built-in ones
 function catReg(k){return (CATS&&Array.isArray(CATS[k]))?CATS[k]:BASE_CATS[k];}

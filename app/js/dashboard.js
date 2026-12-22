@@ -18,7 +18,7 @@ const DEFAULT_CAT={Fiction:"sapphire",Nonfiction:"peach",
   "North America":"blue","Western Europe":"mauve","Eastern Europe":"red","Asia Pacific":"green",
   "Latin America":"yellow","Middle East":"peach","Africa":"teal",
   // gender
-  Men:"blue",Women:"pink","Non-binary":"mauve"};
+  Men:"blue",Women:"pink",Other:"mauve","Non-binary":"mauve"};
 const CPP_SWATCHES=["blue","sapphire","sky","teal","green","yellow","peach","maroon","red","mauve","pink","lavender"];
 const EXTENDED_SWATCHES=["#e74c3c","#e67e22","#f39c12","#f1c40f","#2ecc71","#16a085","#1abc9c","#3498db",
   "#2980b9","#9b59b6","#8e44ad","#e84393","#fd79a8","#636e72","#b2bec3","#dfe6e9"];
