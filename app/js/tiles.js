@@ -30,15 +30,6 @@ function tileColor(o){return o&&o.color?resolveCatValue(o.color):"";}
 // Per-year charts and the year table can also group books by when they were published.
 const YEAR_BY_OPT={k:"by",label:"Group by",choices:[["read","Year read"],["pubDecade","Decade published"],["pubYear","Year published"]]};
 const BY_TITLE={pubDecade:"by decade published",pubYear:"by year published"};
-function chartWidget(key,desc,size,colorKey,byYear){
-  const w={name:CARD_DEFS[key].name,desc,size,scoped:true,
-    title:o=>byYear&&BY_TITLE[o&&o.by]?CARD_DEFS[key].pubTitle+" "+BY_TITLE[o.by]+pubNote(o):CARD_DEFS[key].title,
-    render:(el,inst,ctx)=>{const col=colorKey&&tileColor(inst.opts);
-      const c=byYear?{...ctx,by:inst.opts.by||"read"}:ctx;
-      return CARD_DEFS[key].build(fillCanvas(el),col?{...c,C:{...c.C,[colorKey]:col}}:c);}};
-  if(colorKey){w.opts=[...(byYear?[YEAR_BY_OPT]:[]),COLOR_OPT];w.defOpts={...(byYear?{by:"read"}:{}),color:""};}else w.catColors=true;
-  return w;
-}
 // "· N without a year" note for publication-year groupings
 function pubNote(o){const n=BOOKS.filter(b=>!b.published).length;
   return n?` <span class="cardsub">· ${n} book${n!==1?"s":""} without a year</span>`:"";}
@@ -105,29 +96,38 @@ const YT_COLS=[
   {k:"median",label:"Median pages",f:bs=>bs.length?fmt(median(bs.map(b=>b.pages||0))):"—"},
   {k:"hl",label:"Highlights",f:bs=>{const ks=new Set(bs.map(b=>normTitle(b.title||"")));return HL.filter(h=>ks.has(h.key||normTitle(h.title||""))).length;}},
 ];
+const COMP_SHOW=[["genre","Genre & subgenre"],["gender","Author gender"],["region","Author region"]];
+const PER_YEAR_COLOR={books:"blue",pages:"teal",words:"mauve"};
 const WIDGETS={
   stats:{name:"Stat ribbon",desc:"Headline numbers for a chosen period",
     size:[4,1],defOpts:{period:"year",show:"books,words,pages,ppd,fic"},html:true,scoped:true,
     opts:[{k:"period",label:"Period",choices:Object.entries(PERIODS)},{k:"show",label:"Show these stats",multi:STAT_DEFS.map(d=>[d.k,d.label])}],
     title:o=>`${PERIODS[o.period]||"Current year"} <span class="cardsub">${periodRange(o.period)}</span>`,
     render:renderStats},
-  genre:chartWidget("genre","Fiction and nonfiction, split into subgenres",[2,3]),
-  gender:chartWidget("gender","Share of books by author gender",[2,3]),
-  region:chartWidget("region","Books by author region",[2,3]),
-  sub:chartWidget("sub","Up to 8 most-read subgenres",[2,3]),
-  booksYear:chartWidget("booksYear","Books finished per calendar or publication year",[4,3],"blue",true),
-  wordsYear:chartWidget("wordsYear","Words read per calendar or publication year",[4,3],"mauve",true),
+  // Reading composition: rings for genre → subgenre, author gender or author region
+  // (key kept from "Genre & subgenre"; saved "Author gender" tiles become this with Show = Author gender)
+  genre:{name:"Composition rings",desc:"Genre and subgenre, author gender or author region, as rings",size:[2,3],scoped:true,catColors:true,
+    defOpts:{show:"genre"},opts:[{k:"show",label:"Show",choices:COMP_SHOW}],
+    title:o=>(COMP_SHOW.find(c=>c[0]===o.show)||COMP_SHOW[0])[1].replace("&","&amp;"),
+    render:(el,inst,ctx)=>{const k=inst.opts.show;return k==="gender"||k==="region"?buildRing(fillCanvas(el),ctx,k):buildGenre(fillCanvas(el),ctx);}},
+  // Reading per year: books, pages or words (key kept from "Books per year"; saved "Words read per year" tiles become this with Words)
+  booksYear:{name:"Bars per year",desc:"Books, pages or words read per calendar or publication year",size:[4,3],scoped:true,
+    defOpts:{metric:"books",by:"read",color:""},opts:[METRIC_OPT,YEAR_BY_OPT,COLOR_OPT],
+    title:o=>{const m=o.metric||"books",w=m==="books"?"Books":METRIC_NAME[m]+" read";
+      return BY_TITLE[o.by]?`${w} ${BY_TITLE[o.by]}${pubNote(o)}`:`${w} per year`;},
+    render:(el,inst,ctx)=>{const o=inst.opts,m=o.metric||"books";
+      return buildPerYear(fillCanvas(el),{...ctx,by:o.by||"read"},m,tileColor(o)||ctx.C[PER_YEAR_COLOR[m]]);}},
   waffle:{name:"Monthly activity grid",desc:"Reading history by calendar year and month",
     size:[4,4],defOpts:{basis:"finished",metric:"books",color:""},html:true,scoped:true,
     opts:[{k:"basis",label:"Count by",choices:[["finished","Date finished"],["started","Date started"]]},METRIC_OPT,
       {k:"colorBy",label:"Color by",choices:()=>[["","Count only"],...dimChoices("author","newAuthor")]},COLOR_OPT],
     title:o=>`${METRIC_NAME[o.metric]} ${o.basis==="started"?"started":"finished"} by month`,
     render:renderWaffle},
-  yearVsAvg:{name:"Reading trend",desc:"Running total this year versus the average year and last year",
+  yearVsAvg:{name:"Running total vs average year",desc:"Running total this year versus the average year and last year",
     size:[4,3],defOpts:{metric:"books",color:""},scoped:true,opts:[METRIC_OPT,COLOR_OPT],
     title:o=>`Reading trend`,
     render:renderYearVsAvg},
-  hlBooks:{name:"Highlights per book",desc:"Books with the most highlights",
+  hlBooks:{name:"Highlight count bars",desc:"Books with the most highlights",
     size:[2,3],defOpts:{top:"10",count:"all",color:""},scoped:true,
     opts:[{k:"top",label:"Show",choices:[["10","Top 10"],["20","Top 20"],["all","All books"]]},
           {k:"count",label:"Count",choices:[["all","All highlights"],["fav","Favorites only"]]},COLOR_OPT],
@@ -138,7 +138,7 @@ const WIDGETS={
     opts:[{k:"from",label:"From",choices:[["all","All highlights"],["fav","Favorites only"]]}],
     title:o=>o.from==="fav"?"A favorite passage":"Daily highlight",
     render:renderRandomHl},
-  yearTable:{name:"Reading history by year",desc:"Books, words, pages and more for each year",
+  yearTable:{name:"Year-by-year table",desc:"Books, words, pages and more for each year",
     size:[4,4],defOpts:{by:"read",order:"new",cols:"books,words,pages,wpp,fic,nonfic,genders,median"},html:true,scoped:true,
     opts:[{...YEAR_BY_OPT,label:"Rows"},{k:"order",label:"Order",choices:[["new","Newest first"],["old","Oldest first"]]},
           {k:"cols",label:"Columns",multi:YT_COLS.map(c=>[c.k,c.gender?"Author genders (a column for each)":c.label])}],
@@ -153,10 +153,10 @@ const WIDGETS={
     size:[2,3],defOpts:{source:"mine",colorBy:"subgenre",legend:"show"},opts:[MODEL_SRC,MODEL_COLOR,LEGEND_OPT],catColors:true,
     title:o=>`Word count prediction: ${o.source==="training"?"Project Gutenberg sample":escapeHtml(LIB_NAME||"My Library")}`,render:renderModelFit},
   // (key kept from the old "Estimate accuracy" scatter, so saved layouts pick up this chart)
-  modelCalib:{group:"model",name:"Estimate error",desc:"How far off word-count estimates are, as box plots by group",
+  modelCalib:{group:"model",name:"Estimate error box plots",desc:"How far off word-count estimates are, as box plots by group",
     size:[4,3],defOpts:{source:"training",groupBy:"topic"},opts:[REG_SRC,{k:"groupBy",label:"Group by",choices:o=>errGroups(o).map(g=>[g.k,g.label])}],html:true,
     title:o=>`Estimate error by ${(errGroups(o).find(g=>g.k===(o&&o.groupBy))||errGroups(o)[0]).label.toLowerCase()}`,render:renderModelErr},
-  modelShare:{name:"Library vs Project Gutenberg historical sample",desc:"Genre, gender or region mix compared with the Project Gutenberg historical sample",
+  modelShare:{name:"Mix comparison bars",desc:"Genre, gender or region mix compared with the Project Gutenberg historical sample",
     size:[2,2],defOpts:{compare:"genre",legend:"show"},opts:[{k:"compare",label:"Compare",choices:[["genre","Genre"],["gender","Author gender"],["region","Region"]]},LEGEND_OPT],catColors:true,
     title:o=>`${SHARE_NAME[o.compare]||"Genre mix"}: ${escapeHtml(LIB_NAME||"My Library")} vs Project Gutenberg sample`,render:renderModelShare},
 };
@@ -167,8 +167,9 @@ function defOpts(type){return type&&WIDGETS[type]?{...(WIDGETS[type].defOpts||{}
 function newTile(type,over){const sz=type?WIDGETS[type].size:[2,2];
   return {id:wid(),type:type||null,w:sz[0],h:sz[1],opts:defOpts(type),...(over||{})};}
 function defaultDash(){
-  return {v:2,widgets:[newTile("stats"),newTile("stats",{opts:{...defOpts("stats"),period:"all"}}),newTile("waffle"),newTile("genre"),newTile("gender"),newTile("region"),newTile("sub"),
-    newTile("hlBooks"),newTile("yearVsAvg",{w:2}),newTile("booksYear"),newTile("wordsYear"),newTile("yearTable")]};
+  return {v:2,widgets:[newTile("stats"),newTile("stats",{opts:{...defOpts("stats"),period:"all"}}),newTile("waffle"),newTile("genre"),newTile("genre",{opts:{show:"gender"}}),
+    newTile("topGroups",{opts:{...defOpts("topGroups"),by:"region",top:"all"}}),newTile("topGroups",{opts:{...defOpts("topGroups"),by:"subgenre"}}),
+    newTile("hlBooks"),newTile("yearVsAvg",{w:2}),newTile("booksYear"),newTile("booksYear",{opts:{...defOpts("booksYear"),metric:"words"}}),newTile("yearTable")]};
 }
 // Older layouts: the per-device list from before widgets, and the first widget version (h = s|m|l or content-sized).
 const OLD_H={s:2,m:3,l:4};
@@ -178,7 +179,8 @@ function migrateDash(d){
   let old=null;try{old=JSON.parse(localStorage.getItem(LAYOUT_KEY));}catch(e){}
   if(!Array.isArray(old)||!old.length)return defaultDash();
   const ws=[];
-  old.forEach(it=>{if(it&&WIDGETS[it.key]&&it.visible!==false)ws.push(newTile(it.key,{w:it.width==="full"?4:2}));});
+  old.forEach(it=>{if(!it||it.visible===false)return;const m=mergedTile({type:it.key,opts:{}});
+    if(WIDGETS[m.type])ws.push(newTile(m.type,{w:it.width==="full"?4:2,opts:{...defOpts(m.type),...m.opts}}));});
   NEW_WIDGETS.forEach(t=>ws.push(newTile(t)));
   return {v:2,widgets:ws};
 }
@@ -187,9 +189,17 @@ let DASH_CHECKED=null;   // normalize once per loaded layout, so callers can hol
 function pid(){return "p"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
 function ytGenderCols(o){if(!o||typeof o.cols!=="string"||!/\b(men|women)\b/.test(o.cols))return o;
   const ks=[];o.cols.split(",").forEach(k=>{const n=k==="men"||k==="women"?"genders":k;if(!ks.includes(n))ks.push(n);});return {...o,cols:ks.join(",")};}
-function normTiles(ws){return (Array.isArray(ws)?ws:[]).filter(x=>x&&(x.type==null||WIDGETS[x.type])).map(x=>x.type==="yearTable"?{...x,opts:ytGenderCols(x.opts)}:x).map(x=>({id:x.id||wid(),type:x.type||null,
+const TILE_MERGED={
+  gender:o=>["genre",{show:"gender"}],
+  region:o=>["topGroups",{by:"region",metric:"books",top:"all"}],
+  sub:o=>["topGroups",{by:"subgenre",metric:"books",top:"10"}],
+  wordsYear:o=>["booksYear",{...o,metric:"words"}],
+  groupTrend:o=>["mixYear",{...o,scale:"lines"}]};
+function mergedTile(x){const m=x&&TILE_MERGED[x.type];if(!m)return x;const [type,opts]=m(x.opts||{});
+  const y={...x,type,opts};if(Array.isArray(y.quick))y.quick=y.quick.filter(k=>WIDGETS[type].opts.some(f=>f.k===k));return y;}
+function normTiles(ws){return (Array.isArray(ws)?ws:[]).map(mergedTile).filter(x=>x&&(x.type==null||WIDGETS[x.type])).map(x=>x.type==="yearTable"?{...x,opts:ytGenderCols(x.opts)}:x).map(x=>({id:x.id||wid(),type:x.type||null,
     w:Math.max(1,Math.min(4,Math.round(+x.w)||2)),h:Math.max(TILE_MIN_H,Math.min(TILE_MAX_H,Math.round(+x.h)||3)),
-    opts:{...defOpts(x.type),...(x.opts||{})}}));}
+    opts:{...defOpts(x.type),...(x.opts||{})},...(Array.isArray(x.quick)?{quick:x.quick.filter(k=>typeof k==="string")}:{})}));}   // quick: the tile's "Show in tile" picks
 function dashRoot(){
   if(DASH&&DASH===DASH_CHECKED)return DASH;
   if(!DASH&&BOARD==="model")DASH=defaultModelBoard();
@@ -225,10 +235,13 @@ function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p
 /* --- in-tile view dropdowns: quick, temporary changes to a tile's settings (memory only; back to the saved
    settings on restart, in Edit Layout, or when the tile is saved under ⚙) --- */
 const TILE_VIEW={};
-const QUICK={stats:["period"],booksYear:["by"],wordsYear:["by"],waffle:["metric","colorBy"],worldMap:["metric","only"],yearVsAvg:["metric"],hlBooks:["count"],
+const QUICK={stats:["period"],genre:["show"],booksYear:["metric","by"],waffle:["metric","colorBy"],worldMap:["metric","only"],yearVsAvg:["metric"],hlBooks:["count"],
   yearTable:["by"],modelFit:["source","colorBy"],modelCalib:["source","groupBy"],modelStats:["source"],modelShare:["compare"],
-  topGroups:["by","metric"],groupTrend:["split","metric","values"],sharePlane:["x","y"],radar:["spokes","metric","year"],mixYear:["split","metric","scale"],groupTable:["by","sort"],timeline:["colorBy","by"]};
+  topGroups:["by","metric"],sharePlane:["x","y"],radar:["spokes","metric","year"],mixYear:["split","metric","scale","values"],groupTable:["by","sort"],timeline:["colorBy","by"]};
 // the options shown as dropdowns in a tile's header: the tile's own pick (⚙ → "Show in tile"), else the defaults above
+// every option picked to show in the tile, including ones the current chart type doesn't use
+function quickKeysAll(inst){const def=inst.type&&WIDGETS[inst.type];if(!def)return [];
+  const ks=Array.isArray(inst.quick)?inst.quick:(QUICK[inst.type]||[]);return (def.opts||[]).filter(f=>f.choices&&ks.includes(f.k)).map(f=>f.k);}
 function quickKeys(inst){const def=inst.type&&WIDGETS[inst.type];if(!def)return [];
   const ks=Array.isArray(inst.quick)?inst.quick:(QUICK[inst.type]||[]);
   const o=viewInst(inst).opts||{};
@@ -240,7 +253,7 @@ function optionsHtml(ch,cur){let html="",grp=null;
     html+=`<option value="${escapeHtml(String(v))}"${String(v)===String(cur)?" selected":""}>${escapeHtml(l)}</option>`;});
   return html+(grp?"</optgroup>":"");}
 // tile dropdowns use short names: "Gender" for "Author gender", "Words" for "Words (estimated)"
-function quickLabel(v,l){const d=typeof DIMS!=="undefined"&&DIMS[v];return d&&d.short?d.short:String(l).replace(/ \(.*\)$/,"");}
+function quickLabel(v,l){const d=typeof DIMS!=="undefined"&&DIMS[v];return d&&d.short&&d.label===l?d.short:String(l).replace(/ \(.*\)$/,"");}
 function quickGroup(g){const d=typeof DIMS!=="undefined"&&Object.values(DIMS).find(x=>x.label===g);return d&&d.short?d.short:g;}
 // fit each tile dropdown to its selected option (browsers without CSS field-sizing)
 const QUICK_FIT=typeof CSS!=="undefined"&&CSS.supports&&CSS.supports("field-sizing","content");

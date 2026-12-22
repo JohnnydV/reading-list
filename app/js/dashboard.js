@@ -34,14 +34,6 @@ function catColor(name){
 }
 
 /* --- card registry & layout --- */
-const CARD_DEFS={
-  genre:{title:'Genre &amp; subgenre',name:"Genre & subgenre",build:buildGenre},
-  gender:{title:"Author gender",name:"Author gender",build:buildGender},
-  region:{title:"Books read by region",name:"Books read by region",build:buildRegion},
-  sub:{title:"Top subgenres",name:"Top subgenres",build:buildSub},
-  booksYear:{title:"Books per year",pubTitle:"Books",name:"Books per year",build:buildBooksYear},
-  wordsYear:{title:"Words read per year",pubTitle:"Words read",name:"Words read per year",build:buildWordsYear},
-};
 const LAYOUT_KEY="rlDashLayout";   // legacy per-device layout; read once to migrate into library.json
 
 function ribbonsHtml(){
@@ -96,21 +88,14 @@ function yearGroups(ctx){
   const ys=[...new Set(ctx.all.map(b=>b.year).filter(Boolean))].sort((a,b)=>a-b);
   return {labels:ys,groups:ys.map(y=>ctx.all.filter(b=>b.year===y))};
 }
-function buildBooksYear(id,ctx){
-  const {labels:ys,groups}=yearGroups(ctx);
-  return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data:groups.map(g=>g.length),backgroundColor:ctx.C.blue,borderRadius:5,_books:groups}]},
+// Books, pages or words per year (or per publication year/decade): one bar per year
+function buildPerYear(id,ctx,metric,color){
+  const {labels:ys,groups}=yearGroups(ctx),val=metricVal({metric}),short=metric!=="books";
+  const data=groups.map(g=>g.reduce((s,b)=>s+val(b),0));
+  return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data,backgroundColor:color,borderRadius:5,_books:groups}]},
     options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
-      plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink")}},
-      scales:{x:ctx.axis,y:ctx.valAxis}},
-    plugins:[barLabels,barRowClicks]});
-}
-function buildWordsYear(id,ctx){
-  const {labels:ys,groups}=yearGroups(ctx);
-  const data=groups.map(g=>g.reduce((s,b)=>s+wordsOf(b),0));
-  return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data,backgroundColor:ctx.C.mauve,borderRadius:5,_books:groups}]},
-    options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
-      plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink"),fmt:fmtK},
-        tooltip:{callbacks:{label:c=>fmt(c.parsed.y)+" words"}}},
+      plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink"),...(short?{fmt:fmtK}:{})},
+        tooltip:{callbacks:{label:c=>" "+measureText(metric,c.parsed.y)}}},
       scales:{x:ctx.axis,y:ctx.valAxis}},
     plugins:[barLabels,barRowClicks]});
 }
@@ -233,39 +218,20 @@ function buildGenre(id,ctx){
         label:c=>{const ds=c.dataset,tot=ds.data.reduce((a,b)=>a+b,0);return ` ${fmt(c.parsed)} book${c.parsed===1?"":"s"} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}}}},
     plugins:[sunburstLabels]});
 }
-function buildGender(id,ctx){
-  const genders=catList("gender")
-    .map(g=>[g,ctx.list.filter(b=>hasVal(b,"gender",g))]).filter(p=>p[1].length);
-  const many=ctx.list.some(b=>valsOf(b,"gender").length>1);
+// one ring for author gender or author region
+function buildRing(id,ctx,kind){
+  const genders=catList(kind)
+    .map(g=>[g,ctx.list.filter(b=>hasVal(b,kind,g))]).filter(p=>p[1].length);
+  if(kind==="region")genders.sort((a,b)=>b[1].length-a[1].length);
+  const many=ctx.list.some(b=>valsOf(b,kind).length>1);
   const ink=cssVar("--ink");
   return new Chart(id,{type:"doughnut",data:{labels:genders.map(p=>p[0]),
     datasets:[{data:genders.map(p=>p[1].length),backgroundColor:genders.map(p=>catColor(p[0])),borderColor:segLine(),borderWidth:0.5,_labels:genders.map(p=>p[0]),_books:genders.map(p=>p[1])}]},
     options:{maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,onHover:barBooksHover,plugins:{legend:{display:false},
-      subtitle:{display:many,text:ORIGIN_NOTE.gender,position:"bottom",color:cssVar("--muted"),font:{size:11}},
+      subtitle:{display:many,text:ORIGIN_NOTE[kind],position:"bottom",color:cssVar("--muted"),font:{size:11}},
       wedgeLabels:{ink:ink,pill:hexToRgba(ctx.panel,0.78)},
       tooltip:{callbacks:{title:cs=>{const c=cs[0];if(!c)return "";const ds=c.dataset;return (ds._labels&&ds._labels[c.dataIndex])||c.label||"";},
         label:c=>{const ds=c.dataset,tot=ds.data.reduce((a,b)=>a+b,0);return ` ${fmt(c.parsed)} book${c.parsed===1?"":"s"} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}}}},
     plugins:[wedgeLabels]});
-}
-function buildRegion(id,ctx){
-  const pairs=catList("region").map(r=>[r,ctx.list.filter(b=>hasVal(b,"region",r))]).filter(p=>p[1].length).sort((a,b)=>b[1].length-a[1].length);
-  const many=ctx.list.some(b=>valsOf(b,"region").length>1);
-  return new Chart(id,{type:"bar",data:{labels:pairs.map(p=>p[0]),
-    datasets:[{data:pairs.map(p=>p[1].length),backgroundColor:pairs.map(p=>catColor(p[0])),borderRadius:5,_books:pairs.map(p=>p[1])}]},
-    options:{indexAxis:"y",maintainAspectRatio:false,layout:{padding:{right:40}},onClick:barBooksOnClick,onHover:barBooksHover,
-      plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink")},
-        subtitle:{display:many,text:ORIGIN_NOTE.region,position:"bottom",color:cssVar("--muted"),font:{size:11}}},
-      scales:{x:ctx.valAxis,y:wrapYAxis(ctx)}},
-    plugins:[barLabels,barRowClicks]});
-}
-function buildSub(id,ctx){
-  const m={};ctx.list.forEach(b=>{if(b.subgenre)(m[b.subgenre]=m[b.subgenre]||[]).push(b);});
-  const pairs=Object.entries(m).sort((a,b)=>b[1].length-a[1].length).slice(0,8);
-  return new Chart(id,{type:"bar",data:{labels:pairs.map(p=>p[0]),
-    datasets:[{data:pairs.map(p=>p[1].length),backgroundColor:pairs.map(p=>catColor(p[0])),borderRadius:5,_books:pairs.map(p=>p[1])}]},
-    options:{indexAxis:"y",maintainAspectRatio:false,layout:{padding:{right:40}},onClick:barBooksOnClick,onHover:barBooksHover,
-      plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink")}},
-      scales:{x:ctx.valAxis,y:wrapYAxis(ctx)}},
-    plugins:[barLabels,barRowClicks]});
 }
 

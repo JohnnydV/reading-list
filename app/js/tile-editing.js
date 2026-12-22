@@ -239,6 +239,7 @@ function catsFor(type,opts){
   if(type==="modelFit"){const o={...(opts||{})};
     const m=modelPts(o);return m.cb==="topic"?[]:m.cats.slice(0,40);}
   const list=dashCtx().list,count=(f)=>{const m={};list.forEach(b=>{const k=f(b);if(k)m[k]=(m[k]||0)+1;});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);};
+  if(type==="genre"&&opts&&(opts.show==="gender"||opts.show==="region"))type=opts.show;   // composition rings: colors for what's shown
   if(type==="genre"){const gs=catList("genre");return [...gs,...count(b=>gs.includes(b.genre)&&(b.subgenre||"(unspecified)"))];}
   if(type==="gender"||type==="region"){const m={};list.forEach(b=>valsOf(b,type).forEach(v=>{m[v]=(m[v]||0)+1;}));
     return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);}
@@ -329,7 +330,8 @@ function wpPreview(){
     if(ol){wpMultiCommit(ol.dataset.multi);e.target.closest(".wp-orow").classList.toggle("on",e.target.checked);wpPreview();return;}
     if(e.target.closest("input[data-cat]")){const rs=e.target.closest(".wp-catcol");if(rs&&!rs.querySelector("[data-catreset]"))wpForm();return;}
     const qs=e.target.closest("input[data-qshow]");
-    if(qs){wpState.draft.quick=[...document.querySelectorAll("#wpBody input[data-qshow]:checked")].map(i=>i.dataset.qshow);return;}
+    if(qs){const shown=[...document.querySelectorAll("#wpBody input[data-qshow]")].map(i=>i.dataset.qshow);   // options hidden for this chart keep their pick
+      wpState.draft.quick=[...quickKeysAll(wpState.draft).filter(k=>!shown.includes(k)),...document.querySelectorAll("#wpBody input[data-qshow]:checked")].map(x=>typeof x==="string"?x:x.dataset.qshow);return;}
     const s=e.target.closest("select[data-k]");if(!s)return;const k=s.dataset.k,d=wpState.draft,def0=d.type&&WIDGETS[d.type];
     if(k==="type"){d.type=s.value||null;d.opts=defOpts(d.type);delete d.quick;wpState.order={};
       if(wpState.isNew&&d.type){[d.w,d.h]=WIDGETS[d.type].size;}}   // a new tile takes the content's natural size; an existing one keeps its size
