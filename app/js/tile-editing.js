@@ -146,7 +146,7 @@ function wpMineHtml(){
       `<button class="wp-x" data-rmid="${t.id}" title="Remove this tile" aria-label="Remove ${escapeHtml(tileLabel(t))}">✕</button></li>`).join("")}</ol>`
       :`<p class="wp-help">No tiles yet.</p>`);
 }
-function wpCell(type,inner,cls){const n=wpOnDash(type);
+function wpCell(type,inner,cls){const n=type==="custom"?0:wpOnDash(type);   // the builder card never counts as "on" a Tab
   return `<div class="wp-cell${n?" on":""}" data-cell="${type}"><button class="wp-tile${cls||""}" data-type="${type}">${inner}</button>`+
     `<span class="wp-mark">${n?`<span class="wp-on">${n>1?n+" on Dashboard":"On Dashboard"}</span>`:""}</span></div>`;}
 function wpRefresh(){   // after a remove/undo while the menu is open: update the list and the badges in place
@@ -164,9 +164,9 @@ function openWidgetPicker(){
   const mine=BOARD_INFO[BOARD].group, groups=Object.keys(WIDGET_GROUPS).sort((a,b)=>(b===mine)-(a===mine));
   body.innerHTML=`<div id="wpMine">${wpMineHtml()}</div><div class="wp-sec">Add a tile <span class="wp-count">select one to add it</span></div>`+
     groups.map((g,gi)=>`<div class="wp-group">${WIDGET_GROUPS[g]}</div><div class="wp-grid">`+
-      (gi===0?wpCell("",`<span class="wp-name">Empty tile</span><span class="wp-desc">Place and size tile, then select contents later</span>
+      (gi===0?wpCell("custom",`<span class="wp-name">Create a Tile</span><span class="wp-desc">Choose a chart type, a breakdown, a measure and the titles to include</span><span class="wbody wp-prev"><span class="wp-blank">✎</span></span>`," wp-empty wp-create")+wpCell("",`<span class="wp-name">Empty tile</span><span class="wp-desc">Place and size tile, then select contents later</span>
       <span class="wbody wp-prev"><span class="wp-blank">＋</span></span>`," wp-empty"):"")+
-      Object.entries(WIDGETS).filter(([k,d])=>(d.group||"reading")===g&&tileFeatureOn(k)).map(([k,d])=>wpCell(k,`<span class="wp-name">${d.name}</span><span class="wp-desc">${d.desc}</span><span class="wbody wp-prev"></span>`)).join("")+`</div>`).join("");
+      Object.entries(WIDGETS).filter(([k,d])=>(d.group||"reading")===g&&!d.builder&&tileFeatureOn(k)).map(([k,d])=>wpCell(k,`<span class="wp-name">${d.name}</span><span class="wp-desc">${d.desc}</span><span class="wbody wp-prev"></span>`)).join("")+`</div>`).join("");
   document.getElementById("widgetOverlay").classList.add("open");
   // each preview is drawn at a real tile size (2 columns × 2 rows), then scaled down to fit, so text keeps its proportions
   const host=document.getElementById("dashCharts"),gw=(host&&host.clientWidth)||960;
@@ -198,7 +198,7 @@ function toastUndo(msg,undo){
 function openWidgetEditor(tile,isNew){
   wpClear();
   wpState={draft:{...tile,opts:{...tile.opts}},isNew:!!isNew,place:isNew?(DASH_SEL&&DASH_EDIT?"after:"+DASH_SEL:"top"):null,order:{}};
-  document.getElementById("wpTitle").textContent=isNew?"Add a Tile":"Edit Tile";
+  document.getElementById("wpTitle").textContent=isNew?(tile.type==="custom"?"Create a Tile":"Add a Tile"):"Edit Tile";
   document.getElementById("wpOk").textContent=isNew?`Add to ${getDash().name||"Dashboard"}`:"Save";
   document.getElementById("wpFoot").style.display="";
   document.getElementById("widgetOverlay").classList.add("open");
@@ -251,7 +251,7 @@ function wpCatColorsHtml(type,opts){
     `<span>${escapeHtml(n)}</span>${ov[n]?`<button class="wp-catreset" data-catreset="${escapeHtml(n)}" title="Back to the default color">↺</button>`:""}</label>`).join("")}</div>`;
 }
 function wpForm(){
-  const d=wpState.draft, def=d.type&&WIDGETS[d.type], opts=(def&&def.opts)||[];
+  const d=wpState.draft, def=d.type&&WIDGETS[d.type], opts=((def&&def.opts)||[]).filter(f=>!f.when||f.when(d.opts));
   const sel=(k,label,choices,cur)=>`<div class="field"><label>${label}</label><select data-k="${k}">${optionsHtml(choices,cur)}</select></div>`;
   const preset=presetOf(d.w,d.h), body=document.getElementById("wpBody"), keep=body.scrollTop;
   body.innerHTML=`<div class="wp-stage"><div class="wp-scale"><div class="card wcard wp-preview${d.w===1?" w1":""}" data-type="${d.type||""}">`+
@@ -334,6 +334,8 @@ function wpPreview(){
     if(k==="type"){d.type=s.value||null;d.opts=defOpts(d.type);delete d.quick;wpState.order={};
       if(wpState.isNew&&d.type){[d.w,d.h]=WIDGETS[d.type].size;}}   // a new tile takes the content's natural size; an existing one keeps its size
     else if(k.startsWith("o.")){d.opts[k.slice(2)]=s.value;   // options that change other choices or the color list redraw the form
+      if(k==="o.chart"&&wpState.isNew&&typeof CT_SIZE!=="undefined"&&CT_SIZE[s.value])[d.w,d.h]=CT_SIZE[s.value];   // a new tile takes the chart's natural size
+      if(k==="o.cells"&&wpState.isNew&&d.opts.chart==="ribbon")d.h=+s.value>5?2:1;
       if(def0)def0.opts.forEach(f=>{if(typeof f.choices!=="function")return;const cs=f.choices(d.opts);   // keep dependent options valid
         if(cs.length&&!cs.some(c=>String(c[0])===String(d.opts[f.k])))d.opts[f.k]=cs[0][0];});
       if(def0&&(def0.catColors||def0.opts.some(f=>typeof f.choices==="function"))){wpForm();return;}}

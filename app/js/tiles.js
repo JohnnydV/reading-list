@@ -231,7 +231,8 @@ const QUICK={stats:["period"],booksYear:["by"],wordsYear:["by"],waffle:["metric"
 // the options shown as dropdowns in a tile's header: the tile's own pick (⚙ → "Show in tile"), else the defaults above
 function quickKeys(inst){const def=inst.type&&WIDGETS[inst.type];if(!def)return [];
   const ks=Array.isArray(inst.quick)?inst.quick:(QUICK[inst.type]||[]);
-  return (def.opts||[]).filter(f=>f.choices&&ks.includes(f.k)).map(f=>f.k);}
+  const o=viewInst(inst).opts||{};
+  return (def.opts||[]).filter(f=>f.choices&&ks.includes(f.k)&&(!f.when||f.when(o))).map(f=>f.k);}
 function viewInst(inst){const v=!DASH_EDIT&&TILE_VIEW[inst.id];return v?{...inst,opts:{...inst.opts,...v}}:inst;}
 // <option>s for [value, label, group?] choices; choices with a group are gathered under an <optgroup>
 function optionsHtml(ch,cur){let html="",grp=null;
@@ -298,7 +299,8 @@ function tileHtml(inst){
 // Draws one tile's content into `el`; returns a Chart (to destroy later) or null.
 function drawWidget(el,inst,ctx){
   const def=inst.type&&WIDGETS[inst.type]; if(!def)return null;
-  if(!def.html&&typeof Chart==="undefined"){el.innerHTML=`<div class="wempty">Charts need an internet connection.</div>`;return null;}
+  const html=typeof def.html==="function"?def.html(inst.opts||{}):def.html;
+  if(!html&&typeof Chart==="undefined"){el.innerHTML=`<div class="wempty">Charts need an internet connection.</div>`;return null;}
   try{const r=def.render(el,inst,ctx)||null;
     // tables get a column picker, except the year table, which picks its columns under ⚙
     if(inst.type!=="yearTable"&&inst.type!=="modelStats")el.querySelectorAll("table").forEach((t,n)=>colToggle(t,`tile:${inst.id}:${n}`));
@@ -438,12 +440,13 @@ function periodStats(period,ctx){
   else if(period==="all"){const ys=BOOKS.map(b=>b.year).filter(Boolean),m=ys.length?Math.min(...ys):cy;
     list=BOOKS;days=Math.floor((now-new Date(m,0,1))/DAY)+1;}
   else{list=BOOKS.filter(b=>b.year===cy);days=Math.max(1,Math.floor((now-new Date(cy,0,0))/DAY));from=`${cy}-01-01`;}
-  list=inScope(ctx,list);
+  list=inScope(ctx,list);if(ctx.only)list=list.filter(ctx.only);   // a custom tile's Titles filter
   const st=computeStats(list,days);
   const done=list.filter(b=>b.completed!==false&&b.dateFinished&&!b.abandoned);
   const ds=done.map(daysOf).filter(d=>d>0);st.avgDays=ds.length?ds.reduce((a,b)=>a+b,0)/ds.length:null;
   st.authors=new Set(done.flatMap(b=>authorsOf(b).map(a=>personName(a).toLowerCase())).filter(Boolean)).size;
   st.hl=hlInScope(ctx,HL).filter(h=>{const d=String(h.added||"");return (!from||d>=from)&&(!to||d<=to);}).length;
+  st.done=done;
   return st;
 }
 function renderStats(el,inst,ctx){
