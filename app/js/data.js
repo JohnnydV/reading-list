@@ -173,16 +173,16 @@ function setStatus(mode,detail){
   const dot=document.getElementById("statusDot"),txt=document.getElementById("statusText");
   const help=document.getElementById("syncHelp");
   dot.className="dot";
-  if(mode==="error"){dot.classList.add("error");txt.textContent="Not saving"+(isNative?" · library.json":"");
+  if(mode==="error"){dot.classList.add("error");txt.textContent="Not saving"+(isNative?" // library.json":"");
     help.style.display="block";help.textContent=detail||"";return;}
-  if(mode==="native"){dot.classList.add("live");txt.textContent="Saving to iCloud · library.json";help.style.display="none";
+  if(mode==="native"){dot.classList.add("live");txt.textContent="Saving to iCloud // library.json";help.style.display="none";
     document.getElementById("connectBtn").style.display="none";return;}
-  if(mode==="live"){dot.classList.add("live");txt.textContent="Saving locally · "+((fileHandle&&fileHandle.name)||"library.json");help.style.display="none";
+  if(mode==="live"){dot.classList.add("live");txt.textContent="Saving locally // "+((fileHandle&&fileHandle.name)||"library.json");help.style.display="none";
     document.getElementById("connectBtn").style.display="none";}
   else if(mode==="local"){
     // Once a real library is loaded (e.g. Imported on iPad), show WHEN it was last updated
     // instead of "Local copy"/"Starter library" — clearer that your data is in.
-    txt.textContent="Saving in this browser"+(DATA_UPDATED?" · updated "+fmtUpdated(DATA_UPDATED):"");
+    txt.textContent="Saving in this browser"+(DATA_UPDATED?" // updated "+fmtUpdated(DATA_UPDATED):"");
     help.style.display="block";
     help.innerHTML = supportsFS
       ? "Changes are saved in this browser only. Select <b>Connect file</b> and choose <code>library.json</code> to save there instead."
