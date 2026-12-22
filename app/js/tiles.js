@@ -54,7 +54,10 @@ function wrapYAxis(ctx,frac){   // category axis of a horizontal bar chart
   const size=w=>w<320?LABEL_MIN:12;   // a touch smaller in narrow tiles, never below LABEL_MIN
   return {...ctx.axis,ticks:{...(ctx.axis.ticks||{}),autoSkip:false,font:c=>({size:size(c.chart.width)}),
     callback:function(v){const w=this.chart.width,sz=size(w),fam=(Chart.defaults.font&&Chart.defaults.font.family)||LABEL_FONT;
-      const ls=wrapText(this.getLabelForValue(v),Math.max(60,w*(frac||0.4)-10),`${sz}px ${fam}`);return ls.length===1?ls[0]:ls;}}};
+      // only as many lines as fit the label's row, so neighbouring labels never overlap (the tooltip has the full name)
+      const n=Math.max(1,this.getLabels().length),rowH=(this.height>40?this.height:this.chart.height-30)/n,most=Math.max(1,Math.min(3,Math.floor(rowH/(sz+3))));
+      const maxW=Math.min(w*(frac||0.4)-10,(w-60)/2-14);   // Chart.js gives the label column at most half the width (less padding): wider is cut off
+      const ls=wrapText(this.getLabelForValue(v),Math.max(60,maxW),`${sz}px ${fam}`,most);return ls.length===1?ls[0]:ls;}}};
 }
 // Rounded "pill" label drawn on a chart (doughnut wedges); wraps to two lines if it is wider than maxW.
 function drawPill(g,label,x,y,maxW,ink,pill,weight){

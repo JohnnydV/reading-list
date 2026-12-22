@@ -109,7 +109,7 @@ function renderTopGroups(el,inst,ctx){
           label:c=>" "+(isHl?`${fmt(val(c))} ${val(c)===1?what.replace(/s$/,""):what}`:measureText(o.metric,val(c)))+(o.metric!=="books"?` · ${c.dataset._books[c.dataIndex].length} title${c.dataset._books[c.dataIndex].length===1?"":"s"}`:"")}},
         subtitle:{display:!sub&&!!multiNote(dim)&&list.some(b=>dim.vals(b).length>1),text:multiNote(dim),position:"bottom",color:muted,font:{size:11}}},
       scales:vert?{x:{...ctx.axis,stacked:!!sub,ticks:{...(ctx.axis.ticks||{}),autoSkip:false,maxRotation:60,callback(v){const l=this.getLabelForValue(v);return l.length>22?l.slice(0,21)+"…":l;}}},y:{...ctx.valAxis,stacked:!!sub}}
-        :{x:{...ctx.valAxis,stacked:!!sub},y:{...wrapYAxis(ctx,0.36),stacked:!!sub}}},
+        :{x:{...ctx.valAxis,stacked:!!sub},y:{...wrapYAxis(ctx,0.48),stacked:!!sub}}},
     plugins:[totals,barRowClicks]});
 }
 
