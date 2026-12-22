@@ -347,6 +347,6 @@ Object.assign(WIDGETS,{
     render:renderTimeline},
   worldMap:{name:"World map",desc:"Countries shaded by titles, pages or words read (author country of birth)",
     size:[4,4],defOpts:{metric:"books",color:""},html:true,scoped:true,opts:[MEASURE_OPT,COLOR_OPT],
-    title:o=>`Reading by author country of birth`,
+    title:o=>`${METRIC_NAME[o.metric||"books"]} by author country of birth`,
     render:renderWorldMap},
 });
