@@ -129,7 +129,7 @@ const WIDGETS={
       return BY_TITLE[o.by]?`${w} ${BY_TITLE[o.by]}${pubNote(o)}`:`${w} per year`;},
     render:(el,inst,ctx)=>{const o=inst.opts,m=o.metric||"books";
       return buildPerYear(fillCanvas(el),{...ctx,by:o.by||"read"},m,tileColor(o)||ctx.C[PER_YEAR_COLOR[m]],o.orient==="h");}},
-  waffle:{name:"Monthly activity grid",desc:"Map reading month by month, with a row for each year.",
+  waffle:{name:"PCR chart",desc:"Map reading month by month, with a row for each year.",
     size:[4,4],defOpts:{basis:"finished",metric:"books",color:""},html:true,scoped:true,
     opts:[{k:"basis",label:"Count by",choices:[["finished","Date finished"],["started","Date started"]]},METRIC_OPT,
       {k:"colorBy",label:"Color by",choices:()=>[["","Count only"],...dimChoices("author","newAuthor")]},COLOR_OPT],
@@ -730,7 +730,7 @@ function defaultModelBoard(){
     t("modelShare",2,2,{compare:"genre"}),t("modelShare",2,2,{compare:"gender"}),t("modelShare",4,2,{compare:"region"})]}]};
 }
 
-/* --- tile: monthly activity grid (waffle) — fits its tile: drops the oldest years, then shrinks tiles --- */
+/* --- tile: PCR chart (monthly activity grid, laid out like a PCR gel) — fits its tile: drops the oldest years, then shrinks tiles --- */
 function renderWaffle(el,inst,ctx){
   const o=inst.opts, val=metricVal(o), started=o.basis==="started";
   const src=inScope(ctx,started?BOOKS.filter(b=>String(b.dateStarted||"").length>=7):finishedBooks());
