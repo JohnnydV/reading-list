@@ -501,6 +501,12 @@ label{font-size:13px;color:var(--muted);font-weight:600}
 .mfit-stats b{color:var(--ink);font-weight:600;margin-left:4px}
 .wregress{height:100%;overflow:auto} .wregress .ytable{margin:0 0 12px} .wregress .wstats{margin:0 0 10px}
 .wregress .ytable td:first-child{font-weight:500}
+.wregress p{margin:0 0 10px;font-size:13px;line-height:1.5} .wregress .rg-note{font-size:11.5px;color:var(--muted)}
+.wregress .num{text-align:right;font-variant-numeric:tabular-nums}
+.rg-sec{font-weight:600;font-size:12.5px;margin:4px 0 6px;color:var(--ink)}
+.rg-bar{display:inline-block;width:80px;height:7px;border-radius:4px;background:var(--surface0);vertical-align:middle;margin-right:6px;overflow:hidden}
+.rg-bar i{display:block;height:100%;background:var(--accent)}
+.rg-attr tr.rg-all td{border-top:1px solid var(--line);font-weight:600}
 
 /* ============ BOOK PROFILE ============ */
 #profileOverlay{z-index:70}   /* above the floating book / highlight lists it can open from */

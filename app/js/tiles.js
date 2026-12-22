@@ -146,12 +146,11 @@ const WIDGETS={
   modelSummary:{group:"model",name:"Model summary",desc:"The word-count formula and how accurate it is",
     size:[4,2],defOpts:{source:"mine"},html:true,opts:[MODEL_SRC],
     title:o=>o.source==="training"?"Word-count model":"Model vs library",render:renderModelSummary},
-  modelStats:{group:"model",name:"Regression statistics",desc:"Coefficients, R², error and the other factors tested",
-    size:[4,3],defOpts:{},html:true,title:()=>`Regression statistics`,render:renderModelStats},
-  modelFit:{group:"model",name:"Words vs pages",desc:"Word count against page count for each title, with the model's curve",
+  modelStats:{group:"model",name:"Regression statistics",desc:"How well page count, genre, topic, author gender and region each predict word count",
+    size:[4,4],defOpts:{},html:true,title:()=>`Regression statistics`,render:renderModelStats},
+  modelFit:{group:"model",name:"Word count prediction",desc:"Word count against page count for each title, with the model's curve",
     size:[2,3],defOpts:{source:"mine",colorBy:"subgenre",legend:"show"},opts:[MODEL_SRC,MODEL_COLOR,LEGEND_OPT],catColors:true,
-    title:o=>o.source==="training"?`Word count by page count: Project Gutenberg sample`
-      :`Estimated word count by page count: library`,render:renderModelFit},
+    title:o=>`Word count prediction: ${o.source==="training"?"Project Gutenberg sample":escapeHtml(LIB_NAME||"My Library")}`,render:renderModelFit},
   // (key kept from the old "Estimate accuracy" scatter, so saved layouts pick up this chart)
   modelCalib:{group:"model",name:"Estimate error",desc:"How far off word-count estimates are, as box plots by group",
     size:[4,3],defOpts:{groupBy:"topic"},opts:[{k:"groupBy",label:"Group by",choices:ERR_GROUPS.map(g=>[g.k,g.label])}],html:true,
@@ -301,7 +300,7 @@ function drawWidget(el,inst,ctx){
   if(!def.html&&typeof Chart==="undefined"){el.innerHTML=`<div class="wempty">Charts need an internet connection.</div>`;return null;}
   try{const r=def.render(el,inst,ctx)||null;
     // tables get a column picker, except the year table, which picks its columns under ⚙
-    if(inst.type!=="yearTable")el.querySelectorAll("table").forEach((t,n)=>colToggle(t,`tile:${inst.id}:${n}`));
+    if(inst.type!=="yearTable"&&inst.type!=="modelStats")el.querySelectorAll("table").forEach((t,n)=>colToggle(t,`tile:${inst.id}:${n}`));
     return r;}
   catch(e){console.error(e);el.innerHTML=`<div class="wempty">Couldn’t draw this tile.</div>`;return null;}
 }
@@ -540,16 +539,64 @@ function modelStats(){
 function pText(t){const z=Math.abs(t);if(z>3.3)return"< 0.001";   // normal approximation; df is large
   const e=u=>{const k=1/(1+0.3275911*u);return k*(0.254829592+k*(-0.284496736+k*(1.421413741+k*(-1.453152027+k*1.061405429))))*Math.exp(-u*u);};
   return e(z/Math.SQRT2).toFixed(3);}
+/* Multiple regression on the Project Gutenberg sample: how much each attribute says about ln(word count),
+   alone and on top of page count — the reason the estimate uses page count only. */
+// ordinary least squares: X rows (with a leading 1), y → coefficients, standard errors, R²
+function ols(X,y){
+  const n=X.length,k=X[0].length,A=[...Array(k)].map(()=>new Array(2*k).fill(0));
+  for(let i=0;i<k;i++){A[i][k+i]=1;for(let j=0;j<k;j++){let v=0;for(let r=0;r<n;r++)v+=X[r][i]*X[r][j];A[i][j]=v;}}
+  for(let c=0;c<k;c++){let p=c;for(let r=c+1;r<k;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];
+    const d=A[c][c]||1e-12;for(let j=0;j<2*k;j++)A[c][j]/=d;
+    for(let r=0;r<k;r++)if(r!==c){const m=A[r][c];if(m)for(let j=0;j<2*k;j++)A[r][j]-=m*A[c][j];}}
+  const inv=A.map(row=>row.slice(k)),xty=[...Array(k)].map((_,i)=>X.reduce((t,row,r)=>t+row[i]*y[r],0));
+  const b=inv.map(row=>row.reduce((t,v,j)=>t+v*xty[j],0));
+  const my=y.reduce((t,v)=>t+v,0)/n;let sse=0,sst=0;
+  X.forEach((row,r)=>{const e=y[r]-row.reduce((t,v,j)=>t+v*b[j],0);sse+=e*e;sst+=(y[r]-my)**2;});
+  const df=n-k,s2=sse/df;
+  return {b,se:inv.map((row,i)=>Math.sqrt(Math.max(0,row[i]*s2))),sse,r2:1-sse/sst,adj:1-(1-(1-sse/sst))*(n-1)/df,df,n,k};
+}
+// p-value for an F statistic (q, df): Wilson–Hilferty normal approximation of q·F ~ χ²(q)
+function pF(F,q){const x=q*F,z=(Math.cbrt(x/q)-(1-2/(9*q)))/Math.sqrt(2/(9*q));return z>3.3?"< 0.001":(0.5*erfc(z/Math.SQRT2)).toFixed(3);}
+function erfc(u){const k=1/(1+0.3275911*Math.abs(u)),e=k*(0.254829592+k*(-0.284496736+k*(1.421413741+k*(-1.453152027+k*1.061405429))))*Math.exp(-u*u);return u>=0?e:2-e;}
+// each attribute → its columns (categories as 0/1 against a reference group)
+const REG_TOPICS=["philosophy","science","history","adventure","biography","fiction"];
+const REG_ATTRS=[
+  {k:"pages",label:"Page count",terms:["ln(pages)"],f:t=>[Math.log(t.p)]},
+  {k:"fiction",label:"Fiction or nonfiction",terms:["Fiction (vs nonfiction)"],f:t=>[t.f?1:0]},
+  {k:"topic",label:"Topic",terms:REG_TOPICS.map(g=>"Topic: "+g),f:t=>REG_TOPICS.map(g=>t.g===g?1:0),ref:"General"},
+  {k:"gender",label:"Author gender",terms:["Gender: women","Gender: unknown"],f:t=>[t.gn==="Women"?1:0,t.gn==="Men"||t.gn==="Women"?0:1],ref:"Men"},
+  {k:"region",label:"Author region",terms:["Region: North America","Region: other or unknown"],
+    f:t=>[t.r==="North America"?1:0,t.r==="North America"||t.r==="Western Europe"?0:1],ref:"Western Europe"}];
+let REG=null;
+function regression(){
+  if(REG)return REG;
+  const rows=TRAIN_DATA.filter(t=>t.p>0&&t.w>0);if(rows.length<20)return REG={none:true};
+  const y=rows.map(t=>Math.log(t.w)),fit=attrs=>ols(rows.map(t=>[1,...attrs.flatMap(a=>a.f(t))]),y);
+  const pages=REG_ATTRS[0],others=REG_ATTRS.slice(1),base=fit([pages]),full=fit(REG_ATTRS);
+  const added=(m,q)=>{const F=((base.sse-m.sse)/q)/(m.sse/m.df);return {d:m.r2-base.r2,p:pF(Math.max(F,1e-9),q)};};
+  const rowsOut=[{label:pages.label,alone:base.r2,add:null},
+    ...others.map(a=>({label:a.label,alone:fit([a]).r2,...(r=>({add:r.d,p:r.p}))(added(fit([pages,a]),a.terms.length))})),
+    {label:"All of these except page count",alone:fit(others).r2,...(r=>({add:r.d,p:r.p}))(added(full,others.reduce((t,a)=>t+a.terms.length,0))),all:true}];
+  const terms=["Intercept",...REG_ATTRS.flatMap(a=>a.terms)];
+  return REG={n:rows.length,base,full,rows:rowsOut,terms,refs:REG_ATTRS.filter(a=>a.ref).map(a=>`${a.label.toLowerCase()}: ${a.ref}`)};
+}
 function renderModelStats(el){
-  const s=modelStats(),wm=WORD_MODEL,f=(v,d)=>v.toFixed(d);
-  const row=(name,b,se)=>`<tr><td>${name}</td><td>${f(b,3)}</td><td>${f(se,3)}</td><td>${f(b-s.tc*se,2)} to ${f(b+s.tc*se,2)}</td><td>${f(b/se,1)}</td><td>${pText(b/se)}</td></tr>`;
+  const R=regression();if(R.none){el.innerHTML=`<div class="wempty">No Project Gutenberg historical sample loaded.</div>`;return null;}
+  const f=(v,d)=>v.toFixed(d),pct=v=>Math.round(v*100)+"%",pts=v=>(v>=0?"+":"−")+Math.abs(v*100).toFixed(1)+" pts";
+  const bar=v=>`<span class="rg-bar"><i style="width:${Math.max(1,v*100)}%"></i></span>`;
+  const top=`<table class="ytable rg-attr"><thead><tr><th>Attribute</th><th>Explains alone</th><th class="num">Adds to page count</th><th class="num">p</th></tr></thead><tbody>`+
+    R.rows.map(r=>`<tr${r.all?' class="rg-all"':""}><td>${r.label}</td><td>${bar(r.alone)} ${pct(r.alone)}</td><td class="num">${r.add==null?"—":pts(r.add)}</td><td class="num">${r.p||"—"}</td></tr>`).join("")+`</tbody></table>`;
+  const F=R.full,eff=(i,b)=>i===1?`×${f(b,2)} per ×1 pages`:(b>=0?"+":"−")+Math.abs(Math.round((Math.exp(b)-1)*100))+"%";
+  const coef=`<table class="ytable"><thead><tr><th>Term</th><th class="num">Estimate</th><th class="num">Std. error</th><th class="num">Effect on words</th><th class="num">t</th><th class="num">p</th></tr></thead><tbody>`+
+    R.terms.map((t,i)=>`<tr><td>${t}</td><td class="num">${f(F.b[i],3)}</td><td class="num">${f(F.se[i],3)}</td><td class="num">${i===0?"—":i===1?f(F.b[i],2)+" (elasticity)":eff(i,F.b[i])}</td>`+
+      `<td class="num">${f(F.b[i]/F.se[i],1)}</td><td class="num">${pText(F.b[i]/F.se[i])}</td></tr>`).join("")+`</tbody></table>`;
   el.innerHTML=`<div class="wscroll wmodel wregress">`+
-    `<p><code>ln(words) = ${f(s.c,3)} + ${f(s.a,3)} × ln(pages)</code>, so words ≈ ${Math.round(Math.exp(s.c))} × pages<sup>${f(s.a,3)}</sup>.</p>`+
-    `<table class="ytable"><thead><tr><th>Term</th><th>Estimate</th><th>Std. error</th><th>95% interval</th><th>t</th><th>p</th></tr></thead><tbody>`+
-    row("Intercept",s.c,s.seC)+row("ln(pages)",s.a,s.seA)+`</tbody></table>`+
-    `<div class="wstats">${stat("R²",f(s.r2,3))}${stat("Adjusted R²",f(s.adj,3))}${stat("F",Math.round(s.F),`1 and ${s.df} df`)}`+
-      `${stat("Residual std. error",f(s.sigma,3),`×/÷ ${f(Math.exp(s.sigma),2)}`)}${stat("Books",s.n)}</div>`+
-    `<p>On titles outside the sample, the typical estimate is off by ±${wm.medape}% (average ±${wm.mape}%).</p></div>`;
+    `<p>Page count alone explains <b>${pct(R.base.r2)}</b> of the variation in word count across ${R.n} Project Gutenberg books. `+
+    `Every other attribute together adds only <b>${pts(R.rows.at(-1).add).replace(" pts"," points")}</b> `+
+    `(adjusted R² ${f(R.base.adj,3)} → ${f(F.adj,3)}). Tested on books held out of the fit, adding them made estimates slightly worse, so the estimate uses page count only.</p>`+top+
+    `<div class="rg-sec">All attributes together</div>`+coef+
+    `<div class="wstats">${stat("R²",f(F.r2,3))}${stat("Adjusted R²",f(F.adj,3))}${stat("Page count only, adjusted R²",f(R.base.adj,3))}${stat("Books",R.n)}</div>`+
+    `<p class="rg-note">Word count is modeled on a log scale. Categories are compared with ${R.refs.join("; ")}. The sample has no publication year.</p></div>`;
   return null;
 }
 function renderModelFit(el,inst){
