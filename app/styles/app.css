@@ -117,11 +117,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wscroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden} .wlist{position:relative}
 .wtile-empty .wbody{align-items:center;justify-content:center;border:1.5px dashed var(--surface1);border-radius:10px}
 .wsizebadge{position:absolute;right:26px;bottom:6px;background:var(--accent);color:var(--crust);font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;pointer-events:none}
-.whead{display:flex;align-items:flex-start;gap:4px 8px}
+.whead{display:flex;align-items:baseline;gap:4px 8px}
+.whead .wtools{align-self:flex-start}
 .wcard.w1 .whead{flex-wrap:wrap} .wcard.w1 .whead h3{min-width:0}
 .whead h3{flex:1 1 auto;min-width:9em}
-.wquick{display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:4px;flex:0 1 auto;min-width:0;margin-top:-3px}
-.wquick select{flex:0 1 auto;min-width:5.2em;font-size:11.5px;padding:1px 4px;max-width:150px;border:1px solid var(--surface1);background:var(--surface0);color:var(--ink);border-radius:6px}
+.wquick{display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:baseline;gap:4px;flex:0 1 auto;min-width:0}
+.wquick select{flex:0 1 auto;min-width:0;font-size:11.5px;padding:1px 4px;max-width:170px;field-sizing:content;border:1px solid var(--surface1);background:var(--surface0);color:var(--ink);border-radius:6px}
 .wquick button{border:1px solid var(--surface1);background:var(--surface0);color:var(--ink);border-radius:6px;padding:0 7px;font-size:12px;cursor:pointer;line-height:1.6}
 .wquick select:hover,.wquick button:hover{border-color:var(--accent)}
 .wcard.w1 .wquick{justify-content:flex-start;margin-top:0}

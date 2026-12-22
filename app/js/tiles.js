@@ -238,13 +238,23 @@ function optionsHtml(ch,cur){let html="",grp=null;
   ch.forEach(([v,l,g])=>{if(g!==grp){if(grp)html+="</optgroup>";if(g)html+=`<optgroup label="${escapeHtml(g)}">`;grp=g;}
     html+=`<option value="${escapeHtml(String(v))}"${String(v)===String(cur)?" selected":""}>${escapeHtml(l)}</option>`;});
   return html+(grp?"</optgroup>":"");}
+// tile dropdowns use short names: "Gender" for "Author gender", "Words" for "Words (estimated)"
+function quickLabel(v,l){const d=typeof DIMS!=="undefined"&&DIMS[v];return d&&d.short?d.short:String(l).replace(/ \(.*\)$/,"");}
+function quickGroup(g){const d=typeof DIMS!=="undefined"&&Object.values(DIMS).find(x=>x.label===g);return d&&d.short?d.short:g;}
+// fit each tile dropdown to its selected option (browsers without CSS field-sizing)
+const QUICK_FIT=typeof CSS!=="undefined"&&CSS.supports&&CSS.supports("field-sizing","content");
+function fitQuick(root){if(QUICK_FIT||!root)return;
+  const c=fitQuick.c||(fitQuick.c=document.createElement("canvas").getContext("2d"));
+  root.querySelectorAll(".wquick select").forEach(s=>{const o=s.options[s.selectedIndex];if(!o)return;
+    const cs=getComputedStyle(s);c.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    s.style.width=Math.ceil(c.measureText(o.text).width+parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+22)+"px";});}
 function quickHtml(inst){
   const def=inst.type&&WIDGETS[inst.type],keys=quickKeys(inst);
   if(!def||!keys.length||DASH_EDIT||dashOverview())return "";
   const o=viewInst(inst).opts;
   const sels=keys.map(k=>{const f=def.opts.find(x=>x.k===k);if(!f||!f.choices)return "";
     const ch=typeof f.choices==="function"?f.choices(o):f.choices,cur=String(o[k]??"");
-    return `<select data-qk="${k}" title="${escapeHtml(f.label)}" aria-label="${escapeHtml(f.label)}">${optionsHtml(ch.map(([v,l,g])=>[v,String(l).replace(/ \(.*\)$/,""),g]),cur)}</select>`;}).join("");
+    return `<select data-qk="${k}" title="${escapeHtml(f.label)}" aria-label="${escapeHtml(f.label)}">${optionsHtml(ch.map(([v,l,g])=>[v,quickLabel(v,l),g&&quickGroup(g)]),cur)}</select>`;}).join("");
   const changed=TILE_VIEW[inst.id]&&Object.keys(TILE_VIEW[inst.id]).length;
   return `<div class="wquick">${sels}${changed?`<button type="button" data-qreset title="Back to this tile’s saved view" aria-label="Back to this tile’s saved view">↺</button>`:""}</div>`;
 }
@@ -263,6 +273,7 @@ function redrawTile(inst){
   card.querySelector(".whead h3").innerHTML=def.title(v.opts);
   const q=card.querySelector(".wquick"),t=document.createElement("div");t.innerHTML=quickHtml(inst);
   if(q&&t.firstChild)q.replaceWith(t.firstChild);else if(q)q.remove();
+  fitQuick(card);
   const el=card.querySelector(".wbody");el.innerHTML="";el.onclick=el.onkeydown=null;
   const c=drawWidget(el,v,dashCtx());if(c)charts[inst.id]=c;
 }
@@ -315,6 +326,7 @@ function renderDashboard(){
   host.innerHTML=ws.map(tileHtml).join("")+
     (!ws.length?`<div class="card wcard wempty-card" style="grid-column:1/-1">This tab is empty. <button class="btn sm" data-addtiles>+ Add Tiles</button></div>`:"");
   if(!dashOverview())ws.forEach(inst=>{if(!tileFeatureOn(inst.type))return;const el=host.querySelector(`[data-wid="${inst.id}"] .wbody`);const c=drawWidget(el,viewInst(inst),ctx);if(c)charts[inst.id]=c;});
+  fitQuick(host);
   if(!dashOverview()&&matchMedia("(max-width:760px)").matches)fitPhoneTiles(host);
   const scoped=ws.some(x=>x.type&&WIDGETS[x.type].scoped);
   document.getElementById("dashScope").hidden=!scoped;const sl=document.querySelector('label[for="dashScope"]');if(sl)sl.hidden=!scoped;

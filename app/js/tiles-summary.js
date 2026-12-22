@@ -24,15 +24,15 @@ function newAuthorMap(){
 const NEW_AUTH_COLORS={"New author":"green","Returning author":"blue"};
 
 const DIMS={
-  author:{label:"Author",plural:"authors",vals:b=>[...new Set(authorsOf(b).map(personName).filter(Boolean))]},
-  genre:{label:"Genre",plural:"genres",cat:true,vals:b=>b.genre?[b.genre]:[]},
-  subgenre:{label:"Subgenre",plural:"subgenres",cat:true,vals:b=>b.subgenre?[b.subgenre]:[]},
-  region:{label:"Author region",plural:"regions",cat:true,vals:b=>valsOf(b,"region")},
-  country:{label:"Author country of birth",plural:"countries",vals:b=>[...new Set(valsOf(b,"country").map(mapCountry))]},
-  gender:{label:"Author gender",plural:"author genders",cat:true,vals:b=>valsOf(b,"gender")},
-  tag:{label:"Tag",plural:"tags",feature:"tags",vals:b=>typeof bookTags==="function"?bookTags(b):[]},
-  decade:{label:"Decade published",plural:"decades",vals:b=>b.published?[pubLabel(Math.floor(b.published/10)*10,true)]:[]},
-  newAuthor:{label:"New or returning author",plural:"new and returning authors",vals:b=>[newAuthorMap().get(b)||"Returning author"],
+  author:{short:"Author",label:"Author",plural:"authors",vals:b=>[...new Set(authorsOf(b).map(personName).filter(Boolean))]},
+  genre:{short:"Genre",label:"Genre",plural:"genres",cat:true,vals:b=>b.genre?[b.genre]:[]},
+  subgenre:{short:"Subgenre",label:"Subgenre",plural:"subgenres",cat:true,vals:b=>b.subgenre?[b.subgenre]:[]},
+  region:{short:"Region",label:"Author region",plural:"regions",cat:true,vals:b=>valsOf(b,"region")},
+  country:{short:"Country",label:"Author country of birth",plural:"countries",vals:b=>[...new Set(valsOf(b,"country").map(mapCountry))]},
+  gender:{short:"Gender",label:"Author gender",plural:"author genders",cat:true,vals:b=>valsOf(b,"gender")},
+  tag:{short:"Tag",label:"Tag",plural:"tags",feature:"tags",vals:b=>typeof bookTags==="function"?bookTags(b):[]},
+  decade:{short:"Decade",label:"Decade published",plural:"decades",vals:b=>b.published?[pubLabel(Math.floor(b.published/10)*10,true)]:[]},
+  newAuthor:{short:"New or returning",label:"New or returning author",plural:"new and returning authors",vals:b=>[newAuthorMap().get(b)||"Returning author"],
     color:v=>cssVar("--"+NEW_AUTH_COLORS[v])},
 };
 function dimChoices(...skip){return Object.entries(DIMS).filter(([k,d])=>!skip.includes(k)&&(!d.feature||featureOn(d.feature))).map(([k,d])=>[k,d.label]);}
