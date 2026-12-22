@@ -173,7 +173,7 @@ function setStatus(mode,detail){
   const dot=document.getElementById("statusDot"),txt=document.getElementById("statusText");
   const help=document.getElementById("syncHelp");
   dot.className="dot";
-  if(mode==="error"){dot.classList.add("error");txt.textContent="Not saving"+(isNative?" // library.json":"");
+  if(mode==="error"){dot.classList.add("error");txt.textContent="Not saving"+(isNative?" >> library.json":"");
     help.style.display="block";help.textContent=detail||"";return;}
   if(mode==="native"){dot.classList.add("live");txt.textContent="Saving to iCloud // library.json";help.style.display="none";
     document.getElementById("connectBtn").style.display="none";return;}
