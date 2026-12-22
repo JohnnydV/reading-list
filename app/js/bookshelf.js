@@ -12,6 +12,7 @@ const COLUMNS=[
   {k:"region",label:"Region of origin",cls:"hide-m",get:b=>valsOf(b,"region").join(", "),render:b=>escapeHtml(valsOf(b,"region").join(" · "))},
   {k:"tags",label:"Tags",cls:"hide-m",get:b=>bookTags(b).join(", ").toLowerCase(),
     render:b=>bookTags(b).map(t=>`<span class="tag">${escapeHtml(t)}</span>`).join(" ")},
+  {k:"lang",label:"Original language",cls:"hide-m",get:b=>b.lang||""},
   {k:"published",label:"Published",cls:"num hide-m",get:b=>b.published||0,render:b=>b.published?pubLabel(b.published):""},
   {k:"pages",label:"Pages",cls:"num"},
   {k:"words",label:"Word count",cls:"num",get:b=>wordsOf(b),
@@ -151,7 +152,7 @@ function applyFilters(arr){
   return arr.filter(b=>{
     if(currentView==="reading" && ((b.completed!==false && b.dateFinished) || b.abandoned))return false;
     if(tagOnly!=null){if(tagOnly&&!tags(b).includes(tagOnly))return false;}
-    else if(words.length){const hay=[b.title,b.subtitle,...authorsOf(b).flatMap(a=>[a.first,a.last,a.country,a.region]),b.genre,b.subgenre,b.published,yearOf(b),...(useNotes?notesFor(b).map(n=>n.text):[]),...tags(b)]
+    else if(words.length){const hay=[b.title,b.subtitle,...authorsOf(b).flatMap(a=>[a.first,a.last,a.country,a.region]),b.genre,b.subgenre,b.lang,b.published,yearOf(b),...(useNotes?notesFor(b).map(n=>n.text):[]),...tags(b)]
         .filter(x=>x!=null&&x!=="").join(" ").normalize("NFC").toLowerCase();
       if(!words.every(w=>hay.includes(w.normalize("NFC"))))return false;}
     if(y&&String(yearOf(b))!==y)return false;

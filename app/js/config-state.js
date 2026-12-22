@@ -81,6 +81,7 @@ function readSettings(s){const o={},obj=v=>v&&typeof v==="object"&&!Array.isArra
   if(Array.isArray(s.featuresOff))o.featuresOff=s.featuresOff.filter(v=>typeof v==="string");
   if(obj(s.pageNames)){const n=Object.entries(s.pageNames).filter(([,v])=>typeof v==="string"&&v.trim()).map(([k,v])=>[k,v.trim().slice(0,40)]);
     if(n.length)o.pageNames=Object.fromEntries(n);}
+  if(typeof s.startPage==="string"&&s.startPage)o.startPage=s.startPage;
   if(obj(s.perennialStyle)){const p={};
     if(["accent","none"].includes(s.perennialStyle.highlight))p.highlight=s.perennialStyle.highlight;
     if(s.perennialStyle.bold===true)p.bold=true;

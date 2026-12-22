@@ -31,6 +31,7 @@ const DIMS={
   country:{short:"Country",label:"Author country of birth",plural:"countries",vals:b=>[...new Set(valsOf(b,"country").map(mapCountry))]},
   gender:{short:"Gender",label:"Author gender",plural:"author genders",cat:true,vals:b=>valsOf(b,"gender")},
   tag:{short:"Tag",label:"Tag",plural:"tags",feature:"tags",vals:b=>typeof bookTags==="function"?bookTags(b):[]},
+  lang:{short:"Language",label:"Original language",plural:"languages",vals:b=>b.lang?[b.lang]:[]},
   decade:{short:"Decade",label:"Decade published",plural:"decades",vals:b=>b.published?[pubLabel(Math.floor(b.published/10)*10,true)]:[]},
   newAuthor:{short:"New or returning",label:"New or returning author",plural:"new and returning authors",vals:b=>[newAuthorMap().get(b)||"Returning author"],
     color:v=>cssVar("--"+NEW_AUTH_COLORS[v])},

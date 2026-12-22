@@ -143,7 +143,7 @@
               <label class="af"><span>Region of origin</span><select id="fRegionSel" data-a="region" data-cat="region"><option value="">—</option></select></label>
             </div>
           </div>
-          <datalist id="countryList"></datalist><datalist id="subList"></datalist>
+          <datalist id="countryList"></datalist><datalist id="langList"></datalist><datalist id="subList"></datalist>
           <button class="btn sm add-author" type="button" id="addAuthorBtn">+ Author</button></div>
         <div class="field"><label>Genre</label>
           <select id="fGenreSel" data-cat="genre"><option value="">—</option></select></div>
@@ -153,6 +153,7 @@
           <div style="display:flex;gap:6px">
             <input id="fPublished" type="number" inputmode="numeric" placeholder="year" style="flex:1">
             <button class="btn" type="button" id="pubLookup" title="Look up publication year">🔎</button></div></div>
+        <div class="field"><label>Original language</label><input id="fLang" list="langList" placeholder="Language first published in"></div>
         <div class="field reading-only"><label>Date started</label><input id="fStart" type="date"></div>
         <div class="field reading-only"><label>Date finished</label><input id="fFinish" type="date"></div>
         <div class="field full reading-only"><label>Status</label>

@@ -126,11 +126,14 @@ function fileSettings(){const s={};
   if(Array.isArray(LIB_SET.featuresOff)&&LIB_SET.featuresOff.length)s.featuresOff=LIB_SET.featuresOff;
   if(LIB_SET.pageNames&&Object.keys(LIB_SET.pageNames).length)s.pageNames=LIB_SET.pageNames;
   if(LIB_SET.perennialStyle)s.perennialStyle=LIB_SET.perennialStyle;
+  if(LIB_SET.startPage)s.startPage=LIB_SET.startPage;
   return Object.keys(s).length?s:undefined;}
 // A library's settings replace the current ones (anything it leaves out is back to built-in).
 function applyFileSettings(s){
-  try{LIB_SET=readSettings(s);applyPageOrder();applyPageNames();applyFeatures();applyPerennialStyle();}
-  catch(e){}}   // a settings problem must never block loading the library
+  try{LIB_SET=readSettings(s);applyPageOrder();applyPageNames();applyFeatures();applyPerennialStyle();
+    if(!START_SHOWN){START_SHOWN=true;showPage(LIB_SET.startPage);}}   // the Page on launch, once (not on Load Latest or switching libraries)
+  catch(e){}}
+let START_SHOWN=false;   // a settings problem must never block loading the library
 
 async function persist(){
   if(DASH_SAVE_T){clearTimeout(DASH_SAVE_T);DASH_SAVE_T=null;}   // this save includes any pending layout change

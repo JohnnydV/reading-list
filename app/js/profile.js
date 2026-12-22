@@ -93,6 +93,7 @@ function renderProfile(){
     S("Pages",b.pages?fmt(b.pages):"—"),
     S("Words",words?fmtK(words):"—",words?"estimated from page count":""),
     S("Published",b.published||"—"),
+    b.lang?S("Original language",escapeHtml(b.lang)):"",
     S("Days to read",avgDays?Math.round(avgDays)+(paced.length>1?" avg":""):"—"),
     S("Pages / day",pace?pace.toFixed(1):"—",pace&&usual?`usual ${usual.toFixed(1)}`:""),
     featureOn("highlights")?S("Highlights",hls.length,favs?`${favs} favorite${favs!==1?"s":""}`:""):"",
@@ -224,7 +225,7 @@ function editReadingFromProfile(rs,btn){
 const PROF_FIELDS=[
   ["title","Title","text"],["subtitle","Subtitle","text"],["authorFirst","Author first name","text"],["authorLast","Author last name","text"],
   ["genre","Genre","genre"],["subgenre","Subgenre","sub"],["gender","Author gender","gender"],["country","Author country of birth","country"],
-  ["region","Author region","region"],["pages","Pages","num"],["published","Published (year)","num"]];
+  ["region","Author region","region"],["pages","Pages","num"],["published","Published (year)","num"],["lang","Original language","lang"]];
 // A field's value across every reading: the shared value, or null when the readings disagree.
 function sharedValue(rs,k){const vs=new Set(rs.map(r=>r[k]==null||r[k]===""?"":String(r[k])));return vs.size===1?[...vs][0]:null;}
 function renderProfileEdit(b,rs){
@@ -234,7 +235,7 @@ function renderProfileEdit(b,rs){
     else if(type==="gender")input=`<select data-k="${k}"${vd}>${opt(catList("gender"),v,varies)}</select>`;
     else if(type==="region")input=`<select data-k="${k}"${vd}>${opt(catList("region"),v,varies)}</select>`;
     else input=`<input data-k="${k}"${vd} value="${escapeHtml(v)}"${varies?` placeholder="Differs between readings"`:""}${type==="num"?` type="number" inputmode="numeric" min="1"`:""}`+
-      `${type==="sub"?` list="subList"`:type==="country"?` list="countryList"`:""}>`;
+      `${type==="sub"?` list="subList"`:type==="country"?` list="countryList"`:type==="lang"?` list="langList"`:""}>`;
     return `<div class="field${k==="title"||k==="subtitle"?" full":""}"><label>${label}</label>${input}</div>`;};
   document.getElementById("profBody").innerHTML=
     `<p class="hint" style="margin:0 0 12px">${rs.length>1?`Changes apply to all ${rs.length} readings of this book.`:"Changes apply everywhere this book appears."} Word count is estimated from pages.</p>`+
@@ -394,7 +395,7 @@ function showTagInLibrary(tag){
    reading started today, so it shows in Currently Reading. Items are added and edited with the same
    form as books, minus the reading fields (dates, status). */
 let QUEUE_FORM=null;   // null, or {item} while the book form is adding/editing a reading-list item
-const QUEUE_KEYS=["title","subtitle","authorFirst","authorLast","authors","genre","subgenre","gender","country","region","pages","published","notes"];
+const QUEUE_KEYS=["title","subtitle","authorFirst","authorLast","authors","genre","subgenre","gender","country","region","pages","published","lang","notes"];
 function todayStr(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
 function queueId(){return "q"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
 

@@ -4,10 +4,13 @@
 // (so the iPad matches the Mac). The first column, and any header marked data-lock or
 // without a label (like the Reading List's buttons), always shows.
 // Bookshelf, Currently Reading and the Perennial Shelf share the Bookshelf's columns and these defaults.
-const BOOK_COLS_HIDDEN=["Subgenre","Author gender","Country of origin","Region of origin","Tags","Published","Days"];
-const COL_DEFAULT_HIDDEN={library:BOOK_COLS_HIDDEN,reading:["Subgenre","Author gender","Country of origin","Tags","Published","Days","Status"],perennial:BOOK_COLS_HIDDEN,queue:["Published","Notes","Added"]};
+const BOOK_COLS_HIDDEN=["Original language","Subgenre","Author gender","Country of origin","Region of origin","Tags","Published","Days"];
+const COL_DEFAULT_HIDDEN={library:BOOK_COLS_HIDDEN,reading:["Original language","Subgenre","Author gender","Country of origin","Tags","Published","Days","Status"],perennial:BOOK_COLS_HIDDEN,queue:["Published","Notes","Added"]};
 function hiddenColsAll(){return {...(LIB_SET.hiddenColumns||{})};}
-function hiddenColsFor(key){const o=hiddenColsAll();return new Set(Array.isArray(o[key])?o[key]:(COL_DEFAULT_HIDDEN[key]||[]));}
+// Columns added after a library saved its choices start hidden there too; showing one saves a "+label" marker.
+const COLS_ADDED=["Original language"];
+function hiddenColsFor(key){const o=hiddenColsAll();if(!Array.isArray(o[key]))return new Set(COL_DEFAULT_HIDDEN[key]||[]);
+  const s=new Set(o[key]);COLS_ADDED.forEach(l=>{if(!s.has("+"+l))s.add(l);});return s;}
 function colHeads(table){
   const ths=table&&table.tHead&&table.tHead.rows[0]?[...table.tHead.rows[0].cells]:[];
   ths.forEach(th=>{if(th.dataset.col==null)th.dataset.col=th.textContent.replace(/[▲▼⋮]/g,"").trim();});
@@ -66,7 +69,8 @@ function openColMenu(table,key,btn){
     `<button type="button" class="btn" data-coldef title="The columns a new library starts with">Default</button></div>`;
   const save=()=>{const now=new Set([...m.querySelectorAll("input[data-col]")].filter(x=>!x.checked).map(x=>x.dataset.col));
     // keep choices for columns this table isn't showing right now
-    hid.forEach(l=>{if(!opts.includes(l))now.add(l);});
+    hid.forEach(l=>{if(!opts.includes(l)&&!(l.startsWith("+")&&opts.includes(l.slice(1))))now.add(l);});
+    COLS_ADDED.forEach(l=>{if(opts.includes(l)&&!now.has(l))now.add("+"+l);});
     const o=hiddenColsAll();o[key]=[...now];
     setLibSet("hiddenColumns",o);
     colToggle(table,key);saveDash();};
@@ -135,6 +139,9 @@ function applyFeatures(){
   if(!pageOn(currentView)){currentView="library";
     document.querySelectorAll(".pages .page").forEach(x=>x.classList.toggle("active",x.dataset.view==="library"));}
 }
+// Show a Page (if it's on), as selecting its button does
+function showPage(v){if(!v||!pageOn(v)||!document.querySelector(`.pages .page[data-view="${v}"]`))return;currentView=v;
+  document.querySelectorAll(".pages .page").forEach(x=>x.classList.toggle("active",x.dataset.view===v));}
 function setFeature(k,on){
   const off=new Set(featuresOff());if(on)off.delete(k);else off.add(k);
   setLibSet("featuresOff",[...off]);
@@ -155,8 +162,12 @@ function renderFeatureSettings(){
   host.innerHTML=`<div class="setlabel">Pages</div>`+
     `<div class="featrow pagerow"><input type="checkbox" checked disabled aria-label="Always shown"><span>${nameField("library")}<span class="muted">All titles · always on</span></span></div>`+
     top.filter(d=>d.page).map(withSubs).join("")+
+    `<div class="setlabel" style="margin-top:14px">Page on launch</div>`+
+    `<select id="startPageSel" class="setselect" aria-label="Page on launch">${[...new Set(["library",...getPageOrder()])].filter(pageOn)
+      .map(v=>`<option value="${v}"${v===(pageOn(LIB_SET.startPage)&&LIB_SET.startPage||"library")?" selected":""}>${escapeHtml(pageName(v))}</option>`).join("")}</select>`+
     `<div class="setlabel" style="margin-top:14px">Details</div>`+top.filter(d=>!d.page).map(withSubs).join("");
   host.querySelectorAll("[data-feat]").forEach(x=>x.onchange=()=>setFeature(x.dataset.feat,x.checked));
+  host.querySelector("#startPageSel").onchange=e=>{setLibSet("startPage",e.target.value==="library"?null:e.target.value);saveDash();};
   host.querySelectorAll("[data-pagename]").forEach(x=>{
     x.onchange=()=>setPageName(x.dataset.pagename,x.value);
     x.onkeydown=e=>{if(e.key==="Enter")x.blur();else if(e.key==="Escape"){x.value=pageName(x.dataset.pagename);x.blur();}};});

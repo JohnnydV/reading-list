@@ -16,6 +16,7 @@ const FIELD_DEFS=[
   {key:"region",      el:"fRegionSel",type:"text", scope:"book"},
   {key:"pages",       el:"fPages",    type:"num",  scope:"book"},
   {key:"published",   el:"fPublished",type:"num",  scope:"book"},
+  {key:"lang",        el:"fLang",     type:"text", scope:"book"},
   {key:"perennial",   el:"fPerennial",type:"check",scope:"book"},
   {key:"dateStarted", el:"fStart",    type:"text", scope:"reading"},
   {key:"dateFinished",el:"fFinish",   type:"text", scope:"reading"},
@@ -472,8 +473,15 @@ async function lookupPublished(){
 }
 
 /* ============ datalists ============ */
+// Original language choices: the library's own, then common ones
+const LANGS=["English","French","German","Spanish","Italian","Portuguese","Russian","Japanese","Chinese","Korean","Arabic","Hebrew","Persian","Turkish",
+  "Polish","Czech","Hungarian","Dutch","Swedish","Norwegian","Danish","Finnish","Icelandic","Greek","Ancient Greek","Latin","Hindi","Bengali","Urdu","Swahili","Yiddish"];
+function refreshLangList(){const dl=document.getElementById("langList");if(!dl)return;
+  const mine=[...new Set(BOOKS.map(b=>b.lang).filter(Boolean))].sort();
+  dl.innerHTML=[...new Set([...mine,...LANGS])].map(l=>`<option value="${escapeHtml(l)}">`).join("");}
 function initLists(){
   document.getElementById("countryList").innerHTML=Object.keys(COUNTRY_REGION).map(c=>`<option value="${c}">`).join("");
+  refreshLangList();
   refreshCategoryPickers();
 }
 // The book form's genre, subgenre, gender and region choices follow the category lists,
