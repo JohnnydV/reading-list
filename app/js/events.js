@@ -226,6 +226,7 @@ document.getElementById("wordSave").onclick=saveWord;
 document.getElementById("wordCancel").onclick=closeWord;
 document.getElementById("wordClose").onclick=closeWord;
 document.getElementById("wordLookup").onclick=lookUpWordInPane;
+document.getElementById("wordSpellPick").addEventListener("click",e=>{const b=e.target.closest("[data-spell]");if(b)pickSpelling(b.dataset.spell);});
 document.getElementById("wordSenses").addEventListener("click",e=>{const b=e.target.closest("[data-sense]");if(b)pickSense(+b.dataset.sense);});
 document.getElementById("wordPrev").onclick=()=>stepWord(-1);
 document.getElementById("wordNext").onclick=()=>stepWord(1);

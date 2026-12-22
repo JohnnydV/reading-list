@@ -49,10 +49,22 @@ function vocabClean(t){return String(t||"").replace(/\u00AD/g,"").replace(/(\p{L
 function isVocabText(t){t=vocabClean(t);return !!t && !/\s/.test(t) && /\p{L}/u.test(t);}
 // Punctuation and quotes around the word go ("elocution?'" → "elocution"); apostrophes and hyphens inside it stay (o'clock).
 function vocabWord(t){return vocabClean(t).replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"");}
+// Other spellings worth trying when the dictionary doesn't know the first guess: the hyphen kept where Kindle broke
+// a line ("well-⏎known" may really be well-known), and an apostrophe at either end kept ('tis, o').
+const VOCAB_ALTS={};   // first guess (lower case) → other spellings, filled by vocabItems
+function vocabAlts(t,word){const out=[],add=x=>{x=x.replace(/[’]/g,"'");if(x&&x.toLowerCase()!==word.toLowerCase()&&!out.includes(x))out.push(x);};
+  const raw=String(t||"").replace(/\u00AD/g,"");
+  const bases=[vocabClean(t)];if(/(\p{L})[-‐‑]\s+(?=\p{L})/u.test(raw))bases.push(raw.replace(/(\p{L})[-‐‑]\s+(?=\p{L})/gu,"$1-").trim());
+  bases.forEach(s=>{const core=s.replace(/^[^\p{L}'’]+|[^\p{L}'’]+$/gu,""),bare=core.replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"");
+    add(bare);if(/^['’]\p{L}/u.test(core))add("'"+bare);if(/\p{L}['’]$/u.test(core))add(bare+"'");});
+  return out;}
+// the spelling the dictionary knew, when it wasn't the first guess
+const shownWord=w=>{const e=DEFS[String(w).toLowerCase()];return (e&&e.spelled)||w;};
 // One entry per (book, word); dedupes repeats of the same word within a title.
 function vocabItems(){
   const seen=new Set(), out=[];
   HL.forEach(h=>{ if(!isVocabText(h.text))return; const w=vocabWord(h.text); if(w.length<2)return;
+    const alts=vocabAlts(h.text,w);if(alts.length)VOCAB_ALTS[w.toLowerCase()]=alts;
     const key=h.key||normTitle(h.title); const id=key+"|"+w.toLowerCase();
     if(seen.has(id))return; seen.add(id);
     out.push({key,title:h.title||key,word:w,added:h.added||null,author:h.author||""}); });
@@ -144,7 +156,19 @@ async function lookUpWord(word){
   out.checked=Date.now();out.v=LOOK_V;
   return out;
 }
-const LOOK_FIELDS=["ok","def","pos","src","senses","etym","roots","via","viaEtym","formOf","lemma","checked","v","picked"];
+const LOOK_FIELDS=["ok","def","pos","src","senses","etym","roots","via","viaEtym","formOf","lemma","spelled","spellings","spellOk","checked","v","picked"];
+// Look up the first guess and the other spellings. Keep the first the dictionaries know (or, if none, the first guess).
+// When more than one is known, they're listed (spellings) for the user to confirm in the word pane; a confirmed one (spellOk) is kept.
+async function lookUpBest(word,old){const alts=VOCAB_ALTS[word.toLowerCase()]||[];
+  const r=await lookUpWord(word);if(r.offline||!alts.length)return r;
+  const found=r.ok?[{w:word,r}]:[];
+  for(const alt of alts){const r2=await lookUpWord(alt);if(r2.offline)return r2;if(r2.ok)found.push({w:alt,r:r2});}
+  if(!found.length)return r;
+  const sure=old&&old.spellOk&&found.find(f=>f.w===(old.spelled||word)),best=sure||found[0];
+  const out={...best.r};if(best.w!==word)out.spelled=best.w;
+  if(found.length>1){out.spellings=found.map(f=>f.w);if(sure)out.spellOk=true;}
+  return out;}
+const spellToConfirm=e=>!!(e&&e.spellings&&e.spellings.length>1&&!e.spellOk);
 // Put a look-up into an entry. User definitions and notes are never changed; a sense the user picked is kept.
 function mergeLookup(old,found){old=old||{};
   if(!found||found.offline)return old;
@@ -158,7 +182,7 @@ const lookIncomplete=e=>!e||!e.ok||(e.v||0)<LOOK_V;
 async function fetchDefinition(word,retry){
   const k=word.toLowerCase(),old=DEFS[k];
   if(old&&(old.checked||old.ok)&&!(retry&&lookIncomplete(old)))return old;   // without retry, older entries are completed when opened
-  const r=await lookUpWord(word);
+  const r=await lookUpBest(word,old);
   if(!r.offline)DEFS[k]=mergeLookup(old,r);
   return DEFS[k];
 }
@@ -177,7 +201,9 @@ async function fetchMissingDefs(words,retry){
   vocabFetching=false;
   if(DEFS_OFFLINE&&retry)toast(NEEDS_NET);
   else if(retry){const left=need.filter(w=>!DEFS[w]||!DEFS[w].ok).length;
-    toast(left?`Looked up ${need.length} word${need.length!==1?"s":""} · ${left} not found in Wiktionary or the Free Dictionary API`:`Looked up ${need.length} word${need.length!==1?"s":""}`);}
+    const both=need.filter(w=>spellToConfirm(DEFS[w])).length;
+    toast([`Looked up ${need.length} word${need.length!==1?"s":""}`,left?`${left} not found in Wiktionary or the Free Dictionary API`:"",
+      both?`${both} found under more than one spelling: open ${both>1?"them":"it"} to confirm`:""].filter(Boolean).join(" · "));}
   persist(); if(currentView==="vocab")renderVocab();
 }
 const posTag=p=>p?`<i class="vpos">${escapeHtml(p)}</i> `:"";
@@ -207,7 +233,7 @@ function renderVocab(){
   renderVocabNav(navGroups);
   let items=all;
   if(VOCAB_SELECTED)items=items.filter(it=>it.key===VOCAB_SELECTED);
-  if(q)items=items.filter(it=>it.word.toLowerCase().includes(q)||(it.title||"").toLowerCase().includes(q));
+  if(q)items=items.filter(it=>it.word.toLowerCase().includes(q)||shownWord(it.word).toLowerCase().includes(q)||(it.title||"").toLowerCase().includes(q));
   const groups={}; items.forEach(it=>{(groups[it.key]=groups[it.key]||[]).push(it);});
   const keys=Object.keys(groups).sort((a,b)=>(groups[a][0].title||a).toLowerCase().localeCompare((groups[b][0].title||b).toLowerCase()));
   document.getElementById("vocabCount").textContent=
@@ -217,7 +243,7 @@ function renderVocab(){
     const arr=groups[k].slice().sort((a,b)=>a.word.toLowerCase().localeCompare(b.word.toLowerCase()));
     return `<div class="card" style="margin-bottom:12px">
       <h3 style="text-transform:none;color:var(--ink)">${escapeHtml(arr[0].title||k)}<span class="cardsub">${arr.length} word${arr.length!==1?"s":""}</span></h3>
-      <div class="vocab-list">${arr.map(it=>{VOCAB_LIST.push(it.word);return `<div class="vocab-item" role="button" tabindex="0" data-word="${escapeHtml(it.word)}" title="Select to see where it came from and edit its definition and notes"><span class="vword">${escapeHtml(it.word)}</span><span class="vdef">${defText(it.word)}</span></div>`;}).join("")}</div></div>`;
+      <div class="vocab-list">${arr.map(it=>{VOCAB_LIST.push(it.word);return `<div class="vocab-item" role="button" tabindex="0" data-word="${escapeHtml(it.word)}" title="Select to see where it came from and edit its definition and notes"><span class="vword">${escapeHtml(shownWord(it.word))}${spellToConfirm(DEFS[it.word.toLowerCase()])?` <span class="muted vspell">· confirm spelling</span>`:""}</span><span class="vdef">${defText(it.word)}</span></div>`;}).join("")}</div></div>`;
   }).join(""):(all.length?`<div class="empty">No words match.</div>`
     :`<div class="empty">No vocabulary yet. Single-word Kindle highlights appear here.</div>`);
   // auto-fetch any missing definitions for what's shown
@@ -232,7 +258,7 @@ function openWord(word){
   WORD={word,look:lookOf(e),changed:false};
   const uses=vocabItems().filter(it=>it.word.toLowerCase()===k);
   const hls=HL.filter(h=>isVocabText(h.text)&&vocabWord(h.text).toLowerCase()===k);
-  $w("wordTitle").textContent=word;
+  $w("wordTitle").textContent=shownWord(word);
   $w("wordSub").textContent=e.pos||"";
   $w("wordNote").value=e.note||"";
   renderWordLook();
@@ -251,6 +277,11 @@ function openWord(word){
 }
 // The Dictionary and Origin sections, from WORD.look. state: "busy" | "offline" | undefined
 function renderWordLook(state){if(!WORD)return;const L=WORD.look,senses=L.senses||(L.ok?[{pos:L.pos,def:L.def}]:[]);
+  const sp=state!=="busy"&&L.spellings&&L.spellings.length>1?L.spellings:null,cur=L.spelled||WORD.word;
+  $w("wordSpell").hidden=!sp;
+  $w("wordSpellHint").textContent=L.spellOk?"Spelling confirmed.":"Found under more than one spelling. Select the one meant.";
+  $w("wordSpellPick").innerHTML=sp?sp.map(w=>`<button type="button" class="wspell${w===cur?" on":""}" data-spell="${escapeHtml(w)}">${escapeHtml(w)}</button>`).join(""):"";
+  $w("wordTitle").textContent=cur;
   $w("wordDictSrc").textContent=L.ok?`· ${DICT_SRC[L.src]||"Free Dictionary API"}${WORD.changed?" (not saved yet)":""}`:"";
   $w("wordSenses").innerHTML=state==="busy"?`<span class="muted">Looking up…</span>`:
     state==="offline"&&!L.ok?`<span class="muted">${NEEDS_NET}</span>`:
@@ -258,7 +289,7 @@ function renderWordLook(state){if(!WORD)return;const L=WORD.look,senses=L.senses
     `<span class="muted">${L.checked?"No entry in Wiktionary or the Free Dictionary API.":"Not looked up yet."}</span>`;
   $w("wordSensesHint").hidden=state==="busy"||senses.length<2;
   $w("wordFormOf").hidden=state==="busy"||!L.formOf;
-  $w("wordFormOf").innerHTML=L.formOf?`<i>${escapeHtml(WORD.word)}</i>: ${escapeHtml(L.formOf)}. The senses and origin below are for <i>${escapeHtml(L.lemma||"")}</i>.`:"";
+  $w("wordFormOf").innerHTML=L.formOf?`<i>${escapeHtml(L.spelled||WORD.word)}</i>: ${escapeHtml(L.formOf.replace(/\.+$/,""))}. The senses and origin below are for <i>${escapeHtml(L.lemma||"")}</i>.`:"";
   const roots=L.roots||[],text=[L.etym,L.via&&L.viaEtym?`${L.via}: ${L.viaEtym}`:""].filter(Boolean).join(" ");
   $w("wordOrigin").hidden=state==="busy"||!(roots.length||text||L.checked);
   $w("wordOriginNone").hidden=!!(roots.length||text);
@@ -269,6 +300,15 @@ function renderWordLook(state){if(!WORD)return;const L=WORD.look,senses=L.senses
   $w("wordCredit").textContent=L.ok||roots.length||text?"Source: "+(DICT_CREDIT[L.src]||DICT_CREDIT.wiktionary):"";
   if(state==="offline"&&L.ok)$w("wordCredit").textContent+=" · "+NEEDS_NET.replace("Looking up definitions","Looking up again");
 }
+// Choose among the spellings the dictionaries know: looks the chosen one up and keeps it as confirmed (saved on Save).
+async function pickSpelling(w){if(!WORD)return;const L=WORD.look,word=WORD.word;if(!(L.spellings||[]).includes(w))return;
+  if(w===(L.spelled||word)&&L.spellOk)return;
+  renderWordLook("busy");const r=await lookUpWord(w);
+  if(!WORD||WORD.word!==word)return;
+  if(r.offline||!r.ok){renderWordLook(r.offline?"offline":undefined);toast(r.offline?NEEDS_NET:`No entry for “${w}”`);return;}
+  const out={...r,spellings:L.spellings,spellOk:true};if(w!==word)out.spelled=w;
+  WORD.look=lookOf(mergeLookup({},out));WORD.changed=true;
+  $w("wordSub").textContent=WORD.look.pos||"";renderWordLook();}
 function pickSense(i){if(!WORD)return;const x=(WORD.look.senses||[])[i];if(!x||x.def===WORD.look.def)return;
   WORD.look={...WORD.look,def:x.def,pos:x.pos,picked:true};WORD.changed=true;renderWordLook();}
 function wordDirty(){if(!WORD)return false;const e=DEFS[WORD.word.toLowerCase()]||{};
@@ -287,7 +327,7 @@ function stepWord(d){if(!WORD)return;const i=VOCAB_LIST.findIndex(w=>w.toLowerCa
 // (it only fills looked-up fields). From the Look Up button it waits for Save.
 async function lookUpWordInPane(auto){if(!WORD)return;const btn=$w("wordLookup"),word=WORD.word,k=word.toLowerCase();
   btn.disabled=true;renderWordLook("busy");
-  const r=await lookUpWord(word);
+  const r=await lookUpBest(word,WORD.look);
   btn.disabled=false;
   if(!WORD||WORD.word!==word)return;
   if(r.offline){renderWordLook("offline");if(auto!==true)toast(NEEDS_NET);return;}

@@ -762,6 +762,10 @@ td,.ytable td{font-size:14px;font-weight:300}
 .wsense:hover,.wsense:focus-visible{background:var(--surface0)}
 .wsense.on{border-color:var(--accent);background:var(--accent-soft)}
 .wsense .vpos{color:var(--muted);font-size:12px}
+.wspells{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.wspell{all:unset;cursor:pointer;font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:7px;border:1px solid var(--line,#ccc)}
+.wspell:hover,.wspell:focus-visible{background:var(--surface0)}
+.wspell.on{border-color:var(--accent);background:var(--accent-soft)}
 .wroots{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
 .rootchip{font-size:13.5px;background:var(--surface0);border-radius:7px;padding:4px 9px}
 .rgloss{font-style:italic;color:var(--subtext1,var(--ink))}

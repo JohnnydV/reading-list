@@ -173,17 +173,16 @@ function setStatus(mode,detail){
   const dot=document.getElementById("statusDot"),txt=document.getElementById("statusText");
   const help=document.getElementById("syncHelp");
   dot.className="dot";
-  if(mode==="error"){dot.classList.add("error");txt.textContent="Not saving";
+  if(mode==="error"){dot.classList.add("error");txt.textContent="Not saving"+(isNative?" · library.json":"");
     help.style.display="block";help.textContent=detail||"";return;}
-  if(mode==="native"){dot.classList.add("live");txt.textContent="Saving to iCloud";help.style.display="none";
+  if(mode==="native"){dot.classList.add("live");txt.textContent="Saving to iCloud · library.json";help.style.display="none";
     document.getElementById("connectBtn").style.display="none";return;}
-  if(mode==="live"){dot.classList.add("live");txt.textContent="Saving to file";help.style.display="none";
+  if(mode==="live"){dot.classList.add("live");txt.textContent="Saving locally · "+((fileHandle&&fileHandle.name)||"library.json");help.style.display="none";
     document.getElementById("connectBtn").style.display="none";}
   else if(mode==="local"){
     // Once a real library is loaded (e.g. Imported on iPad), show WHEN it was last updated
     // instead of "Local copy"/"Starter library" — clearer that your data is in.
-    if(DATA_UPDATED){txt.textContent="Updated "+fmtUpdated(DATA_UPDATED);}
-    else txt.textContent="Saved in this browser";
+    txt.textContent="Saving in this browser"+(DATA_UPDATED?" · updated "+fmtUpdated(DATA_UPDATED):"");
     help.style.display="block";
     help.innerHTML = supportsFS
       ? "Changes are saved in this browser only. Select <b>Connect file</b> and choose <code>library.json</code> to save there instead."
@@ -200,7 +199,7 @@ function setStatus(mode,detail){
     help.innerHTML=supportsFS
       ? "This is a sample library. Select <b>Connect file</b> to open a library <code>library.json</code>."
       : "This is a sample library. Use <b>Import</b> to open a library <code>library.json</code>.";}
-  if(/\(demo\)\s*$/i.test(LIB_NAME||"")){txt.textContent="Demo data";help.style.display="block";
+  if(/\(demo\)\s*$/i.test(LIB_NAME||"")){txt.textContent="Viewing Demo library";help.style.display="block";
     help.innerHTML=`<b>Demo data:</b> ${BOOKS.length} public-domain titles from Project Gutenberg, with sample reading dates and highlights. `+
       (supportsFS?"Select <b>Connect file</b> or <b>Import</b>":"Use <b>Import</b>")+" to open a <code>library.json</code> file.";}
 }
