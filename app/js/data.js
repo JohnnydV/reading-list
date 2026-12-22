@@ -22,6 +22,11 @@ function loadData(text){const o=JSON.parse(text);
     if(own)e.note=[`Definition: ${ownPos?"("+ownPos+") ":""}${own}`,e.note].filter(Boolean).join("\n");
     if(e.edited){delete e.def;delete e.pos;delete e.ok;}delete e.edited;delete e.udef;delete e.upos;
     if(e.ok&&!e.src)e.src="freedict";});
+  // words saved before punctuation was fully trimmed ("elocution?'"): notes move to the clean word; a failed look-up is dropped
+  Object.keys(DEFS).forEach(k=>{const c=vocabWord(k).toLowerCase();if(!c||c===k)return;const e=DEFS[k];delete DEFS[k];
+    if(!e||typeof e!=="object")return;const keep=e.ok?e:Object.fromEntries(Object.entries(e).filter(([f])=>f==="note"));
+    if(!Object.keys(keep).length)return;
+    DEFS[c]=DEFS[c]?{...keep,...DEFS[c],note:[DEFS[c].note,keep.note].filter(Boolean).join("\n")||undefined}:keep;});
   CATS=(o&&!Array.isArray(o))?readCats(o.categories):null;refreshCategoryPickers();
   if(o&&!Array.isArray(o)&&o.dashboard&&(Array.isArray(o.dashboard.pages)||Array.isArray(o.dashboard.widgets)))setBoardRoot("dashboard",o.dashboard);
   if(o&&!Array.isArray(o)&&o.modelBoard&&Array.isArray(o.modelBoard.pages))setBoardRoot("model",o.modelBoard); // else keep the current layout

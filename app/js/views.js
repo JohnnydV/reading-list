@@ -43,8 +43,12 @@ function renderPerennialShelf(){
 }
 /* ============ VOCABULARY ============ */
 // A highlight of a single word (optionally with punctuation) is treated as a vocab lookup.
-function isVocabText(t){t=(t||"").trim();return !!t && !/\s/.test(t) && /[A-Za-z]/.test(t);}
-function vocabWord(t){return (t||"").trim().replace(/^[^A-Za-z'’-]+|[^A-Za-z'’-]+$/g,"");}
+// A single-word highlight is a vocabulary word. Kindle hyphenates words across line breaks ("elo-\ncution"), so a hyphen
+// followed by a line break or space between two letters joins the word back up; soft hyphens are dropped.
+function vocabClean(t){return String(t||"").replace(/\u00AD/g,"").replace(/(\p{L})[-‐‑]\s+(?=\p{L})/gu,"$1").trim();}
+function isVocabText(t){t=vocabClean(t);return !!t && !/\s/.test(t) && /\p{L}/u.test(t);}
+// Punctuation and quotes around the word go ("elocution?'" → "elocution"); apostrophes and hyphens inside it stay (o'clock).
+function vocabWord(t){return vocabClean(t).replace(/^[^\p{L}]+|[^\p{L}]+$/gu,"");}
 // One entry per (book, word); dedupes repeats of the same word within a title.
 function vocabItems(){
   const seen=new Set(), out=[];
