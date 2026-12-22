@@ -6,13 +6,13 @@
 // chart types, grouped by what they're for: [key, name, group]
 const CT=[
   ["bars","Bars","Compare"],["table","Table","Compare"],
-  ["donut","Donut","Composition"],["mix","100% bars by year","Composition"],["radar","Radar","Composition"],
+  ["donut","Rings","Composition"],["mix","100% bars by year","Composition"],["radar","Radar","Composition"],
   ["lines","Lines by year","Change over time"],["stacked","Stacked bars by year","Change over time"],["timeline","Timeline dots","Change over time"],
   ["map","World map","Geography"],
   ["plane","Two-share plane","Relationship"],
   ["ribbon","Ribbon of numbers","Numbers"]];
 const CT_USES={   // which options each chart type uses
-  bars:["by","metric","top","orient","color"],table:["by","sort","top"],donut:["by","outer","metric","legend"],
+  bars:["by","metric","top","orient","color"],table:["by","sort","top"],donut:["inner","outer","metric"],
   mix:["by","metric","rows","legend"],radar:["by","metric","top","color"],
   lines:["by","metric","rows","values","top","legend"],stacked:["by","metric","rows","legend"],timeline:["tlColor","tlBy","legend"],
   map:["metric","color"],plane:["x","y","metric","rows","color"],
@@ -38,7 +38,8 @@ const RB_DEFAULT=["books","words","pages","pctFic","topAuthor","topSub","countri
 const CUSTOM_OPTS=[
   {k:"chart",label:"Chart type",choices:CT},
   {k:"by",label:"Break down by",choices:o=>(o&&o.chart)==="radar"?dimChoices("genre","author"):dimChoices(),when:o=>uses(o,"by")},
-  {k:"outer",label:"Outer ring",choices:o=>[["","None"],...dimChoices(o&&o.by)],when:o=>uses(o,"outer")},
+  // Rings: Composition rings' layers; one layer is a donut, two a sunburst
+  ...WIDGETS.genre.opts.filter(f=>f.k==="inner"||f.k==="outer").map(f=>({...f,when:o=>uses(o,f.k)})),
   {k:"tlColor",label:"Color dots by",choices:()=>Object.entries(TL_COLOR),when:o=>uses(o,"tlColor")},
   {k:"tlBy",label:"Place titles by",choices:[["published","Publication year"],["finished","Date finished"]],when:o=>uses(o,"tlBy")},
   {k:"x",label:"Across (x)",choices:()=>shareChoices(),when:o=>uses(o,"x")},
@@ -53,7 +54,7 @@ const CUSTOM_OPTS=[
   ...[1,2,3,4,5,6,7,8].map(i=>({k:"cell"+i,label:"Cell "+i,choices:RB_FIELDS.map(f=>[f.k,f.label]),when:o=>uses(o,"cells")&&i<=(+o.cells||4)})),
   {k:"only",label:"Titles",choices:()=>[["","All titles"],...shareChoices()]},
   {...ORIENT_OPT,when:o=>uses(o,"orient")},
-  {...LEGEND_OPT,when:o=>uses(o,"legend")&&!(o.chart==="donut"&&o.outer&&o.outer!==o.by)},
+  {...LEGEND_OPT,when:o=>uses(o,"legend")},
   {...COLOR_OPT,when:o=>uses(o,"color")}];
 
 function customTitle(o){
@@ -64,22 +65,7 @@ function customTitle(o){
     timeline:`Timeline by ${o.tlBy==="finished"?"date finished":"publication year"}`,map:`${m} by author country of birth`,
     plane:`% ${escapeHtml(sharePick(o.x||"genre|Fiction").v)} and % ${escapeHtml(sharePick(o.y||"gender|Women").v)} ${BY_TITLE[o.rows]||"by year"}`,
     ribbon:`${PERIODS[o.period]||"All years"} <span class="cardsub">${periodRange(o.period||"all")}</span>`}[o.chart||"bars"];
-  const ring=o.chart==="donut"&&DIMS[o.outer]&&o.outer!==o.by?DIMS[o.outer]:null;   // a second ring: Composition rings' title
-  return (ring?`${d.label} &amp; ${ring.label.toLowerCase()}`:t)+only;
-}
-
-function renderDonut(el,inst,ctx){
-  const o=inst.opts,dim=DIMS[o.by]||DIMS.genre,measure=metricVal(o);
-  const all=groupBy(ctx.list,dim,measure).sort((a,b)=>b.v-a.v);
-  if(!all.length){el.innerHTML=`<div class="wempty">No titles${scopeWord(ctx)} have a ${dim.label.toLowerCase()} yet.</div>`;return null;}
-  const keep=all.slice(0,10),rest=all.slice(10),gs=rest.length?[...keep,{name:"Other",books:rest.flatMap(g=>g.books),v:rest.reduce((t,g)=>t+g.v,0)}]:keep;
-  const tot=gs.reduce((t,g)=>t+g.v,0),muted=cssVar("--muted");
-  return new Chart(fillCanvas(el),{type:"doughnut",data:{labels:gs.map(g=>g.name),datasets:[{data:gs.map(g=>g.v),
-      backgroundColor:gs.map((g,i)=>g.name==="Other"?hexToRgba(muted,.45):dimColor(dim,g.name,ctx.palette[i%ctx.palette.length])),
-      borderColor:cssVar("--panel"),borderWidth:1.5,_books:gs.map(g=>g.books)}]},
-    options:{maintainAspectRatio:false,cutout:"55%",onClick:barBooksOnClick,onHover:barBooksHover,
-      plugins:{legend:{display:o.legend!=="hide",position:"right",labels:{boxWidth:10,boxHeight:10,font:{size:11},color:muted}},
-        tooltip:{callbacks:{label:c=>` ${c.label}: ${measureText(o.metric,c.parsed)} (${Math.round(c.parsed/tot*100)}%)`}}}}});
+  return (o.chart==="donut"?WIDGETS.genre.title(o):t)+only;
 }
 
 function renderRibbon(el,inst,ctx){
@@ -99,8 +85,7 @@ function renderCustom(el,inst,ctx){
   const as=opts=>({...inst,opts:{...opts,color:o.color}});
   switch(o.chart){
     case "table":return renderPivot(el,{...inst,opts:{by:o.by,sort:o.sort==="titles"?"books":o.sort||"books",top:o.top,cols:"books,words,pages,avg,share,first,last"}},ctx);
-    case "donut":return DIMS[o.outer]&&o.outer!==o.by?buildLayers(fillCanvas(el),ctx,{inner:o.by,outer:o.outer,metric:o.metric,legend:o.legend})
-      :renderDonut(el,as(o),ctx);
+    case "donut":return WIDGETS.genre.render(el,as({inner:o.inner,outer:o.outer,metric:o.metric}),ctx);
     case "mix":return renderMixYear(el,as({split:o.by,metric:o.metric,rows:o.rows,scale:"share",legend:o.legend}),ctx);
     case "stacked":return renderMixYear(el,as({split:o.by,metric:o.metric,rows:o.rows,scale:"total",legend:o.legend}),ctx);
     case "radar":return renderRadar(el,as({spokes:o.by==="genre"||o.by==="author"?"subgenre":o.by,metric:o.metric,year:"all",top:o.top==="all"?"12":o.top}),ctx);
@@ -116,8 +101,9 @@ function renderCustom(el,inst,ctx){
 WIDGETS.custom={name:"Custom tile",desc:"Build a tile from a chart type, a breakdown, a measure and the titles to include.",
   size:[2,3],scoped:true,catColors:true,builder:true,
   defOpts:{chart:"bars",by:"genre",tlColor:"genre",tlBy:"published",x:"genre|Fiction",y:"gender|Women",metric:"books",values:"year",
-    outer:"",rows:"read",sort:"books",top:"10",period:"all",cells:"4",...Object.fromEntries(RB_DEFAULT.map((k,i)=>["cell"+(i+1),k])),only:"",orient:"h",legend:"show",color:""},
+    inner:"genre",outer:"",rows:"read",sort:"books",top:"10",period:"all",cells:"4",...Object.fromEntries(RB_DEFAULT.map((k,i)=>["cell"+(i+1),k])),only:"",orient:"h",legend:"show",color:""},
   opts:CUSTOM_OPTS,title:customTitle,
   html:o=>["table","map","ribbon"].includes(o.chart),   // these draw without Chart.js
   render:renderCustom};
-QUICK.custom=["by","outer","tlColor","x","y","metric","period","only"];
+TILE_MERGED.custom=o=>["custom",o.chart==="donut"&&o.inner===undefined?{...o,inner:o.by||"genre",outer:o.outer||""}:o];
+QUICK.custom=["by","inner","outer","tlColor","x","y","metric","period","only"];
