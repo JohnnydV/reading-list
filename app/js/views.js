@@ -149,19 +149,21 @@ function mergeLookup(old,found){old=old||{};
   if(old.picked&&e.ok&&(e.senses||[]).some(x=>x.def===old.def)){e.def=old.def;e.pos=old.pos;e.picked=true;}
   return e;
 }
+// a look-up with something still to find: none yet, nothing found last time, or one by an older version (no senses or origin)
+const lookIncomplete=e=>!e||!e.ok||(e.v||0)<LOOK_V;
 async function fetchDefinition(word,retry){
   const k=word.toLowerCase(),old=DEFS[k];
-  if(old&&old.checked&&!(retry&&!old.ok))return old;
-  if(old&&old.ok&&!retry)return old;   // older entries get senses and roots when opened
+  if(old&&(old.checked||old.ok)&&!(retry&&lookIncomplete(old)))return old;   // without retry, older entries are completed when opened
   const r=await lookUpWord(word);
   if(!r.offline)DEFS[k]=mergeLookup(old,r);
   return DEFS[k];
 }
 // Fetch all missing definitions with light concurrency, then persist + re-render.
 let vocabFetching=false;
-// retry: also try again for words the dictionary didn't have last time (the Look Up Missing Definitions button).
+// retry (the Look Up Missing Definitions button): also try again for words the dictionary didn't have last time,
+// and redo look-ups made by an older version, so every word gets its senses and origin. Notes and a picked sense are kept.
 async function fetchMissingDefs(words,retry){
-  const need=[...new Set(words.map(w=>w.toLowerCase()))].filter(w=>{const e=DEFS[w];return !e||(e.ok===undefined&&!e.checked)||(retry&&!e.ok);});
+  const need=[...new Set(words.map(w=>w.toLowerCase()))].filter(w=>{const e=DEFS[w];return !e||(e.ok===undefined&&!e.checked)||(retry&&lookIncomplete(e));});
   if(!need.length || vocabFetching)return;
   if(navigator.onLine===false){DEFS_OFFLINE=true;if(retry)toast(NEEDS_NET);return;}
   vocabFetching=true;DEFS_OFFLINE=false;
@@ -170,6 +172,8 @@ async function fetchMissingDefs(words,retry){
   await Promise.all([worker(),worker(),worker()]);   // 3 at a time
   vocabFetching=false;
   if(DEFS_OFFLINE&&retry)toast(NEEDS_NET);
+  else if(retry){const left=need.filter(w=>!DEFS[w]||!DEFS[w].ok).length;
+    toast(left?`Looked up ${need.length} word${need.length!==1?"s":""} · ${left} not found in Wiktionary or the Free Dictionary API`:`Looked up ${need.length} word${need.length!==1?"s":""}`);}
   persist(); if(currentView==="vocab")renderVocab();
 }
 const posTag=p=>p?`<i class="vpos">${escapeHtml(p)}</i> `:"";
