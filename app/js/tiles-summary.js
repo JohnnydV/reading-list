@@ -148,7 +148,7 @@ function renderWorldMap(el,inst,ctx){
   const shade=v=>v>0?`color-mix(in srgb, ${base} ${Math.round(22+78*t(v))}%, ${empty})`:empty;
   const paths=Object.entries(W.c).map(([n,d])=>{const g=by.get(n);
     return `<path d="${d}" data-c="${escapeHtml(n)}" fill="${shade(g?g.v:0)}"${g?' class="has"':""}></path>`;}).join("");
-  const legend=max?`<span class="wmap-legt">${METRIC_NAME[o.metric||"books"]} Read</span><span>${o.metric==="words"?fmtK(1):1}</span><span class="wmap-ramp" style="background:linear-gradient(90deg,${shade(1)},${shade(max)})"></span><span>${o.metric==="words"?fmtK(max):fmt(max)}</span>`:"";
+  const legend=max?`<span class="wmap-legt">${METRIC_NAME[o.metric||"books"]} Read</span><span class="wmap-legrow"><span>${o.metric==="words"?fmtK(1):1}</span><span class="wmap-ramp" style="background:linear-gradient(90deg,${shade(1)},${shade(max)})"></span><span>${o.metric==="words"?fmtK(max):fmt(max)}</span></span>`:"";
   el.innerHTML=`<div class="wmap"><svg viewBox="0 0 ${W.w} ${W.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="World map of titles read by author country of birth">${paths}</svg>
     <div class="wmap-foot"><span class="wmap-leg">${legend}</span>${off.length?`<span class="wmap-off">Not on the map: ${off.map(g=>`<button type="button" class="plink" data-c="${escapeHtml(g.name)}">${escapeHtml(g.name)}</button> (${o.metric==="words"?fmtK(g.v):fmt(g.v)})`).join(", ")}</span>`:""}
     ${!groups.length?`<span class="wempty">No titles${scopeWord(ctx)} have a country of birth yet.</span>`:""}</div>
