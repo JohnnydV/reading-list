@@ -313,7 +313,7 @@ function titleCaseEl(el){   // the whole element is one title, across its inner 
   const all=nodes.map(n=>n.data).join(""),tc=titleCase(all);if(tc===all)return;
   let at=0;nodes.forEach(n=>{const p=tc.slice(at,at+n.data.length);at+=n.data.length;if(p!==n.data)n.data=p;});}
 // Tile headings, table headers and every action button (.btn) read in Title Case, wherever they're made.
-function titleCaseHeads(){document.querySelectorAll(".whead h3, th, .btn, .tab-act, .tab-add, .pnote-add").forEach(titleCaseEl);}
+function titleCaseHeads(){document.querySelectorAll(".whead h3:not([data-custom]), th, .btn, .tab-act, .tab-add, .pnote-add").forEach(titleCaseEl);}
 let tcQueued=false;
 new MutationObserver(()=>{if(tcQueued)return;tcQueued=true;requestAnimationFrame(()=>{tcQueued=false;titleCaseHeads();});})
   .observe(document.body,{childList:true,subtree:true});   // text edits made here are characterData, so this never loops

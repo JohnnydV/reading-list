@@ -97,6 +97,12 @@ const YT_COLS=[
   {k:"median",label:"Median pages",f:bs=>bs.length?fmt(median(bs.map(b=>b.pages||0))):"—"},
   {k:"hl",label:"Highlights",f:bs=>{const ks=new Set(bs.map(b=>normTitle(b.title||"")));return HL.filter(h=>ks.has(h.key||normTitle(h.title||""))).length;}},
 ];
+// Highlight tiles: keep only highlights from titles with one genre, subgenre, author gender, region… (set under ⚙, not in the tile)
+const HL_ONLY_OPT={k:"only",label:"Titles",choices:()=>[["","All titles"],...shareChoices()]};
+function hlOnly(o,hls){if(!o||!o.only)return hls;const pk=sharePick(o.only),hit=new Map();
+  return hls.filter(h=>{const k=h.key||normTitle(h.title||"");if(!hit.has(k)){const b=bookForHighlightKey(k);hit.set(k,!!b&&pk.dim.vals(b).includes(pk.v));}return hit.get(k);});}
+// a tile's own title when one was typed under ⚙, else the automatic one
+function tileTitleHtml(inst,opts){const def=WIDGETS[inst.type];return inst.title?escapeHtml(inst.title):def.title(opts||inst.opts);}
 const PER_YEAR_COLOR={books:"blue",pages:"teal",words:"mauve"};
 const WIDGETS={
   stats:{name:"Stat ribbon",desc:"Show headline numbers for a chosen period.",
@@ -135,12 +141,12 @@ const WIDGETS={
   hlBooks:{name:"Highlight count bars",desc:"Rank titles by how many highlights they have.",
     size:[2,3],defOpts:{top:"10",count:"all",color:""},scoped:true,
     opts:[{k:"top",label:"Show",choices:[["10","Top 10"],["20","Top 20"],["all","All books"]]},
-          {k:"count",label:"Count",choices:[["all","All highlights"],["fav","Favorites only"]]},COLOR_OPT],
+          {k:"count",label:"Count",choices:[["all","All highlights"],["fav","Favorites only"]]},HL_ONLY_OPT,COLOR_OPT],
     title:o=>`${o.count==="fav"?"Favorites":"Highlights"} per book`,
     render:renderHlBooks},
   randomHl:{name:"Daily highlight",desc:"Surface a random highlight, new each day.",
     size:[2,2],defOpts:{from:"all"},html:true,scoped:true,
-    opts:[{k:"from",label:"From",choices:[["all","All highlights"],["fav","Favorites only"]]}],
+    opts:[{k:"from",label:"From",choices:[["all","All highlights"],["fav","Favorites only"]]},HL_ONLY_OPT],
     title:o=>o.from==="fav"?"A favorite passage":"Daily highlight",
     render:renderRandomHl},
   // yearTable: the Summary table, defined with the category tiles (tiles-summary.js), whose options it uses
@@ -202,7 +208,7 @@ function mergedTile(x){const m=x&&TILE_MERGED[x.type];if(!m)return x;const [type
   const y={...x,type,opts};if(Array.isArray(y.quick))y.quick=y.quick.filter(k=>WIDGETS[type].opts.some(f=>f.k===k));return y;}
 function normTiles(ws){return (Array.isArray(ws)?ws:[]).map(mergedTile).filter(x=>x&&(x.type==null||WIDGETS[x.type])).map(x=>x.type==="yearTable"?{...x,opts:ytGenderCols(x.opts)}:x).map(x=>({id:x.id||wid(),type:x.type||null,
     w:Math.max(1,Math.min(4,Math.round(+x.w)||2)),h:Math.max(TILE_MIN_H,Math.min(TILE_MAX_H,Math.round(+x.h)||3)),
-    opts:{...defOpts(x.type),...(x.opts||{})},...(Array.isArray(x.quick)?{quick:x.quick.filter(k=>typeof k==="string")}:{})}));}   // quick: the tile's "Show in tile" picks
+    opts:{...defOpts(x.type),...(x.opts||{})},...(typeof x.title==="string"&&x.title.trim()?{title:x.title.trim().slice(0,80)}:{}),...(Array.isArray(x.quick)?{quick:x.quick.filter(k=>typeof k==="string")}:{})}));}   // quick: the tile's "Show in tile" picks
 function dashRoot(){
   if(DASH&&DASH===DASH_CHECKED)return DASH;
   if(!DASH&&BOARD==="model")DASH=defaultModelBoard();
@@ -287,7 +293,7 @@ function redrawTile(inst){
   const card=document.querySelector(`#dashCharts [data-wid="${inst.id}"]`);if(!card)return;
   if(charts[inst.id]&&charts[inst.id].destroy)charts[inst.id].destroy();delete charts[inst.id];
   const v=viewInst(inst),def=WIDGETS[inst.type];
-  card.querySelector(".whead h3").innerHTML=def.title(v.opts);
+  const h3=card.querySelector(".whead h3");h3.innerHTML=tileTitleHtml(inst,v.opts);h3.toggleAttribute("data-custom",!!inst.title);
   const q=card.querySelector(".wquick"),t=document.createElement("div");t.innerHTML=quickHtml(inst);
   if(q&&t.firstChild)q.replaceWith(t.firstChild);else if(q)q.remove();
   fitQuick(card);
@@ -308,7 +314,7 @@ function tileHtml(inst){
     `<button data-wact="remove" title="Remove tile" aria-label="Remove tile">✕</button></div>`;
   const ov=dashOverview(), sel=DASH_EDIT&&DASH_SEL===inst.id;
   return `<div class="card wcard${def?"":" wtile-empty"}${def&&!tileFeatureOn(inst.type)?" feat-hidden":""}${inst.w===1?" w1":""}${sel?" wsel":""}" data-wid="${inst.id}" data-type="${inst.type||""}"${DASH_EDIT?' tabindex="0"':""} style="grid-column:span ${inst.w};grid-row:span ${inst.h}">
-    <div class="whead"><h3>${ov?escapeHtml(tileLabel(inst))+(inst.h===1?` <span class="wov-size">· ${inst.w} × 1</span>`:""):def?def.title(viewInst(inst).opts):"Empty tile"}</h3>${quickHtml(inst)}${tools}</div>
+    <div class="whead"><h3${inst.title?" data-custom":""}>${ov?escapeHtml(tileLabel(inst))+(inst.h===1?` <span class="wov-size">· ${inst.w} × 1</span>`:""):def?tileTitleHtml(inst,viewInst(inst).opts):"Empty tile"}</h3>${quickHtml(inst)}${tools}</div>
     <div class="wbody">${ov?(inst.h===1?"":`<span class="wov-size">${inst.w} × ${inst.h}</span>`):def?"":`<button class="btn" data-wact="edit">Choose What to Show</button>`}</div>
     ${DASH_EDIT?'<div class="wgrip" title="Drag to resize"></div>':""}</div>`;
 }
@@ -495,7 +501,7 @@ function dayStamp(){const d=new Date(),p=n=>String(n).padStart(2,"0");return `${
 function dailyHl(){try{return JSON.parse(localStorage.getItem("rlDailyHl"))||{};}catch(e){return {};}}
 function setDailyHl(id,hid){try{const m=dailyHl();m[id]={d:dayStamp(),id:hid};localStorage.setItem("rlDailyHl",JSON.stringify(m));}catch(e){}}
 function renderRandomHl(el,inst,ctx){
-  const o=inst.opts,pool=hlInScope(ctx,hlPool(o)),scoped=!!scopeWord(ctx),pk=inst.id+(scoped?":"+ctx.scope:"");
+  const o=inst.opts,pool=hlOnly(o,hlInScope(ctx,hlPool(o))),scoped=!!scopeWord(ctx)||!!o.only,pk=inst.id+(scoped?":"+ctx.scope+":"+(o.only||""):"");
   if(!pool.length){el.innerHTML=`<div class="wempty">No ${o.from==="fav"?"favorite ":""}highlights${scoped?scopeWord(ctx):" yet"}.</div>`;return null;}
   // A new passage on the first launch each day (local date); it stays for the rest of the day.
   const today=dayStamp(), saved=dailyHl()[inst.id];
@@ -864,7 +870,7 @@ function renderYearVsAvg(el,inst,ctx){
 /* --- tile: highlights per book (scrolls inside its tile when the list is longer than the tile) --- */
 function renderHlBooks(el,inst,ctx){
   const o=inst.opts, g={};
-  hlInScope(ctx,HL).forEach(h=>{if(o.count==="fav"&&!h.fav)return;const k=h.key||normTitle(h.title);
+  hlOnly(o,hlInScope(ctx,HL)).forEach(h=>{if(o.count==="fav"&&!h.fav)return;const k=h.key||normTitle(h.title);
     (g[k]=g[k]||{title:h.title||k,items:[]}).items.push(h);});
   let rows=Object.values(g).sort((a,b)=>b.items.length-a.items.length||a.title.localeCompare(b.title));
   if(o.top!=="all")rows=rows.slice(0,+o.top);

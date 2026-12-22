@@ -134,8 +134,11 @@ function wpClear(){wpCharts.forEach(c=>{try{c.destroy();}catch(e){}});wpCharts=[
 function closeWidgetPicker(){const recolor=wpState&&wpState.catChanged;wpClear();wpState=null;document.getElementById("widgetOverlay").classList.remove("open");
   if(recolor){if(typeof render==="function")render();if(isBoardView())renderDashboard();}}
 // "+ Add tiles" (while editing the layout): your current tiles (each with its own ✕), then a gallery with live previews to add more.
+function autoTitleText(t){const def=t.type&&WIDGETS[t.type];if(!def)return "";const x=document.createElement("div");x.innerHTML=def.title(t.opts);
+  x.querySelectorAll(".cardsub").forEach(n=>n.remove());return x.textContent.trim();}
 function tileLabel(t){const def=t.type&&WIDGETS[t.type];
   if(!def)return "Empty tile";
+  if(t.title)return t.title;
   const d=document.createElement("div");d.innerHTML=def.title(t.opts);d.querySelectorAll(".cardsub").forEach(x=>x.remove());
   return d.textContent.trim()||def.name;}
 function wpOnDash(type){return getDash().widgets.filter(x=>(x.type||"")===type).length;}
@@ -261,6 +264,7 @@ function wpForm(){
       `<div class="whead"><h3 id="wpPrevTitle"></h3></div><div class="wbody" id="wpPrev"></div></div></div></div>`+
     `<p class="wp-desc wp-about">${def?def.desc:"An empty tile keeps its place and size until its contents are chosen."}</p>`+
     `<div class="wp-sec">Content</div><div class="wp-form">`+
+    (def?`<div class="field wp-titlefield"><label>Custom title</label><input type="text" data-tiletitle maxlength="80" value="${escapeHtml(d.title||"")}" placeholder="${escapeHtml(autoTitleText(d))}"></div>`:"")+
     `<div class="field"><label>Shows</label><select data-k="type"><option value=""${d.type?"":" selected"}>Nothing yet (empty tile)</option>`+
       Object.keys(WIDGET_GROUPS).sort((a,b)=>(b===BOARD_INFO[BOARD].group)-(a===BOARD_INFO[BOARD].group)).map(g=>
         `<optgroup label="${WIDGET_GROUPS[g]}">`+Object.entries(WIDGETS).filter(([,x])=>(x.group||"reading")===g).map(([k,x])=>
@@ -290,7 +294,7 @@ function wpPreview(){
   const gw=(host&&host.clientWidth)||960,cs=host?getComputedStyle(host):null,gap=cs?parseFloat(cs.columnGap)||TILE_GAP:TILE_GAP;
   const w=phone?gw:((gw-3*gap)/4)*d.w+(d.w-1)*gap, h=d.h*TILE_ROW+(d.h-1)*TILE_GAP;
   card.style.width=w+"px";card.style.height=h+"px";card.classList.toggle("w1",d.w===1);card.dataset.type=d.type||"";
-  document.getElementById("wpPrevTitle").innerHTML=def?def.title(d.opts):"Empty tile";
+  const pt=document.getElementById("wpPrevTitle");pt.innerHTML=def?tileTitleHtml(d,d.opts):"Empty tile";pt.toggleAttribute("data-custom",!!d.title);
   el.innerHTML=def?"":`<div class="wempty">Choose what this tile shows below.</div>`;
   if(def){const c=drawWidget(el,d,dashCtx());if(c)wpCharts.push(c);}
   if(phone&&d.type==="stats"){card.style.height="auto";el.firstElementChild&&(el.firstElementChild.style.height="auto");}
@@ -319,6 +323,9 @@ function wpPreview(){
   });
   body.addEventListener("input",e=>{
     if(!wpState)return;
+    const tt=e.target.closest("input[data-tiletitle]");
+    if(tt){const v=tt.value.trim();if(v)wpState.draft.title=v;else delete wpState.draft.title;
+      const pt=document.getElementById("wpPrevTitle");pt.innerHTML=tileTitleHtml(wpState.draft,wpState.draft.opts);pt.toggleAttribute("data-custom",!!v);return;}
     const cc=e.target.closest(".wp-swatches .custom input");
     if(cc){const box=cc.closest(".wp-swatches"),k=box.dataset.color;wpState.draft.opts[k]=cc.value;
       box.querySelectorAll(".wp-sw").forEach(b=>b.classList.toggle("on",b.classList.contains("custom")));

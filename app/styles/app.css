@@ -796,3 +796,5 @@ td,.ytable td{font-size:14px;font-weight:300}
 .gtable.pivot td.pcell:hover{background:var(--surface1)}
 .gtable .ptot{font-weight:700;border-left:2px solid var(--surface1)}
 .gtable td:first-child,.gtable th:first-child{position:sticky;left:0;background:var(--panel);z-index:1}
+/* Custom title: spans the editor's form row */
+.wp-titlefield{grid-column:1/-1} .wp-titlefield input{width:100%}
