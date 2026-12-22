@@ -182,7 +182,7 @@ function setStatus(mode,detail){
     document.getElementById("connectBtn").style.display="none";return;}
   if(mode==="live"){dot.classList.add("live");txt.textContent="Saving locally // "+((fileHandle&&fileHandle.name)||"library.json");help.style.display="none";
     document.getElementById("connectBtn").style.display="none";}
-  else if(mode==="local"){
+  else if(mode==="local"){dot.classList.add("local");   // amber: changes stay in this browser
     // Once a real library is loaded (e.g. Imported on iPad), show WHEN it was last updated
     // instead of "Local copy"/"Starter library" — clearer that your data is in.
     txt.textContent="Saving in this browser"+(DATA_UPDATED?" // updated "+fmtUpdated(DATA_UPDATED):"");
