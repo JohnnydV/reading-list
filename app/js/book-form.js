@@ -117,8 +117,21 @@ function renderHlList(book){
       <div class="hl-meta">${meta(h)}${favBtn(h)}<button class="hl-del" data-id="${h.id}" title="Delete">×</button></div></div>`).join("")
     :`<div class="muted" style="font-size:12.5px">No highlights yet. Import them from a Kindle, or add them with Add.</div>`;
 }
+// Pop-out panes stay wholly inside the app window: dragging, resizing, opening and window resizes all keep them in.
+const PANE_EDGE=8, PANES=[];
+function fitPane(panel){
+  if(!panel||getComputedStyle(panel).display==="none")return;
+  const W=window.innerWidth,H=window.innerHeight,r=panel.getBoundingClientRect();
+  const w=Math.min(r.width,W-2*PANE_EDGE),h=Math.min(r.height,H-2*PANE_EDGE);
+  if(w<r.width)panel.style.width=w+"px"; if(h<r.height)panel.style.height=h+"px";
+  panel.style.position="fixed";panel.style.margin="0";panel.style.transform="none";
+  panel.style.left=Math.min(W-w-PANE_EDGE,Math.max(PANE_EDGE,r.left))+"px";
+  panel.style.top=Math.min(H-h-PANE_EDGE,Math.max(PANE_EDGE,r.top))+"px";
+}
+window.addEventListener("resize",()=>PANES.forEach(fitPane));
 // drag a panel by a handle (move freely within the window)
 function makeDraggable(panel,handle){
+  if(!PANES.includes(panel))PANES.push(panel);
   let drag=false,sx,sy,ox,oy;
   handle.addEventListener("mousedown",e=>{
     if(e.target.closest("button,input,select,textarea,a"))return;
@@ -129,10 +142,10 @@ function makeDraggable(panel,handle){
     document.body.style.userSelect="none";e.preventDefault();
   });
   window.addEventListener("mousemove",e=>{if(!drag)return;
-    // clamp so the panel always keeps part of itself on-screen (can't be lost off an edge)
-    const maxX=window.innerWidth-60, maxY=window.innerHeight-40;
-    panel.style.left=Math.min(maxX,Math.max(0,ox+e.clientX-sx))+"px";
-    panel.style.top =Math.min(maxY,Math.max(0,oy+e.clientY-sy))+"px";});
+    // the whole panel stays inside the window
+    const maxX=Math.max(PANE_EDGE,window.innerWidth-panel.offsetWidth-PANE_EDGE), maxY=Math.max(PANE_EDGE,window.innerHeight-panel.offsetHeight-PANE_EDGE);
+    panel.style.left=Math.min(maxX,Math.max(PANE_EDGE,ox+e.clientX-sx))+"px";
+    panel.style.top =Math.min(maxY,Math.max(PANE_EDGE,oy+e.clientY-sy))+"px";});
   window.addEventListener("mouseup",()=>{if(drag){drag=false;document.body.style.userSelect="";}});
 }
 // Custom corner-grip resize (CSS `resize` doesn't expose a grabbable handle inside a flex panel / WKWebView)
@@ -145,8 +158,9 @@ function makeResizable(panel,grip){
     document.body.style.userSelect="none";e.preventDefault();e.stopPropagation();
   });
   window.addEventListener("mousemove",e=>{if(!res)return;
-    panel.style.width=Math.max(300,sw+(e.clientX-sx))+"px";
-    panel.style.height=Math.max(220,sh+(e.clientY-sy))+"px";});
+    const r=panel.getBoundingClientRect();   // can't grow past the window's right or bottom edge
+    panel.style.width=Math.max(300,Math.min(sw+(e.clientX-sx),window.innerWidth-r.left-PANE_EDGE))+"px";
+    panel.style.height=Math.max(220,Math.min(sh+(e.clientY-sy),window.innerHeight-r.top-PANE_EDGE))+"px";});
   window.addEventListener("mouseup",()=>{if(res){res=false;document.body.style.userSelect="";}});
 }
 // Build the highlight list HTML for a book (shared by the float window and the native pop-out)
@@ -185,7 +199,7 @@ function openHighlightsFloat(book){
   document.getElementById("hlWinBody").innerHTML=hlItemsHtml(items);
   const w=document.getElementById("hlWindow");
   w.style.left="50%";w.style.top="90px";w.style.transform="translateX(-50%)";w.style.width="480px";w.style.height="540px";w.style.position="fixed";w.style.margin="0";
-  w.style.display="flex";
+  w.style.display="flex";fitPane(w);
 }
 // Pop-out mode: a Tauri window opened with #hl=<id> shows ONLY that book's highlights, filling the window.
 function popoutBookId(){const m=(location.hash||"").match(/^#hl=(.+)$/);return m?decodeURIComponent(m[1]):null;}
