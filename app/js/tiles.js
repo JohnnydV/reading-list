@@ -155,8 +155,8 @@ const WIDGETS={
     title:o=>`Word count prediction: ${o.source==="training"?"Project Gutenberg sample":escapeHtml(LIB_NAME||"My Library")}`,render:renderModelFit},
   // (key kept from the old "Estimate accuracy" scatter, so saved layouts pick up this chart)
   modelCalib:{group:"model",name:"Estimate error box plots",desc:"Compare word-count estimates with true counts, as box plots by group.",
-    size:[4,3],defOpts:{source:"training",groupBy:"topic"},opts:[REG_SRC,{k:"groupBy",label:"Group by",choices:o=>errGroups(o).map(g=>[g.k,g.label])}],html:true,
-    title:o=>`Estimate error by ${(errGroups(o).find(g=>g.k===(o&&o.groupBy))||errGroups(o)[0]).label.toLowerCase()}`,render:renderModelErr},
+    size:[4,3],defOpts:{groupBy:"topic"},opts:[{k:"groupBy",label:"Group by",choices:()=>errGroups().map(g=>[g.k,g.label])}],html:true,
+    title:o=>`Estimate error by ${(errGroups().find(g=>g.k===(o&&o.groupBy))||errGroups()[0]).label.toLowerCase()}`,render:renderModelErr},
   modelShare:{name:"Mix comparison bars",desc:"Compare the library’s genre, gender or region mix with the Project Gutenberg sample.",
     size:[2,2],defOpts:{compare:"genre",legend:"show"},opts:[{k:"compare",label:"Compare",choices:[["genre","Genre"],["gender","Author gender"],["region","Region"]]},LEGEND_OPT],catColors:true,
     title:o=>`${SHARE_NAME[o.compare]||"Genre mix"}: ${escapeHtml(LIB_NAME||"My Library")} vs Project Gutenberg sample`,render:renderModelShare},
@@ -199,6 +199,7 @@ const TILE_MERGED={
   wordsYear:o=>["booksYear",{...o,metric:"words"}],
   groupTrend:o=>["mixYear",{...o,scale:"lines"}],
   hlBooks:o=>["topGroups",{by:"title",metric:o.count==="fav"?"fav":"hl",top:o.top||"10",only:o.only||"",color:o.color||""}],
+  modelCalib:o=>{const {source,...r}=o;return ["modelCalib",ERR_GROUPS.some(g=>g.k===r.groupBy)?r:{...r,groupBy:"topic"}];},
   groupTable:o=>["yearTable",{by:o.by||"author",top:o.top||"20",sort:!o.sort||o.sort==="titles"?"books":o.sort,cols:"books,words,pages,avg,share,first,last"}]};
 function mergedTile(x){const m=x&&TILE_MERGED[x.type];if(!m)return x;const [type,opts]=m(x.opts||{});
   const y={...x,type,opts};if(Array.isArray(y.quick))y.quick=y.quick.filter(k=>WIDGETS[type].opts.some(f=>f.k===k));return y;}
@@ -241,7 +242,7 @@ function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p
    settings on restart, in Edit Layout, or when the tile is saved under ⚙) --- */
 const TILE_VIEW={};
 const QUICK={stats:["period"],genre:["inner","outer"],booksYear:["metric","by"],waffle:["metric","colorBy"],worldMap:["metric","only","zoom"],yearVsAvg:["metric"],
-  yearTable:["by","colsBy","value"],modelFit:["source","colorBy"],modelCalib:["source","groupBy"],modelStats:["source"],modelShare:["compare"],
+  yearTable:["by","colsBy","value"],modelFit:["source","colorBy"],modelCalib:["groupBy"],modelStats:["source"],modelShare:["compare"],
   topGroups:["by","metric"],sharePlane:["x","y"],radar:["spokes","metric","year"],mixYear:["split","metric","scale","values"],timeline:["colorBy","by"]};
 // the options shown as dropdowns in a tile's header: the tile's own pick (⚙ → "Show Dropdown"), else the defaults above
 // every option picked to show in the tile, including ones the current chart type doesn't use
@@ -669,18 +670,11 @@ function boxStats(v){const s=v.slice().sort((a,b)=>a-b),q1=quantile(s,.25),med=q
   const lo=s.find(x=>x>=q1-1.5*iqr),hi=[...s].reverse().find(x=>x<=q3+1.5*iqr);
   return {n:s.length,q1,med,q3,lo,hi,out:s.filter(x=>x<lo||x>hi),w20:Math.round(s.filter(x=>Math.abs(x)<=20).length/s.length*100)};}
 // Estimate error groups for each data source; a library model is page count only, fit on its own titles
-const ERR_GROUPS_LIB=[{k:"genre",label:"Genre",f:r=>r.genre},{k:"subgenre",label:"Subgenre",f:r=>r.topic},
-  {k:"region",label:"Author region",f:r=>r.r},{k:"gender",label:"Author gender",f:r=>r.gn},
-  {k:"decade",label:"Decade published",f:r=>r.pub!=null?pubLabel(Math.floor(r.pub/10)*10,true):null}];
-const errGroups=o=>o&&o.source==="mine"?ERR_GROUPS_LIB:ERR_GROUPS;
+// Estimate error needs true word counts, which only the Project Gutenberg sample has: the library's are estimates too.
+const errGroups=()=>ERR_GROUPS;
 function renderModelErr(el,inst){
-  const o=inst.opts,lib=o.source==="mine",G=errGroups(o),g=G.find(x=>x.k===o.groupBy)||G[0];
-  let pts;
-  if(lib){const rows=regRows("mine");
-    if(rows.length<20){el.innerHTML=`<div class="wempty">Only ${rows.length} titles have both a page count and a recorded word count; this needs at least 20.</div>`;return null;}
-    const m=ols(rows.map(r=>[1,Math.log(r.p)]),rows.map(r=>Math.log(r.w)));
-    pts=rows.map(r=>({e:(Math.exp(m.b[0]+m.b[1]*Math.log(r.p))/r.w-1)*100,grp:g.f(r)}));}
-  else pts=TRAIN_DATA.filter(t=>t.p&&t.w).map(t=>({e:(WORD_MODEL.est(t.p)/t.w-1)*100,grp:g.f(t)}));
+  const o=inst.opts,G=errGroups(),g=G.find(x=>x.k===o.groupBy)||G[0];
+  const pts=TRAIN_DATA.filter(t=>t.p&&t.w).map(t=>({e:(WORD_MODEL.est(t.p)/t.w-1)*100,grp:g.f(t)}));
   if(!pts.length){el.innerHTML=`<div class="wempty">No Project Gutenberg historical sample loaded.</div>`;return null;}
   const by=new Map();pts.forEach(p=>{if(p.grp){if(!by.has(p.grp))by.set(p.grp,[]);by.get(p.grp).push(p.e);}});
   const small=[...by].filter(([,v])=>v.length<5).map(([k])=>k);   // too few books for a box
