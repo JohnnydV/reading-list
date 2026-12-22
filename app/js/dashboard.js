@@ -89,14 +89,14 @@ function yearGroups(ctx){
   return {labels:ys,groups:ys.map(y=>ctx.all.filter(b=>b.year===y))};
 }
 // Books, pages or words per year (or per publication year/decade): one bar per year
-function buildPerYear(id,ctx,metric,color){
+function buildPerYear(id,ctx,metric,color,horiz){
   const {labels:ys,groups}=yearGroups(ctx),val=metricVal({metric}),short=metric!=="books";
   const data=groups.map(g=>g.reduce((s,b)=>s+val(b),0));
   return new Chart(id,{type:"bar",data:{labels:ys,datasets:[{data,backgroundColor:color,borderRadius:5,_books:groups}]},
-    options:{maintainAspectRatio:false,layout:{padding:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
+    options:{indexAxis:horiz?"y":"x",maintainAspectRatio:false,layout:{padding:horiz?{right:46}:{top:18}},onClick:barBooksOnClick,onHover:barBooksHover,
       plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink"),...(short?{fmt:fmtK}:{})},
-        tooltip:{callbacks:{label:c=>" "+measureText(metric,c.parsed.y)}}},
-      scales:{x:ctx.axis,y:ctx.valAxis}},
+        tooltip:{callbacks:{label:c=>" "+measureText(metric,horiz?c.parsed.x:c.parsed.y)}}},
+      scales:horiz?{x:ctx.valAxis,y:ctx.axis}:{x:ctx.axis,y:ctx.valAxis}},
     plugins:[barLabels,barRowClicks]});
 }
 // Draws labels for inner genres (all) and the N largest subgenres (outer), with a halo for legibility.

@@ -12,7 +12,7 @@ const CT=[
   ["plane","Two-share plane","Relationship"],
   ["ribbon","Ribbon of numbers","Numbers"]];
 const CT_USES={   // which options each chart type uses
-  bars:["by","metric","top","color"],table:["by","sort","top"],donut:["by","metric","legend"],
+  bars:["by","metric","top","orient","color"],table:["by","sort","top"],donut:["by","metric","legend"],
   mix:["by","metric","rows","legend"],radar:["by","metric","top","color"],
   lines:["by","metric","rows","values","top","legend"],stacked:["by","metric","rows","legend"],timeline:["tlColor","tlBy","legend"],
   map:["metric","color"],plane:["x","y","metric","rows","color"],
@@ -51,6 +51,7 @@ const CUSTOM_OPTS=[
   {k:"cells",label:"Cells",choices:[2,3,4,5,6,7,8].map(n=>[String(n),String(n)]),when:o=>uses(o,"cells")},
   ...[1,2,3,4,5,6,7,8].map(i=>({k:"cell"+i,label:"Cell "+i,choices:RB_FIELDS.map(f=>[f.k,f.label]),when:o=>uses(o,"cells")&&i<=(+o.cells||4)})),
   {k:"only",label:"Titles",choices:()=>[["","All titles"],...shareChoices()]},
+  {...ORIENT_OPT,when:o=>uses(o,"orient")},
   {...LEGEND_OPT,when:o=>uses(o,"legend")},
   {...COLOR_OPT,when:o=>uses(o,"color")}];
 
@@ -105,14 +106,14 @@ function renderCustom(el,inst,ctx){
     case "map":return renderWorldMap(el,as({metric:o.metric,only:""}),ctx);
     case "plane":return renderSharePlane(el,as({x:o.x,y:o.y,metric:o.metric,rows:o.rows}),ctx);
     case "ribbon":return renderRibbon(el,inst,ctx);
-    default:return renderTopGroups(el,as({by:o.by,metric:o.metric,top:o.top==="all"?"20":o.top}),ctx);
+    default:return renderTopGroups(el,as({by:o.by,metric:o.metric,top:o.top==="all"?"20":o.top,orient:o.orient}),ctx);
   }
 }
 
 WIDGETS.custom={name:"Custom tile",desc:"Build a tile from a chart type, a breakdown, a measure and the titles to include.",
   size:[2,3],scoped:true,catColors:true,builder:true,
   defOpts:{chart:"bars",by:"genre",tlColor:"genre",tlBy:"published",x:"genre|Fiction",y:"gender|Women",metric:"books",values:"year",
-    rows:"read",sort:"books",top:"10",period:"all",cells:"4",...Object.fromEntries(RB_DEFAULT.map((k,i)=>["cell"+(i+1),k])),only:"",legend:"show",color:""},
+    rows:"read",sort:"books",top:"10",period:"all",cells:"4",...Object.fromEntries(RB_DEFAULT.map((k,i)=>["cell"+(i+1),k])),only:"",orient:"h",legend:"show",color:""},
   opts:CUSTOM_OPTS,title:customTitle,
   html:o=>["table","map","ribbon"].includes(o.chart),   // these draw without Chart.js
   render:renderCustom};

@@ -270,7 +270,7 @@ function wpForm(){
     (def?`<div class="field wp-titlefield"><label>Custom title</label><input type="text" data-tiletitle maxlength="80" value="${escapeHtml(d.title||"")}" placeholder="${escapeHtml(autoTitleText(d))}"></div>`:"")+
     opts.filter(f=>f.choices).map(f=>{const ch=typeof f.choices==="function"?f.choices(d.opts):f.choices;
       return sel("o."+f.k,f.label,ch,ch.some(c=>c[0]===d.opts[f.k])?d.opts[f.k]:ch[0][0]).replace(/<\/div>$/,
-        `<label class="wp-qshow" title="Show this as a dropdown in the tile, for quick changes that aren’t saved"><input type="checkbox" data-qshow="${f.k}"${quickKeys(d).includes(f.k)?" checked":""}> Show in tile</label></div>`);}).join("")+
+        `<label class="wp-qshow" title="Show this as a dropdown in the tile, for quick changes that aren’t saved"><input type="checkbox" data-qshow="${f.k}"${quickKeys(d).includes(f.k)?" checked":""}> Show Dropdown</label></div>`);}).join("")+
     (!wpState.isNew&&dashRoot().pages.length>1?sel("page","Tab",dashRoot().pages.map(p=>[p.id,p.name]),wpState.page||getDash().id):"")+`</div>`+
     opts.filter(f=>f.multi).map(f=>`<div class="field wp-multi"><label>${f.label} <span class="wp-note">check to show · drag ⋮⋮ or use ↑ ↓ to reorder</span></label>${wpMultiHtml(f)}</div>`).join("")+
     opts.filter(f=>f.color).map(f=>`<div class="field wp-multi"><label>${f.label}</label>${wpColorHtml(f)}</div>`).join("")+

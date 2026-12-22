@@ -56,7 +56,7 @@ function multiNote(dim){return dim===DIMS.author?"Titles with more than one auth
 /* --- tile: Count bars — a bar for each title, author, subgenre, country…, counting titles, pages, words or highlights,
    optionally split into segments by another field; the total is labeled at the end of each bar --- */
 const TITLE_DIM={short:"Title",label:"Title",plural:"titles",vals:b=>b.title?[b.title]:[]};
-const COUNT_METRICS=[["books","Titles"],["pages","Pages"],["words","Words (estimated)"],["hl","Highlights"],["fav","Favorite highlights"]];
+const COUNT_METRICS=[["books","Titles"],["pages","Pages"],["words","Word count"],["hl","Highlights"],["fav","Favorite highlights"]];
 const barDim=k=>k==="title"?TITLE_DIM:DIMS[k]||DIMS.author;
 // highlights for each title in the library (a highlight whose title matches no book is left out)
 function hlByBook(fav){const byKey=new Map(),out=new Map();
@@ -74,7 +74,9 @@ function renderTopGroups(el,inst,ctx){
   if(o.top!=="all")rows=rows.slice(0,+o.top||10);
   const what=isHl?(o.metric==="fav"?"favorite highlights":"highlights"):"titles";
   if(!rows.length){el.innerHTML=`<div class="wempty">No ${what}${scopeWord(ctx)} to count yet.</div>`;return null;}
-  el.innerHTML=`<div class="wscroll"><div class="wlist" style="height:max(100%,${rows.length*28+(o.split?60:24)}px)"><canvas></canvas></div></div>`;
+  const vert=o.orient==="v";   // vertical bars widen the plot (scrolling sideways) instead of growing taller
+  el.innerHTML=vert?`<div class="wscroll wscroll-x"><div class="wlist" style="height:100%;width:max(100%,${rows.length*44+60}px)"><canvas></canvas></div></div>`
+    :`<div class="wscroll"><div class="wlist" style="height:max(100%,${rows.length*28+(o.split?60:24)}px)"><canvas></canvas></div></div>`;
   const fill=tileColor(o)||ctx.C[isHl?"teal":"blue"],muted=cssVar("--muted"),num=v=>o.metric==="words"?fmtK(v):fmt(v);
   const sub=o.split&&o.split!==o.by&&DIMS[o.split];
   let datasets;
@@ -90,21 +92,23 @@ function renderTopGroups(el,inst,ctx){
   } else datasets=[{data:rows.map(r=>r.v),backgroundColor:rows.map(r=>tileColor(o)||(dim.cat||dim.color?dimColor(dim,r.name,fill):fill)),
       borderRadius:4,maxBarThickness:18,_books:rows.map(r=>r.books),_labels:rows.map(r=>r.name)}];
   const totals={id:"barTotals",afterDatasetsDraw(chart){const g=chart.ctx;g.save();g.font=`600 11px ${LABEL_FONT}`;g.fillStyle=cssVar("--ink");
-    g.textAlign="left";g.textBaseline="middle";
+    g.textAlign=vert?"center":"left";g.textBaseline=vert?"bottom":"middle";
     rows.forEach((r,i)=>{let x=null,y=null;chart.data.datasets.forEach((d,di)=>{const m=chart.getDatasetMeta(di);if(m.hidden||!m.data[i]||!d.data[i])return;
-      const bar=m.data[i];x=Math.max(x??-1e9,bar.x);y=bar.y;});
+      const bar=m.data[i];if(vert){y=Math.min(y??1e9,bar.y);x=bar.x;}else{x=Math.max(x??-1e9,bar.x);y=bar.y;}});
       const t=chart.data.datasets.reduce((s,d,di)=>s+(chart.getDatasetMeta(di).hidden?0:d.data[i]||0),0);
-      if(x!=null&&t)g.fillText(num(t),x+6,y);});g.restore();}};
+      if(x!=null&&t)g.fillText(num(t),vert?x:x+6,vert?y-4:y);});g.restore();}};
+  const val=c=>vert?c.parsed.y:c.parsed.x;
   // highlights open as a list of passages; other counts open the titles
   const click=isHl?(e,els,chart)=>{const t=barBooksTarget(e,els,chart);if(!t)return;const ds=chart.data.datasets[t.datasetIndex];
       const items=(ds._books[t.index]||[]).flatMap(b=>hl.get(b)||[]);if(items.length)showHlItems(ds._labels[t.index],items);}:barBooksOnClick;
   return new Chart(el.querySelector("canvas"),{type:"bar",data:{labels:rows.map(r=>r.name),datasets},
-    options:{indexAxis:"y",maintainAspectRatio:false,layout:{padding:{right:52}},onClick:click,onHover:barBooksHover,
+    options:{indexAxis:vert?"x":"y",maintainAspectRatio:false,layout:{padding:vert?{top:18}:{right:52}},onClick:click,onHover:barBooksHover,
       plugins:{legend:{display:!!sub&&o.legend!=="hide",position:"bottom",labels:{boxWidth:10,boxHeight:10,font:{size:11},color:muted}},
         tooltip:{callbacks:{title:cs=>cs[0]?(cs[0].dataset._labels[cs[0].dataIndex]||""):"",
-          label:c=>" "+(isHl?`${fmt(c.parsed.x)} ${c.parsed.x===1?what.replace(/s$/,""):what}`:measureText(o.metric,c.parsed.x))+(o.metric!=="books"?` · ${c.dataset._books[c.dataIndex].length} title${c.dataset._books[c.dataIndex].length===1?"":"s"}`:"")}},
+          label:c=>" "+(isHl?`${fmt(val(c))} ${val(c)===1?what.replace(/s$/,""):what}`:measureText(o.metric,val(c)))+(o.metric!=="books"?` · ${c.dataset._books[c.dataIndex].length} title${c.dataset._books[c.dataIndex].length===1?"":"s"}`:"")}},
         subtitle:{display:!sub&&!!multiNote(dim)&&list.some(b=>dim.vals(b).length>1),text:multiNote(dim),position:"bottom",color:muted,font:{size:11}}},
-      scales:{x:{...ctx.valAxis,stacked:!!sub},y:{...wrapYAxis(ctx,0.36),stacked:!!sub}}},
+      scales:vert?{x:{...ctx.axis,stacked:!!sub,ticks:{...(ctx.axis.ticks||{}),autoSkip:false,maxRotation:60,callback(v){const l=this.getLabelForValue(v);return l.length>22?l.slice(0,21)+"…":l;}}},y:{...ctx.valAxis,stacked:!!sub}}
+        :{x:{...ctx.valAxis,stacked:!!sub},y:{...wrapYAxis(ctx,0.36),stacked:!!sub}}},
     plugins:[totals,barRowClicks]});
 }
 
@@ -148,7 +152,7 @@ function renderMixYear(el,inst,ctx){
 const sumOf=(bs,f)=>bs.reduce((s,b)=>s+f(b),0);
 const PIVOT_FIGS=[
   {k:"books",label:"Titles",n:bs=>bs.length},
-  {k:"words",label:"Words",n:bs=>sumOf(bs,wordsOf)},
+  {k:"words",label:"Word count",n:bs=>sumOf(bs,wordsOf)},
   {k:"pages",label:"Pages",n:bs=>sumOf(bs,b=>b.pages||0)},
   {k:"avg",label:"Avg. pages",n:bs=>bs.length?Math.round(sumOf(bs,b=>b.pages||0)/bs.length):null},
   {k:"median",label:"Median pages",n:bs=>bs.length?median(bs.map(b=>b.pages||0)):null},
@@ -160,7 +164,7 @@ const PIVOT_FIGS=[
   {k:"first",label:"First read",n:bs=>bs.map(b=>String(b.dateFinished||b.dateStarted||"").slice(0,10)).filter(Boolean).sort()[0]||null,text:true},
   {k:"last",label:"Last read",n:bs=>bs.map(b=>String(b.dateFinished||b.dateStarted||"").slice(0,10)).filter(Boolean).sort().pop()||null,text:true},
   {k:"hl",label:"Highlights",n:bs=>{const ks=new Set(bs.map(b=>normTitle(b.title||"")));return HL.filter(h=>ks.has(h.key||normTitle(h.title||""))).length;}}];
-const PIVOT_VALUES=[["books","Titles"],["pages","Pages"],["words","Words"],["avg","Avg. pages"],["rowpct","Share of row (titles)"],["colpct","Share of column (titles)"]];
+const PIVOT_VALUES=[["books","Titles"],["pages","Pages"],["words","Word count"],["avg","Avg. pages"],["rowpct","Share of row (titles)"],["colpct","Share of column (titles)"]];
 const isYearRows=k=>YEAR_ROWS.includes(k||"read");
 function pivotFieldChoices(skip){return [...YEAR_BY_OPT.choices.filter(([k])=>k!==skip).map(([k,l])=>[k,l,"Years"]),
   ...dimChoices("decade").filter(([k])=>k!==skip).map(([k,l])=>[k,l,"Categories"])];}
@@ -224,6 +228,39 @@ function renderPivot(el,inst,ctx){
 /* --- tile: world map, countries shaded by titles read (author's country of birth) --- */
 let WORLD=null;
 function worldMap(){if(WORLD)return WORLD;try{WORLD=JSON.parse(document.getElementById("worldmap").textContent);}catch(e){WORLD={w:1000,h:440,c:{}};}return WORLD;}
+// Map zoom: a region or one country. The book form's COUNTRY_REGION covers the common countries; the rest of the map's are here.
+const MAP_REGION_EXTRA=(()=>{const m={},put=(r,list)=>list.split("|").forEach(c=>m[c]=r);
+  put("Africa","Tanzania|Western Sahara|Democratic Republic of the Congo|Sudan|Chad|Lesotho|Botswana|Namibia|Senegal|Mali|Mauritania|Benin|Niger|Cameroon|Togo|Ivory Coast|Guinea|Guinea-Bissau|Liberia|Sierra Leone|Burkina Faso|Central African Republic|Republic of the Congo|Gabon|Equatorial Guinea|Zambia|Malawi|Mozambique|Eswatini|Angola|Burundi|Madagascar|Gambia|Tunisia|Algeria|Eritrea|Morocco|Libya|Djibouti|Uganda|Rwanda|South Sudan");
+  put("Asia Pacific","Fiji|Kazakhstan|Uzbekistan|Papua New Guinea|Timor-Leste|Vanuatu|Cambodia|Laos|Myanmar|North Korea|Mongolia|Bhutan|Nepal|Afghanistan|Tajikistan|Kyrgyzstan|Turkmenistan|New Caledonia|Solomon Islands|Sri Lanka|Malaysia|Brunei");
+  put("Latin America","Haiti|Dominican Republic|Bahamas|Falkland Islands|Uruguay|Bolivia|Panama|Costa Rica|Nicaragua|Honduras|El Salvador|Belize|Guyana|Suriname|Ecuador|Puerto Rico|Jamaica|Paraguay|Trinidad and Tobago");
+  put("North America","Greenland");
+  put("Middle East","Jordan|United Arab Emirates|Qatar|Kuwait|Oman|Yemen|Cyprus");
+  put("Eastern Europe","Belarus|Moldova|Lithuania|Latvia|Estonia|Albania|Slovenia|Slovakia|Bosnia and Herzegovina|North Macedonia|Montenegro|Kosovo|Armenia|Azerbaijan|Georgia");
+  put("Western Europe","Luxembourg");return m;})();
+const mapRegionOf=n=>COUNTRY_REGION[n]||MAP_REGION_EXTRA[n]||null;
+const MAP_FRAME_SKIP=new Set(["Russia","Fiji","French Southern Territories"]);   // left out when framing a region: they'd stretch it across the world
+const MAP_BOX={};
+// a country's frame: the box around its largest piece of land, so France means mainland France, not French Guiana too
+function pathBox(n,d){if(MAP_BOX[n])return MAP_BOX[n];let x=0,y=0,sx=0,sy=0,cmd="",best=null,cur=null;
+  const tk=d.match(/[MmLlHhVvZz]|-?\d*\.?\d+(?:e-?\d+)?/g)||[];let i=0;const num=()=>+tk[i++];
+  const close=()=>{if(cur&&(!best||(cur[2]-cur[0])*(cur[3]-cur[1])>(best[2]-best[0])*(best[3]-best[1])))best=cur;cur=null;};
+  const see=()=>{if(!cur)cur=[x,y,x,y];cur[0]=Math.min(cur[0],x);cur[2]=Math.max(cur[2],x);cur[1]=Math.min(cur[1],y);cur[3]=Math.max(cur[3],y);};
+  while(i<tk.length){if(/[A-Za-z]/.test(tk[i]))cmd=tk[i++];
+    switch(cmd){case"M":close();x=num();y=num();sx=x;sy=y;cmd="L";break;case"m":close();x+=num();y+=num();sx=x;sy=y;cmd="l";break;
+      case"L":x=num();y=num();break;case"l":x+=num();y+=num();break;case"H":x=num();break;case"h":x+=num();break;
+      case"V":y=num();break;case"v":y+=num();break;case"Z":case"z":x=sx;y=sy;break;default:i++;continue;}
+    see();}
+  close();return MAP_BOX[n]=best||[0,0,0,0];}
+function mapZoomChoices(){const W=worldMap(),rs=catList("region").filter(r=>Object.keys(W.c).some(n=>mapRegionOf(n)===r));
+  return [["","World"],...rs.map(r=>["r:"+r,r,"Regions"]),...Object.keys(W.c).sort().map(n=>["c:"+n,n,"Countries"])];}
+// the zoom's countries, and a viewBox around them
+function mapZoom(code,W){if(!code)return null;const [k,v]=[code.slice(0,1),code.slice(2)];
+  const names=k==="c"?(W.c[v]?[v]:[]):Object.keys(W.c).filter(n=>mapRegionOf(n)===v);if(!names.length)return null;
+  const frame=names.filter(n=>k==="c"||!MAP_FRAME_SKIP.has(n));let [a,b,c,d]=[1e9,1e9,-1e9,-1e9];
+  (frame.length?frame:names).forEach(n=>{const q=pathBox(n,W.c[n]);a=Math.min(a,q[0]);b=Math.min(b,q[1]);c=Math.max(c,q[2]);d=Math.max(d,q[3]);});
+  // a margin around them; the map fits this frame to the tile and fills the rest with neighbouring countries
+  const w=Math.max(c-a,40)*1.15,h=Math.max(d-b,20)*1.15,cx=(a+c)/2,cy=(b+d)/2;
+  return {names:new Set(names),country:k==="c",box:[cx-w/2,cy-h/2,w,h].map(x=>+x.toFixed(1)).join(" ")};}
 function renderWorldMap(el,inst,ctx){
   const o=inst.opts,W=worldMap(),measure=metricVal(o);
   const only=o.only?sharePick(o.only):null,list=only?ctx.list.filter(b=>only.dim.vals(b).includes(only.v)):ctx.list;
@@ -235,10 +272,13 @@ function renderWorldMap(el,inst,ctx){
   // log scale, so one country with most of the titles doesn't wash the rest out
   const t=v=>max>1?Math.log1p(v)/Math.log1p(max):v>0?1:0;
   const shade=v=>v>0?`color-mix(in srgb, ${base} ${Math.round(22+78*t(v))}%, ${empty})`:empty;
-  const paths=Object.entries(W.c).map(([n,d])=>{const g=by.get(n);
-    return `<path d="${d}" data-c="${escapeHtml(n)}" fill="${shade(g?g.v:0)}"${g?' class="has"':""}></path>`;}).join("");
-  const legend=max?`<span class="wmap-legt">${METRIC_NAME[o.metric||"books"]} Read</span><span class="wmap-legrow"><span>${o.metric==="words"?fmtK(1):1}</span><span class="wmap-ramp" style="background:linear-gradient(90deg,${shade(1)},${shade(max)})"></span><span>${o.metric==="words"?fmtK(max):fmt(max)}</span></span>`:"";
-  el.innerHTML=`<div class="wmap"><svg viewBox="0 0 ${W.w} ${W.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="World map of titles read by author country of birth">${paths}</svg>
+  const z=mapZoom(o.zoom,W);
+  const paths=Object.entries(W.c).map(([n,d])=>{const g=by.get(n),cl=[g?"has":"",z&&!z.names.has(n)?"out":"",z&&z.country&&z.names.has(n)?"pick":""].filter(Boolean).join(" ");
+    return `<path d="${d}" data-c="${escapeHtml(n)}" fill="${shade(g?g.v:0)}"${cl?` class="${cl}"`:""}></path>`;}).join("");
+  const legend=max?`<span class="wmap-legt">${o.metric==="words"?"Word count":METRIC_NAME[o.metric||"books"]+" Read"}</span><span class="wmap-legrow"><span>${o.metric==="words"?fmtK(1):1}</span><span class="wmap-ramp" style="background:linear-gradient(90deg,${shade(1)},${shade(max)})"></span><span>${o.metric==="words"?fmtK(max):fmt(max)}</span></span>`:"";
+  const find=!DASH_EDIT&&getDash().widgets.some(w=>w.id===inst.id)?`<input class="wmap-find" type="search" list="wmapList-${inst.id}" placeholder="Find a country" aria-label="Find a country and zoom to it">`+
+    `<datalist id="wmapList-${inst.id}">${Object.keys(W.c).sort().map(n=>`<option value="${escapeHtml(n)}">`).join("")}</datalist>`:"";
+  el.innerHTML=`<div class="wmap${z?" zoomed":""}">${find}<svg viewBox="${z?z.box:`0 0 ${W.w} ${W.h}`}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="World map of titles read by author country of birth">${paths}</svg>
     <div class="wmap-foot"><span class="wmap-leg">${legend}</span>${off.length?`<span class="wmap-off">Not on the map: ${off.map(g=>`<button type="button" class="plink" data-c="${escapeHtml(g.name)}">${escapeHtml(g.name)}</button> (${o.metric==="words"?fmtK(g.v):fmt(g.v)})`).join(", ")}</span>`:""}
     ${!groups.length?`<span class="wempty">No titles${scopeWord(ctx)} have a country of birth yet.</span>`:""}</div>
     <div class="wmap-tip" hidden></div></div>`;
@@ -249,7 +289,9 @@ function renderWorldMap(el,inst,ctx){
     tip.hidden=false;const x=e.clientX-r.left,y=e.clientY-r.top;
     tip.style.left=Math.min(x+12,r.width-tip.offsetWidth-4)+"px";tip.style.top=Math.max(4,y-tip.offsetHeight-10)+"px";};
   el.onmouseleave=()=>{tip.hidden=true;};
-  el.onclick=e=>{if(DASH_EDIT)return;const p=e.target.closest("[data-c]");const g=p&&by.get(p.dataset.c);if(g)showBarBooks(g.name,g.books);};
+  const fi=el.querySelector(".wmap-find");
+  if(fi)fi.onchange=()=>{const v=fi.value.trim(),n=Object.keys(W.c).find(x=>x.toLowerCase()===v.toLowerCase());if(n)setTileView(inst.id,"zoom","c:"+n);};
+  el.onclick=e=>{if(DASH_EDIT)return;const p=e.target.closest("path[data-c],.plink[data-c]");const g=p&&by.get(p.dataset.c);if(g)showBarBooks(g.name,g.books);};
   return null;
 }
 
@@ -408,10 +450,10 @@ Object.assign(WIDGETS,{
     render:renderRadar},
   // Count bars (key kept from "Top authors and categories"; saved "Highlights per book" tiles become this with Bars = Title)
   topGroups:{name:"Count bars",desc:"Count titles, pages, words or highlights for each title, author, subgenre or other category, optionally split into segments.",
-    size:[2,3],defOpts:{by:"author",metric:"books",split:"",top:"10",only:"",legend:"show",color:""},scoped:true,catColors:true,
+    size:[2,3],defOpts:{by:"author",metric:"books",split:"",top:"10",only:"",orient:"h",legend:"show",color:""},scoped:true,catColors:true,
     opts:[{k:"by",label:"Bars",choices:()=>[["title","Title"],...dimChoices()]},{k:"metric",label:"Count",choices:()=>COUNT_METRICS.filter(([k])=>k!=="hl"&&k!=="fav"||featureOn("highlights"))},
       {k:"split",label:"Split each bar by",choices:o=>[["","Nothing"],...dimChoices(o&&o.by)]},TOP_OPT,
-      {k:"only",label:"Titles",choices:()=>[["","All titles"],...shareChoices()]},
+      {k:"only",label:"Titles",choices:()=>[["","All titles"],...shareChoices()]},ORIENT_OPT,
       {...LEGEND_OPT,when:o=>!!o.split},{...COLOR_OPT,when:o=>!o.split}],
     title:o=>{const d=barDim(o.by),m=o.metric||"books",sub=o.split&&DIMS[o.split],only=o.only?` (${escapeHtml(sharePick(o.only).v)})`:"";
       const t=m==="hl"||m==="fav"?`${m==="fav"?"Favorite highlights":"Highlights"} ${o.by==="title"?"per title":"by "+d.label.toLowerCase()}`
@@ -454,8 +496,8 @@ Object.assign(WIDGETS,{
     title:o=>`Timeline by ${o.by==="finished"?"date finished":"publication year"}`,
     render:renderTimeline},
   worldMap:{name:"World map",desc:"Shade countries by the titles, pages or words read, by author country of birth.",
-    size:[4,4],defOpts:{metric:"books",only:"",color:""},html:true,scoped:true,
-    opts:[MEASURE_OPT,{k:"only",label:"Titles",choices:()=>[["","All titles"],...shareChoices()]},COLOR_OPT],
+    size:[4,4],defOpts:{metric:"books",only:"",zoom:"",color:""},html:true,scoped:true,
+    opts:[MEASURE_OPT,{k:"only",label:"Titles",choices:()=>[["","All titles"],...shareChoices()]},{k:"zoom",label:"Zoom to",choices:()=>mapZoomChoices()},COLOR_OPT],
     title:o=>`${METRIC_NAME[o.metric||"books"]} by author country of birth`,
     render:renderWorldMap},
 });
