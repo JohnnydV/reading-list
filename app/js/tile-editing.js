@@ -164,7 +164,7 @@ function openWidgetPicker(){
   const mine=BOARD_INFO[BOARD].group, groups=Object.keys(WIDGET_GROUPS).sort((a,b)=>(b===mine)-(a===mine));
   body.innerHTML=`<div id="wpMine">${wpMineHtml()}</div><div class="wp-sec">Add a tile <span class="wp-count">select one to add it</span></div>`+
     groups.map((g,gi)=>`<div class="wp-group">${WIDGET_GROUPS[g]}</div><div class="wp-grid">`+
-      (gi===0?wpCell("custom",`<span class="wp-name">Create a Tile</span><span class="wp-desc">Choose a chart type, a breakdown, a measure and the titles to include</span><span class="wbody wp-prev"><span class="wp-blank">✎</span></span>`," wp-empty wp-create")+wpCell("",`<span class="wp-name">Empty tile</span><span class="wp-desc">Place and size tile, then select contents later</span>
+      (gi===0?wpCell("custom",`<span class="wp-name">Create a Tile</span><span class="wp-desc">Build a tile from a chart type, a breakdown, a measure and the titles to include.</span><span class="wbody wp-prev"><span class="wp-blank">✎</span></span>`," wp-empty wp-create")+wpCell("",`<span class="wp-name">Empty tile</span><span class="wp-desc">Place and size a tile now, then choose what it shows later.</span>
       <span class="wbody wp-prev"><span class="wp-blank">＋</span></span>`," wp-empty"):"")+
       Object.entries(WIDGETS).filter(([k,d])=>(d.group||"reading")===g&&!d.builder&&tileFeatureOn(k)).map(([k,d])=>wpCell(k,`<span class="wp-name">${d.name}</span><span class="wp-desc">${d.desc}</span><span class="wbody wp-prev"></span>`)).join("")+`</div>`).join("");
   document.getElementById("widgetOverlay").classList.add("open");
@@ -239,7 +239,9 @@ function catsFor(type,opts){
   if(type==="modelFit"){const o={...(opts||{})};
     const m=modelPts(o);return m.cb==="topic"?[]:m.cats.slice(0,40);}
   const list=dashCtx().list,count=(f)=>{const m={};list.forEach(b=>{const k=f(b);if(k)m[k]=(m[k]||0)+1;});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);};
-  if(type==="genre"&&opts&&(opts.show==="gender"||opts.show==="region"))type=opts.show;   // composition rings: colors for what's shown
+  if(type==="genre"){   // composition rings: colors for the categories in either layer
+    const ks=[opts&&opts.inner,opts&&opts.outer].filter(k=>DIMS[k]&&DIMS[k].cat);
+    return [...new Set(ks.flatMap(k=>groupBy(list,DIMS[k],()=>1).sort((a,b)=>b.v-a.v).map(g=>g.name)))].slice(0,40);}
   if(type==="genre"){const gs=catList("genre");return [...gs,...count(b=>gs.includes(b.genre)&&(b.subgenre||"(unspecified)"))];}
   if(type==="gender"||type==="region"){const m={};list.forEach(b=>valsOf(b,type).forEach(v=>{m[v]=(m[v]||0)+1;}));
     return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);}

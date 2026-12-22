@@ -105,9 +105,10 @@ const sunburstLabels={
   afterDatasetsDraw(chart,args,opts){
     const ctx=chart.ctx, ink=opts.ink||"#000", pill=opts.pill||"rgba(0,0,0,.55)";
     chart.data.datasets.forEach((ds,di)=>{
-      if(di===0)return;   // inner genre ring: no labels (genres conveyed by color)
+      if(!ds._pill)return;   // only the outer ring gets name labels (the inner ring is conveyed by color)
       const meta=chart.getDatasetMeta(di); if(!meta||!meta.data)return;
-      const idxs=ds.data.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).filter(p=>p[0]>0).map(p=>p[1]);
+      const lab=i=>(ds._labels&&ds._labels[i])||"",skip=i=>lab(i)==="Other"||lab(i)==="(unspecified)";   // catch-all slices get no label
+      const idxs=ds.data.map((v,i)=>[v,i]).filter(p=>!skip(p[1])).sort((a,b)=>b[0]-a[0]).slice(0,3).filter(p=>p[0]>0).map(p=>p[1]);
       idxs.forEach(i=>{
         const arc=meta.data[i]; if(!arc)return;
         if((arc.endAngle-arc.startAngle)<0.14)return; // skip too-thin arcs
@@ -195,43 +196,45 @@ function showBarBooks(label,books){
   const w=document.getElementById("barBooksWin");
   w.style.left="50%";w.style.top="90px";w.style.transform="translateX(-50%)";w.style.width="380px";w.style.height="460px";w.style.position="fixed";w.style.margin="0";w.style.display="flex";if(typeof fitPane==="function")fitPane(w);
 }
-function buildGenre(id,ctx){
-  // inner ring: each genre (in list order); outer ring: its subgenres, largest first
-  const genres=catList("genre"),gset=ctx.list.filter(b=>genres.includes(b.genre));
-  const subsFor=g=>{const m={};gset.filter(b=>b.genre===g).forEach(b=>{const s=b.subgenre||"(unspecified)";m[s]=(m[s]||0)+1;});
-    return Object.entries(m).sort((a,b)=>b[1]-a[1]);};
-  const groups=genres.map(g=>[g,subsFor(g)]).filter(([,ss])=>ss.length);
-  const innerLabels=groups.map(([g])=>g), innerData=groups.map(([,ss])=>ss.reduce((s,e)=>s+e[1],0));
-  const outerLabels=groups.flatMap(([,ss])=>ss.map(e=>e[0]));
-  const outerData=groups.flatMap(([,ss])=>ss.map(e=>e[1]));
-  const outerColors=outerLabels.map(catColor);   // per-subgenre color (consistent app-wide)
-  // books behind each wedge (inner = genre, outer = subgenre) for click-to-list
-  const innerBooks=groups.map(([g])=>gset.filter(b=>b.genre===g));
-  const outerBooks=groups.flatMap(([g,ss])=>ss.map(([s])=>gset.filter(b=>b.genre===g&&(b.subgenre||"(unspecified)")===s)));
-  const ink=cssVar("--ink");
-  return new Chart(id,{type:"doughnut",data:{labels:outerLabels,datasets:[
-      {data:innerData,backgroundColor:innerLabels.map(catColor),borderColor:segLine(),borderWidth:0.5,weight:0.7,_labels:innerLabels,_books:innerBooks},
-      {data:outerData,backgroundColor:outerColors,borderColor:segLine(),borderWidth:0.5,weight:1.1,_labels:outerLabels,_books:outerBooks}]},
-    options:{maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,onHover:barBooksHover,plugins:{legend:{display:false},
-      sunburstLabels:{ink:ink,pill:hexToRgba(ctx.panel,0.78)},
-      tooltip:{callbacks:{title:cs=>{const c=cs[0];if(!c)return "";const ds=c.dataset;return (ds._labels&&ds._labels[c.dataIndex])||c.label||"";},
-        label:c=>{const ds=c.dataset,tot=ds.data.reduce((a,b)=>a+b,0);return ` ${fmt(c.parsed)} book${c.parsed===1?"":"s"} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}}}},
-    plugins:[sunburstLabels]});
+// Composition rings: an inner ring (e.g. genre) and an outer ring that splits each inner slice (e.g. subgenre).
+// Either layer can be left out, which draws a single ring. Each ring keeps its 12 largest slices; the rest join "Other".
+const RING_MAX=12;
+function ringSlices(books,dim,key,measure,order){
+  let gs=groupBy(books,dim,measure).filter(g=>g.v>0);
+  const ord=order&&catList(key);
+  gs.sort((a,b)=>ord?((ord.indexOf(a.name)+1||999)-(ord.indexOf(b.name)+1||999))||b.v-a.v:b.v-a.v);
+  if(gs.length>RING_MAX){const rest=gs.slice(RING_MAX-1);gs=[...gs.slice(0,RING_MAX-1),{name:"Other",other:true,books:rest.flatMap(g=>g.books),v:rest.reduce((t,g)=>t+g.v,0)}];}
+  const none=books.filter(b=>!dim.vals(b).length);   // titles without this value still fill their share of the ring
+  if(none.length){const v=none.reduce((t,b)=>t+measure(b),0);if(v>0)gs.push({name:"(unspecified)",other:true,books:none,v});}
+  return gs;
 }
-// one ring for author gender or author region
-function buildRing(id,ctx,kind){
-  const genders=catList(kind)
-    .map(g=>[g,ctx.list.filter(b=>hasVal(b,kind,g))]).filter(p=>p[1].length);
-  if(kind==="region")genders.sort((a,b)=>b[1].length-a[1].length);
-  const many=ctx.list.some(b=>valsOf(b,kind).length>1);
-  const ink=cssVar("--ink");
-  return new Chart(id,{type:"doughnut",data:{labels:genders.map(p=>p[0]),
-    datasets:[{data:genders.map(p=>p[1].length),backgroundColor:genders.map(p=>catColor(p[0])),borderColor:segLine(),borderWidth:0.5,_labels:genders.map(p=>p[0]),_books:genders.map(p=>p[1])}]},
-    options:{maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,onHover:barBooksHover,plugins:{legend:{display:false},
-      subtitle:{display:many,text:ORIGIN_NOTE[kind],position:"bottom",color:cssVar("--muted"),font:{size:11}},
-      wedgeLabels:{ink:ink,pill:hexToRgba(ctx.panel,0.78)},
-      tooltip:{callbacks:{title:cs=>{const c=cs[0];if(!c)return "";const ds=c.dataset;return (ds._labels&&ds._labels[c.dataIndex])||c.label||"";},
-        label:c=>{const ds=c.dataset,tot=ds.data.reduce((a,b)=>a+b,0);return ` ${fmt(c.parsed)} book${c.parsed===1?"":"s"} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}}}},
-    plugins:[wedgeLabels]});
+function buildLayers(id,ctx,o){
+  const IN=DIMS[o.inner],OUT=DIMS[o.outer]&&o.outer!==o.inner?DIMS[o.outer]:null,measure=metricVal(o),muted=hexToRgba(cssVar("--muted"),.45);
+  const col=(dim,g,fb)=>g.other?muted:dimColor(dim,g.name,fb);
+  const pal=ctx.palette,ink=cssVar("--ink"),pill=hexToRgba(ctx.panel,0.78);
+  const tip={callbacks:{title:cs=>{const c=cs[0];return c?(c.dataset._labels[c.dataIndex]||""):"";},
+    label:c=>{const tot=c.dataset.data.reduce((a,b)=>a+b,0);return ` ${measureText(o.metric,c.parsed)} (${tot?Math.round(c.parsed/tot*100):0}%)`;}}};
+  const base={maintainAspectRatio:false,cutout:"26%",onClick:barBooksOnClick,onHover:barBooksHover};
+  const one=IN||OUT,oneKey=IN?o.inner:o.outer;
+  if(!IN||!OUT){   // a single ring
+    const gs=ringSlices(ctx.list,one,oneKey,measure,oneKey==="genre");
+    const note=typeof multiNote==="function"&&ctx.list.some(b=>one.vals(b).length>1)?multiNote(one):"";
+    return new Chart(id,{type:"doughnut",data:{labels:gs.map(g=>g.name),datasets:[{data:gs.map(g=>g.v),
+        backgroundColor:gs.map((g,i)=>col(one,g,pal[i%pal.length])),borderColor:segLine(),borderWidth:0.5,_labels:gs.map(g=>g.name),_books:gs.map(g=>g.books)}]},
+      options:{...base,plugins:{legend:{display:false},wedgeLabels:{ink,pill},tooltip:tip,
+        subtitle:{display:!!note,text:note,position:"bottom",color:cssVar("--muted"),font:{size:11}}}},
+      plugins:[wedgeLabels]});
+  }
+  const inner=ringSlices(ctx.list,IN,o.inner,measure,o.inner==="genre");
+  const innerCols=inner.map((g,i)=>col(IN,g,pal[i%pal.length]));
+  const outer=[],outerCols=[];
+  inner.forEach((g,i)=>ringSlices(g.books,OUT,o.outer,measure,false).forEach((s,j)=>{
+    outer.push({...s,label:s.name});outerCols.push(s.other?muted:OUT.cat||OUT.color?dimColor(OUT,s.name,pal[j%pal.length]):hexToRgba(innerCols[i],.55+.45*(j%3)/2));}));
+  // Chart.js draws the first dataset as the outermost ring
+  return new Chart(id,{type:"doughnut",data:{labels:outer.map(s=>s.name),datasets:[
+      {data:outer.map(s=>s.v),backgroundColor:outerCols,borderColor:segLine(),borderWidth:0.5,weight:1.1,_pill:true,_labels:outer.map(s=>s.name),_books:outer.map(s=>s.books)},
+      {data:inner.map(g=>g.v),backgroundColor:innerCols,borderColor:segLine(),borderWidth:0.5,weight:0.7,_labels:inner.map(g=>g.name),_books:inner.map(g=>g.books)}]},
+    options:{...base,plugins:{legend:{display:false},sunburstLabels:{ink,pill},tooltip:tip}},
+    plugins:[sunburstLabels]});
 }
 

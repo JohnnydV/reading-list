@@ -109,7 +109,7 @@ function renderCustom(el,inst,ctx){
   }
 }
 
-WIDGETS.custom={name:"Custom tile",desc:"A tile built from a chart type, a breakdown, a measure and the titles to include",
+WIDGETS.custom={name:"Custom tile",desc:"Build a tile from a chart type, a breakdown, a measure and the titles to include.",
   size:[2,3],scoped:true,catColors:true,builder:true,
   defOpts:{chart:"bars",by:"genre",tlColor:"genre",tlBy:"published",x:"genre|Fiction",y:"gender|Women",metric:"books",values:"year",
     rows:"read",sort:"titles",top:"10",period:"all",cells:"4",...Object.fromEntries(RB_DEFAULT.map((k,i)=>["cell"+(i+1),k])),only:"",legend:"show",color:""},
