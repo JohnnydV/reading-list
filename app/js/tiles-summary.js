@@ -296,7 +296,7 @@ function renderRadar(el,inst,ctx){
       _books:keys.map(k=>by.get(k).books),_labels:keys.map(k=>k)}]},
     options:{maintainAspectRatio:false,onClick:barBooksOnClick,onHover:barBooksHover,
       plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{const g=by.get(keys[c.dataIndex]);return ` ${Math.round(c.parsed.r)}% · ${measureText(o.metric,g.v)}`;}}}},
-      scales:{r:{min:0,max,ticks:{stepSize:max/4,color:muted,backdropColor:"transparent",font:{size:10},callback:v=>v+"%"},
+      scales:{r:{min:0,max,ticks:{stepSize:max/4,display:false},
         grid:{color:hexToRgba(muted,.2)},angleLines:{color:hexToRgba(muted,.2)},pointLabels:{color:cssVar("--ink"),font:{size:11.5}}}}}});
 }
 
