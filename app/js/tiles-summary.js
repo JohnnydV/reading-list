@@ -53,22 +53,59 @@ function multiNote(dim){return dim===DIMS.author?"Titles with more than one auth
   :dim===DIMS.region||dim===DIMS.country||dim===DIMS.gender?ORIGIN_NOTE[dim===DIMS.gender?"gender":"region"]:"";}
 
 /* --- tile: top authors / subgenres / … (horizontal bars, scrolls inside the tile) --- */
+/* --- tile: Count bars — a bar for each title, author, subgenre, country…, counting titles, pages, words or highlights,
+   optionally split into segments by another field; the total is labeled at the end of each bar --- */
+const TITLE_DIM={short:"Title",label:"Title",plural:"titles",vals:b=>b.title?[b.title]:[]};
+const COUNT_METRICS=[["books","Titles"],["pages","Pages"],["words","Words (estimated)"],["hl","Highlights"],["fav","Favorite highlights"]];
+const barDim=k=>k==="title"?TITLE_DIM:DIMS[k]||DIMS.author;
+// highlights for each title in the library (a highlight whose title matches no book is left out)
+function hlByBook(fav){const byKey=new Map(),out=new Map();
+  HL.forEach(h=>{if(fav&&!h.fav)return;const k=h.key||normTitle(h.title||"");(byKey.get(k)||byKey.set(k,[]).get(k)).push(h);});
+  byKey.forEach((items,k)=>{const b=bookForHighlightKey(k);if(b)out.set(b,[...(out.get(b)||[]),...items]);});
+  return out;}
 function renderTopGroups(el,inst,ctx){
-  const o=inst.opts,dim=dimOf(o,"by"),measure=metricVal(o);
-  let rows=groupBy(ctx.list,dim,measure).filter(g=>g.v>0).sort((a,b)=>b.v-a.v||a.name.localeCompare(b.name));
+  const o={...WIDGETS.topGroups.defOpts,...inst.opts},dim=barDim(o.by),isHl=o.metric==="hl"||o.metric==="fav";
+  const hl=isHl?hlByBook(o.metric==="fav"):null;
+  const measure=isHl?(b=>(hl.get(b)||[]).length):metricVal(o);
+  // highlights can belong to titles still being read, so "All titles" counts every title for them
+  let list=isHl&&(!ctx.scope||ctx.scope==="all")?BOOKS:ctx.list;
+  if(o.only){const pk=sharePick(o.only);list=list.filter(b=>pk.dim.vals(b).includes(pk.v));}
+  let rows=groupBy(list,dim,measure).filter(g=>g.v>0).sort((a,b)=>b.v-a.v||a.name.localeCompare(b.name));
   if(o.top!=="all")rows=rows.slice(0,+o.top||10);
-  if(!rows.length){el.innerHTML=`<div class="wempty">No titles${scopeWord(ctx)} have a ${dim.label.toLowerCase()} yet.</div>`;return null;}
-  el.innerHTML=`<div class="wscroll"><div class="wlist" style="height:max(100%,${rows.length*28+24}px)"><canvas></canvas></div></div>`;
-  const fill=tileColor(o)||ctx.C.blue;
-  return new Chart(el.querySelector("canvas"),{type:"bar",
-    data:{labels:rows.map(r=>r.name),datasets:[{data:rows.map(r=>r.v),backgroundColor:rows.map(r=>tileColor(o)||dimColor(dim,r.name,fill)),
-      borderRadius:4,maxBarThickness:18,_books:rows.map(r=>r.books)}]},
-    options:{indexAxis:"y",maintainAspectRatio:false,layout:{padding:{right:46}},onClick:barBooksOnClick,onHover:barBooksHover,
-      plugins:{legend:{display:false},barLabels:{ink:cssVar("--ink"),fmt:v=>o.metric==="words"?fmtK(v):fmt(v)},
-        tooltip:{callbacks:{label:c=>" "+measureText(o.metric,c.parsed.x)+(o.metric!=="books"?` · ${rows[c.dataIndex].books.length} title${rows[c.dataIndex].books.length===1?"":"s"}`:"")}},
-        subtitle:{display:!!multiNote(dim)&&ctx.list.some(b=>dim.vals(b).length>1),text:multiNote(dim),position:"bottom",color:cssVar("--muted"),font:{size:11}}},
-      scales:{x:ctx.valAxis,y:wrapYAxis(ctx,0.36)}},
-    plugins:[barLabels,barRowClicks]});
+  const what=isHl?(o.metric==="fav"?"favorite highlights":"highlights"):"titles";
+  if(!rows.length){el.innerHTML=`<div class="wempty">No ${what}${scopeWord(ctx)} to count yet.</div>`;return null;}
+  el.innerHTML=`<div class="wscroll"><div class="wlist" style="height:max(100%,${rows.length*28+(o.split?60:24)}px)"><canvas></canvas></div></div>`;
+  const fill=tileColor(o)||ctx.C[isHl?"teal":"blue"],muted=cssVar("--muted"),num=v=>o.metric==="words"?fmtK(v):fmt(v);
+  const sub=o.split&&o.split!==o.by&&DIMS[o.split];
+  let datasets;
+  if(sub){   // segments: each title counts once, under its first value of the split field, so segments add up to the bar
+    const segOf=b=>sub.vals(b)[0]||"(unspecified)";
+    const tot=new Map();rows.forEach(r=>r.books.forEach(b=>{const k=segOf(b);tot.set(k,(tot.get(k)||0)+measure(b));}));
+    const ord=[...tot].sort((a,b)=>b[1]-a[1]).map(e=>e[0]),keep=ord.filter(k=>k!=="(unspecified)").slice(0,8);
+    if(o.split==="decade")keep.sort();   // decades read in order
+    const keys=[...keep,...(ord.length>keep.length?["Other"]:[])],keyOf=b=>keep.includes(segOf(b))?segOf(b):"Other";
+    datasets=keys.map((k,i)=>{const bs=rows.map(r=>r.books.filter(b=>keyOf(b)===k));
+      return {label:k,data:bs.map(x=>x.reduce((t,b)=>t+measure(b),0)),_books:bs,_labels:rows.map(r=>`${r.name} · ${k}`),
+        backgroundColor:k==="Other"?hexToRgba(muted,.45):dimColor(sub,k,ctx.palette[i%ctx.palette.length]),borderColor:segLine(),borderWidth:0.5,maxBarThickness:18};});
+  } else datasets=[{data:rows.map(r=>r.v),backgroundColor:rows.map(r=>tileColor(o)||(dim.cat||dim.color?dimColor(dim,r.name,fill):fill)),
+      borderRadius:4,maxBarThickness:18,_books:rows.map(r=>r.books),_labels:rows.map(r=>r.name)}];
+  const totals={id:"barTotals",afterDatasetsDraw(chart){const g=chart.ctx;g.save();g.font=`600 11px ${LABEL_FONT}`;g.fillStyle=cssVar("--ink");
+    g.textAlign="left";g.textBaseline="middle";
+    rows.forEach((r,i)=>{let x=null,y=null;chart.data.datasets.forEach((d,di)=>{const m=chart.getDatasetMeta(di);if(m.hidden||!m.data[i]||!d.data[i])return;
+      const bar=m.data[i];x=Math.max(x??-1e9,bar.x);y=bar.y;});
+      const t=chart.data.datasets.reduce((s,d,di)=>s+(chart.getDatasetMeta(di).hidden?0:d.data[i]||0),0);
+      if(x!=null&&t)g.fillText(num(t),x+6,y);});g.restore();}};
+  // highlights open as a list of passages; other counts open the titles
+  const click=isHl?(e,els,chart)=>{const t=barBooksTarget(e,els,chart);if(!t)return;const ds=chart.data.datasets[t.datasetIndex];
+      const items=(ds._books[t.index]||[]).flatMap(b=>hl.get(b)||[]);if(items.length)showHlItems(ds._labels[t.index],items);}:barBooksOnClick;
+  return new Chart(el.querySelector("canvas"),{type:"bar",data:{labels:rows.map(r=>r.name),datasets},
+    options:{indexAxis:"y",maintainAspectRatio:false,layout:{padding:{right:52}},onClick:click,onHover:barBooksHover,
+      plugins:{legend:{display:!!sub&&o.legend!=="hide",position:"bottom",labels:{boxWidth:10,boxHeight:10,font:{size:11},color:muted}},
+        tooltip:{callbacks:{title:cs=>cs[0]?(cs[0].dataset._labels[cs[0].dataIndex]||""):"",
+          label:c=>" "+(isHl?`${fmt(c.parsed.x)} ${c.parsed.x===1?what.replace(/s$/,""):what}`:measureText(o.metric,c.parsed.x))+(o.metric!=="books"?` · ${c.dataset._books[c.dataIndex].length} title${c.dataset._books[c.dataIndex].length===1?"":"s"}`:"")}},
+        subtitle:{display:!sub&&!!multiNote(dim)&&list.some(b=>dim.vals(b).length>1),text:multiNote(dim),position:"bottom",color:muted,font:{size:11}}},
+      scales:{x:{...ctx.valAxis,stacked:!!sub},y:{...wrapYAxis(ctx,0.36),stacked:!!sub}}},
+    plugins:[totals,barRowClicks]});
 }
 
 /* --- tile: mix by year (100% or stacked horizontal bars) --- */
@@ -369,10 +406,18 @@ Object.assign(WIDGETS,{
       {k:"top",label:"Spokes shown",choices:[["5","Top 5"],["8","Top 8"],["12","Top 12"]]},COLOR_OPT],
     title:o=>`${dimOf(o,"spokes").label} mix${o.year&&o.year!=="all"?` in ${o.year}`:""}`,
     render:renderRadar},
-  topGroups:{name:"Ranked bars",desc:"Rank the most-read authors, subgenres, countries or tags by books, pages or words.",
-    size:[2,3],defOpts:{by:"author",metric:"books",top:"10",color:""},scoped:true,
-    opts:[{k:"by",label:"Group by",choices:()=>dimChoices()},MEASURE_OPT,TOP_OPT,COLOR_OPT],
-    title:o=>`Most-read ${dimOf(o,"by").plural} by ${METRIC_NAME[o.metric||"books"].toLowerCase()}`,
+  // Count bars (key kept from "Top authors and categories"; saved "Highlights per book" tiles become this with Bars = Title)
+  topGroups:{name:"Count bars",desc:"Count titles, pages, words or highlights for each title, author, subgenre or other category, optionally split into segments.",
+    size:[2,3],defOpts:{by:"author",metric:"books",split:"",top:"10",only:"",legend:"show",color:""},scoped:true,catColors:true,
+    opts:[{k:"by",label:"Bars",choices:()=>[["title","Title"],...dimChoices()]},{k:"metric",label:"Count",choices:()=>COUNT_METRICS.filter(([k])=>k!=="hl"&&k!=="fav"||featureOn("highlights"))},
+      {k:"split",label:"Split each bar by",choices:o=>[["","Nothing"],...dimChoices(o&&o.by)]},TOP_OPT,
+      {k:"only",label:"Titles",choices:()=>[["","All titles"],...shareChoices()]},
+      {...LEGEND_OPT,when:o=>!!o.split},{...COLOR_OPT,when:o=>!o.split}],
+    title:o=>{const d=barDim(o.by),m=o.metric||"books",sub=o.split&&DIMS[o.split],only=o.only?` (${escapeHtml(sharePick(o.only).v)})`:"";
+      const t=m==="hl"||m==="fav"?`${m==="fav"?"Favorite highlights":"Highlights"} ${o.by==="title"?"per title":"by "+d.label.toLowerCase()}`
+        :m==="books"?`Most-read ${d.plural}`:`Most-read ${d.plural} by ${METRIC_NAME[m].toLowerCase()}`;
+      if(sub)return `${(COUNT_METRICS.find(c=>c[0]===m)||COUNT_METRICS[0])[1].replace(/ \(.*\)$/,"")} by ${d.label.toLowerCase()} and ${sub.label.toLowerCase()}${only}`;
+      return t+only;},
     render:renderTopGroups},
   // Categories by year: 100% bars, stacked bars or a line for each (key kept from "Mix by year";
   // saved "Trends by category" tiles become this with Chart = Lines)

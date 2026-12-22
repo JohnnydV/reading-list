@@ -17,9 +17,9 @@ function justDragged(){DASH_JUST_DRAGGED=true;setTimeout(()=>{DASH_JUST_DRAGGED=
     if(DASH_EDIT&&!e.target.closest(".wcard")){DASH_SEL=null;host.querySelectorAll(".wsel").forEach(x=>x.classList.remove("wsel"));}
     const b=e.target.closest("[data-wact]");
     if(!b){if(!DASH_EDIT||DASH_JUST_DRAGGED||e.target.closest("button,a,input,select,.wgrip"))return;
-      const c=e.target.closest(".wcard[data-wid]"),t=c&&findWidget(c.dataset.wid);if(t){selectTile(t.id);openWidgetEditor(t);}return;}
+      const c=e.target.closest(".wcard[data-wid]"),t=c&&findWidget(c.dataset.wid);if(t){selectTile(t.id);if(t.type)openWidgetEditor(t);else openWidgetPicker(t);}return;}
     const card=b.closest(".wcard"),ws=getDash().widgets,i=ws.findIndex(x=>x.id===card.dataset.wid);if(i<0)return;
-    if(b.dataset.wact==="edit")openWidgetEditor(ws[i]);
+    if(b.dataset.wact==="edit"){if(ws[i].type)openWidgetEditor(ws[i]);else openWidgetPicker(ws[i]);}
     else if(b.dataset.wact==="dup"){ws.splice(i+1,0,{...ws[i],id:wid(),opts:{...ws[i].opts}});saveDash();renderDashboard();}
     else if(b.dataset.wact==="remove")removeTile(ws[i].id);
   });
@@ -131,7 +131,7 @@ function dashKey(e){
 /* --- tile picker & editor (one modal): choose content, its options, and the tile's size --- */
 let wpCharts=[], wpState=null;
 function wpClear(){wpCharts.forEach(c=>{try{c.destroy();}catch(e){}});wpCharts=[];}
-function closeWidgetPicker(){const recolor=wpState&&wpState.catChanged;wpClear();wpState=null;document.getElementById("widgetOverlay").classList.remove("open");
+function closeWidgetPicker(){const recolor=wpState&&wpState.catChanged;wpClear();wpState=null;wpFill=null;document.getElementById("widgetOverlay").classList.remove("open");
   if(recolor){if(typeof render==="function")render();if(isBoardView())renderDashboard();}}
 // "+ Add tiles" (while editing the layout): your current tiles (each with its own ✕), then a gallery with live previews to add more.
 function autoTitleText(t){const def=t.type&&WIDGETS[t.type];if(!def)return "";const x=document.createElement("div");x.innerHTML=def.title(t.opts);
@@ -159,16 +159,18 @@ function wpRefresh(){   // after a remove/undo while the menu is open: update th
     fresh.innerHTML=wpCell(c.dataset.cell,"");const f=fresh.firstChild;
     c.classList.toggle("on",f.classList.contains("on"));c.querySelector(".wp-mark").innerHTML=f.querySelector(".wp-mark").innerHTML;});
 }
-function openWidgetPicker(){
-  wpClear();wpState=null;
-  document.getElementById("wpTitle").textContent="Add or Remove Tiles";
+let wpFill=null;   // an empty tile on the dashboard whose contents the gallery is choosing
+function openWidgetPicker(fill){
+  wpClear();wpState=null;wpFill=fill||null;
+  document.getElementById("wpTitle").textContent=wpFill?"Choose What to Show":"Add or Remove Tiles";
   document.getElementById("wpFoot").style.display="none";
   const ctx=dashCtx(),body=document.getElementById("wpBody");
   const mine=BOARD_INFO[BOARD].group, groups=Object.keys(WIDGET_GROUPS).sort((a,b)=>(b===mine)-(a===mine));
-  body.innerHTML=`<div id="wpMine">${wpMineHtml()}</div><div class="wp-sec">Add a tile <span class="wp-count">select one to add it</span></div>`+
+  body.innerHTML=(wpFill?`<div class="wp-sec">Choose what this tile shows <span class="wp-count">it keeps its place and size</span></div>`
+      :`<div id="wpMine">${wpMineHtml()}</div><div class="wp-sec">Add a tile <span class="wp-count">select one to add it</span></div>`)+
     groups.map((g,gi)=>`<div class="wp-group">${WIDGET_GROUPS[g]}</div><div class="wp-grid">`+
-      (gi===0?wpCell("custom",`<span class="wp-name">Create a Tile</span><span class="wp-desc">Build a tile from a chart type, a breakdown, a measure and the titles to include.</span><span class="wbody wp-prev"><span class="wp-blank">✎</span></span>`," wp-empty wp-create")+wpCell("",`<span class="wp-name">Empty tile</span><span class="wp-desc">Place and size a tile now, then choose what it shows later.</span>
-      <span class="wbody wp-prev"><span class="wp-blank">＋</span></span>`," wp-empty"):"")+
+      (gi===0?wpCell("custom",`<span class="wp-name">Create a Tile</span><span class="wp-desc">Build a tile from a chart type, a breakdown, a measure and the titles to include.</span><span class="wbody wp-prev"><span class="wp-blank">✎</span></span>`," wp-empty wp-create")+(wpFill?"":wpCell("",`<span class="wp-name">Empty tile</span><span class="wp-desc">Place and size a tile now, then choose what it shows later.</span>
+      <span class="wbody wp-prev"><span class="wp-blank">＋</span></span>`," wp-empty")):"")+
       Object.entries(WIDGETS).filter(([k,d])=>(d.group||"reading")===g&&!d.builder&&tileFeatureOn(k)).map(([k,d])=>wpCell(k,`<span class="wp-name">${d.name}</span><span class="wp-desc">${d.desc}</span><span class="wbody wp-prev"></span>`)).join("")+`</div>`).join("");
   document.getElementById("widgetOverlay").classList.add("open");
   // each preview is drawn at a real tile size (2 columns × 2 rows), then scaled down to fit, so text keeps its proportions
@@ -262,13 +264,10 @@ function wpForm(){
   const preset=presetOf(d.w,d.h), body=document.getElementById("wpBody"), keep=body.scrollTop;
   body.innerHTML=`<div class="wp-stage"><div class="wp-scale"><div class="card wcard wp-preview${d.w===1?" w1":""}" data-type="${d.type||""}">`+
       `<div class="whead"><h3 id="wpPrevTitle"></h3></div><div class="wbody" id="wpPrev"></div></div></div></div>`+
-    `<p class="wp-desc wp-about">${def?def.desc:"An empty tile keeps its place and size until its contents are chosen."}</p>`+
+    `<p class="wp-desc wp-about">${def?`<b>${escapeHtml(def.name)}</b> · ${def.desc}`:"An empty tile keeps its place and size until its contents are chosen."}`+
+      `${wpState.isNew||wpState.fill?` <button type="button" class="wp-back" data-wpback>Choose a different tile</button>`:""}</p>`+
     `<div class="wp-sec">Content</div><div class="wp-form">`+
     (def?`<div class="field wp-titlefield"><label>Custom title</label><input type="text" data-tiletitle maxlength="80" value="${escapeHtml(d.title||"")}" placeholder="${escapeHtml(autoTitleText(d))}"></div>`:"")+
-    `<div class="field"><label>Shows</label><select data-k="type"><option value=""${d.type?"":" selected"}>Nothing yet (empty tile)</option>`+
-      Object.keys(WIDGET_GROUPS).sort((a,b)=>(b===BOARD_INFO[BOARD].group)-(a===BOARD_INFO[BOARD].group)).map(g=>
-        `<optgroup label="${WIDGET_GROUPS[g]}">`+Object.entries(WIDGETS).filter(([,x])=>(x.group||"reading")===g).map(([k,x])=>
-          `<option value="${k}"${d.type===k?" selected":""}>${x.name}</option>`).join("")+`</optgroup>`).join("")+`</select></div>`+
     opts.filter(f=>f.choices).map(f=>{const ch=typeof f.choices==="function"?f.choices(d.opts):f.choices;
       return sel("o."+f.k,f.label,ch,ch.some(c=>c[0]===d.opts[f.k])?d.opts[f.k]:ch[0][0]).replace(/<\/div>$/,
         `<label class="wp-qshow" title="Show this as a dropdown in the tile, for quick changes that aren’t saved"><input type="checkbox" data-qshow="${f.k}"${quickKeys(d).includes(f.k)?" checked":""}> Show in tile</label></div>`);}).join("")+
@@ -309,7 +308,10 @@ function wpPreview(){
   document.getElementById("wpCancel").onclick=closeWidgetPicker;
   ov.addEventListener("click",e=>{if(e.target===ov){closeWidgetPicker();return;}
     const x=e.target.closest(".wp-x");if(x){removeTile(x.dataset.rmid);return;}
-    const t=e.target.closest(".wp-tile");if(t){openWidgetEditor(newTile(t.dataset.type||null),true);return;}
+    if(e.target.closest("[data-wpback]")){const f=wpState&&wpState.fill;openWidgetPicker(f||null);return;}
+    const t=e.target.closest(".wp-tile");
+    if(t&&wpFill){const ty=t.dataset.type||null,f=wpFill;openWidgetEditor({...f,type:ty,opts:defOpts(ty)},false);wpState.fill=f;wpForm();return;}
+    if(t){openWidgetEditor(newTile(t.dataset.type||null),true);return;}
     if(!wpState)return;
     const mv=e.target.closest(".wp-mv");
     if(mv){const li=mv.closest(".wp-orow"),k=li.parentElement.dataset.multi,ord=wpState.order[k],i=ord.indexOf(li.dataset.v),j=i+(+mv.dataset.mv);

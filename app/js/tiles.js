@@ -138,12 +138,6 @@ const WIDGETS={
     size:[4,3],defOpts:{metric:"books",color:""},scoped:true,opts:[METRIC_OPT,COLOR_OPT],
     title:o=>`Reading trend`,
     render:renderYearVsAvg},
-  hlBooks:{name:"Highlight count bars",desc:"Rank titles by how many highlights they have.",
-    size:[2,3],defOpts:{top:"10",count:"all",color:""},scoped:true,
-    opts:[{k:"top",label:"Show",choices:[["10","Top 10"],["20","Top 20"],["all","All books"]]},
-          {k:"count",label:"Count",choices:[["all","All highlights"],["fav","Favorites only"]]},HL_ONLY_OPT,COLOR_OPT],
-    title:o=>`${o.count==="fav"?"Favorites":"Highlights"} per book`,
-    render:renderHlBooks},
   randomHl:{name:"Daily highlight",desc:"Surface a random highlight, new each day.",
     size:[2,2],defOpts:{from:"all"},html:true,scoped:true,
     opts:[{k:"from",label:"From",choices:[["all","All highlights"],["fav","Favorites only"]]},HL_ONLY_OPT],
@@ -175,7 +169,7 @@ function newTile(type,over){const sz=type?WIDGETS[type].size:[2,2];
 function defaultDash(){
   return {v:2,widgets:[newTile("stats"),newTile("stats",{opts:{...defOpts("stats"),period:"all"}}),newTile("waffle"),newTile("genre"),newTile("genre",{opts:{...defOpts("genre"),inner:"gender",outer:""}}),
     newTile("topGroups",{opts:{...defOpts("topGroups"),by:"region",top:"all"}}),newTile("topGroups",{opts:{...defOpts("topGroups"),by:"subgenre"}}),
-    newTile("hlBooks"),newTile("yearVsAvg",{w:2}),newTile("booksYear"),newTile("booksYear",{opts:{...defOpts("booksYear"),metric:"words"}}),newTile("yearTable")]};
+    newTile("topGroups",{opts:{...defOpts("topGroups"),by:"title",metric:"hl"}}),newTile("yearVsAvg",{w:2}),newTile("booksYear"),newTile("booksYear",{opts:{...defOpts("booksYear"),metric:"words"}}),newTile("yearTable")]};
 }
 // Older layouts: the per-device list from before widgets, and the first widget version (h = s|m|l or content-sized).
 const OLD_H={s:2,m:3,l:4};
@@ -187,7 +181,7 @@ function migrateDash(d){
   const ws=[];
   old.forEach(it=>{if(!it||it.visible===false)return;const m=mergedTile({type:it.key,opts:{}});
     if(WIDGETS[m.type])ws.push(newTile(m.type,{w:it.width==="full"?4:2,opts:{...defOpts(m.type),...m.opts}}));});
-  NEW_WIDGETS.forEach(t=>ws.push(newTile(t)));
+  NEW_WIDGETS.forEach(t=>ws.push(WIDGETS[t]?newTile(t):{id:wid(),type:t,w:2,h:3,opts:{}}));   // retired types are converted when the layout is checked
   return {v:2,widgets:ws};
 }
 let DASH_CHECKED=null;   // normalize once per loaded layout, so callers can hold on to the same arrays and objects
@@ -203,6 +197,7 @@ const TILE_MERGED={
   sub:o=>["topGroups",{by:"subgenre",metric:"books",top:"10"}],
   wordsYear:o=>["booksYear",{...o,metric:"words"}],
   groupTrend:o=>["mixYear",{...o,scale:"lines"}],
+  hlBooks:o=>["topGroups",{by:"title",metric:o.count==="fav"?"fav":"hl",top:o.top||"10",only:o.only||"",color:o.color||""}],
   groupTable:o=>["yearTable",{by:o.by||"author",top:o.top||"20",sort:!o.sort||o.sort==="titles"?"books":o.sort,cols:"books,words,pages,avg,share,first,last"}]};
 function mergedTile(x){const m=x&&TILE_MERGED[x.type];if(!m)return x;const [type,opts]=m(x.opts||{});
   const y={...x,type,opts};if(Array.isArray(y.quick))y.quick=y.quick.filter(k=>WIDGETS[type].opts.some(f=>f.k===k));return y;}
@@ -244,7 +239,7 @@ function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p
 /* --- in-tile view dropdowns: quick, temporary changes to a tile's settings (memory only; back to the saved
    settings on restart, in Edit Layout, or when the tile is saved under ⚙) --- */
 const TILE_VIEW={};
-const QUICK={stats:["period"],genre:["inner","outer"],booksYear:["metric","by"],waffle:["metric","colorBy"],worldMap:["metric","only"],yearVsAvg:["metric"],hlBooks:["count"],
+const QUICK={stats:["period"],genre:["inner","outer"],booksYear:["metric","by"],waffle:["metric","colorBy"],worldMap:["metric","only"],yearVsAvg:["metric"],
   yearTable:["by","colsBy","value"],modelFit:["source","colorBy"],modelCalib:["source","groupBy"],modelStats:["source"],modelShare:["compare"],
   topGroups:["by","metric"],sharePlane:["x","y"],radar:["spokes","metric","year"],mixYear:["split","metric","scale","values"],timeline:["colorBy","by"]};
 // the options shown as dropdowns in a tile's header: the tile's own pick (⚙ → "Show in tile"), else the defaults above
