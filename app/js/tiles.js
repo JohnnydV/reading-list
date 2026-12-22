@@ -75,7 +75,7 @@ const MODEL_SRC={k:"source",label:"Data",choices:[["mine","My library"],["traini
 const MODEL_COLOR={k:"colorBy",label:"Color by",choices:o=>o.source==="training"?[["topic","Topic"],["fiction","Fiction / Nonfiction"]]:[["subgenre","Subgenre"],["genre","Genre"]]};
 const cap1=s=>s?s[0].toUpperCase()+s.slice(1):s, known=v=>v&&v!=="unknown"?v:null;   // books with no known value sit out that grouping
 const ERR_GROUPS=[{k:"topic",label:"Topic",f:t=>cap1(t.g)},{k:"fiction",label:"Fiction or nonfiction",f:t=>t.f?"Fiction":"Nonfiction"},
-  {k:"region",label:"Author's region",f:t=>known(t.r)},{k:"gender",label:"Author gender",f:t=>known(t.gn)}];
+  {k:"region",label:"Author region",f:t=>known(t.r)},{k:"gender",label:"Author gender",f:t=>known(t.gn)}];
 const LEGEND_OPT={k:"legend",label:"Legend",choices:[["show","Show"],["hide","Hide"]]};
 const SHARE_KEYS={genre:()=>BASE_CATS.genre,gender:()=>BASE_CATS.gender,region:()=>BASE_CATS.region};   // the Gutenberg sample only has the built-in categories
 const SHARE_NAME={genre:"Genre mix",gender:"Author gender",region:"Region mix"};
@@ -112,7 +112,7 @@ const WIDGETS={
     render:renderStats},
   genre:chartWidget("genre","Fiction and nonfiction, split into subgenres",[2,3]),
   gender:chartWidget("gender","Share of books by author gender",[2,3]),
-  region:chartWidget("region","Books by authors' region of origin",[2,3]),
+  region:chartWidget("region","Books by author region",[2,3]),
   sub:chartWidget("sub","Up to 8 most-read subgenres",[2,3]),
   booksYear:chartWidget("booksYear","Books finished per calendar or publication year",[4,3],"blue",true),
   wordsYear:chartWidget("wordsYear","Words read per calendar or publication year",[4,3],"mauve",true),
@@ -227,7 +227,7 @@ function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p
 const TILE_VIEW={};
 const QUICK={stats:["period"],booksYear:["by"],wordsYear:["by"],waffle:["metric","colorBy"],yearVsAvg:["metric"],hlBooks:["count"],
   yearTable:["by"],modelFit:["source","colorBy"],modelCalib:["groupBy"],modelShare:["compare"],
-  topGroups:["by","metric"],groupTrend:["split","metric","values"],sharePlane:["x","y"],radar:["spokes","year"],mixYear:["split","metric","scale"],groupTable:["by","sort"],timeline:["colorBy","by"],worldMap:["metric"]};
+  topGroups:["by","metric"],groupTrend:["split","metric","values"],sharePlane:["x","y"],radar:["spokes","metric","year"],mixYear:["split","metric","scale"],groupTable:["by","sort"],timeline:["colorBy","by"],worldMap:["metric"]};
 // the options shown as dropdowns in a tile's header: the tile's own pick (⚙ → "Show in tile"), else the defaults above
 function quickKeys(inst){const def=inst.type&&WIDGETS[inst.type];if(!def)return [];
   const ks=Array.isArray(inst.quick)?inst.quick:(QUICK[inst.type]||[]);
@@ -244,7 +244,7 @@ function quickHtml(inst){
   const o=viewInst(inst).opts;
   const sels=keys.map(k=>{const f=def.opts.find(x=>x.k===k);if(!f||!f.choices)return "";
     const ch=typeof f.choices==="function"?f.choices(o):f.choices,cur=String(o[k]??"");
-    return `<select data-qk="${k}" title="${escapeHtml(f.label)}" aria-label="${escapeHtml(f.label)}">${optionsHtml(ch,cur)}</select>`;}).join("");
+    return `<select data-qk="${k}" title="${escapeHtml(f.label)}" aria-label="${escapeHtml(f.label)}">${optionsHtml(ch.map(([v,l,g])=>[v,String(l).replace(/ \(.*\)$/,""),g]),cur)}</select>`;}).join("");
   const changed=TILE_VIEW[inst.id]&&Object.keys(TILE_VIEW[inst.id]).length;
   return `<div class="wquick">${sels}${changed?`<button type="button" data-qreset title="Back to this tile’s saved view" aria-label="Back to this tile’s saved view">↺</button>`:""}</div>`;
 }

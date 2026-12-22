@@ -223,8 +223,8 @@ function editReadingFromProfile(rs,btn){
 /* --- Edit details: book-level fields, applied to every reading of this book --- */
 const PROF_FIELDS=[
   ["title","Title","text"],["subtitle","Subtitle","text"],["authorFirst","Author first name","text"],["authorLast","Author last name","text"],
-  ["genre","Genre","genre"],["subgenre","Subgenre","sub"],["gender","Author gender","gender"],["country","Author's country of origin","country"],
-  ["region","Author's region of origin","region"],["pages","Pages","num"],["published","Published (year)","num"]];
+  ["genre","Genre","genre"],["subgenre","Subgenre","sub"],["gender","Author gender","gender"],["country","Author country of birth","country"],
+  ["region","Author region","region"],["pages","Pages","num"],["published","Published (year)","num"]];
 // A field's value across every reading: the shared value, or null when the readings disagree.
 function sharedValue(rs,k){const vs=new Set(rs.map(r=>r[k]==null||r[k]===""?"":String(r[k])));return vs.size===1?[...vs][0]:null;}
 function renderProfileEdit(b,rs){

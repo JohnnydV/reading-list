@@ -27,8 +27,8 @@ const DIMS={
   author:{label:"Author",plural:"authors",vals:b=>[...new Set(authorsOf(b).map(personName).filter(Boolean))]},
   genre:{label:"Genre",plural:"genres",cat:true,vals:b=>b.genre?[b.genre]:[]},
   subgenre:{label:"Subgenre",plural:"subgenres",cat:true,vals:b=>b.subgenre?[b.subgenre]:[]},
-  region:{label:"Author's region",plural:"regions",cat:true,vals:b=>valsOf(b,"region")},
-  country:{label:"Author's country of birth",plural:"countries",vals:b=>[...new Set(valsOf(b,"country").map(mapCountry))]},
+  region:{label:"Author region",plural:"regions",cat:true,vals:b=>valsOf(b,"region")},
+  country:{label:"Author country of birth",plural:"countries",vals:b=>[...new Set(valsOf(b,"country").map(mapCountry))]},
   gender:{label:"Author gender",plural:"author genders",cat:true,vals:b=>valsOf(b,"gender")},
   tag:{label:"Tag",plural:"tags",feature:"tags",vals:b=>typeof bookTags==="function"?bookTags(b):[]},
   decade:{label:"Decade published",plural:"decades",vals:b=>b.published?[pubLabel(Math.floor(b.published/10)*10,true)]:[]},
@@ -149,7 +149,7 @@ function renderWorldMap(el,inst,ctx){
   const paths=Object.entries(W.c).map(([n,d])=>{const g=by.get(n);
     return `<path d="${d}" data-c="${escapeHtml(n)}" fill="${shade(g?g.v:0)}"${g?' class="has"':""}></path>`;}).join("");
   const legend=max?`<span class="wmap-legt">${METRIC_NAME[o.metric||"books"]} Read</span><span>${o.metric==="words"?fmtK(1):1}</span><span class="wmap-ramp" style="background:linear-gradient(90deg,${shade(1)},${shade(max)})"></span><span>${o.metric==="words"?fmtK(max):fmt(max)}</span>`:"";
-  el.innerHTML=`<div class="wmap"><svg viewBox="0 0 ${W.w} ${W.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="World map of titles read by author's country of birth">${paths}</svg>
+  el.innerHTML=`<div class="wmap"><svg viewBox="0 0 ${W.w} ${W.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="World map of titles read by author country of birth">${paths}</svg>
     <div class="wmap-foot"><span class="wmap-leg">${legend}</span>${off.length?`<span class="wmap-off">Not on the map: ${off.map(g=>`<button type="button" class="plink" data-c="${escapeHtml(g.name)}">${escapeHtml(g.name)}</button> (${o.metric==="words"?fmtK(g.v):fmt(g.v)})`).join(", ")}</span>`:""}
     ${!groups.length?`<span class="wempty">No titles${scopeWord(ctx)} have a country of birth yet.</span>`:""}</div>
     <div class="wmap-tip" hidden></div></div>`;
@@ -166,7 +166,7 @@ function renderWorldMap(el,inst,ctx){
 
 
 /* --- tile: timeline, one dot per title, stacked by publication year or by month finished --- */
-const TL_COLOR={genre:"Genre",subgenre:"Subgenre",region:"Author's region",gender:"Author gender"};
+const TL_COLOR={genre:"Genre",subgenre:"Subgenre",region:"Author region",gender:"Author gender"};
 function renderTimeline(el,inst,ctx){
   const o=inst.opts,pub=o.by==="published",colorDim=DIMS[o.colorBy]||DIMS.genre;
   const yOf=b=>{if(pub)return Number.isFinite(+b.published)&&b.published!==""&&b.published!=null?+b.published:null;
@@ -281,7 +281,7 @@ function renderSharePlane(el,inst,ctx){
 }
 
 /* --- tile: radar — the mix of one category (subgenre, region…) across everything in Show, or one year of it --- */
-function radarYears(){return [["all","All selected titles"],...[...new Set(BOOKS.map(b=>b.year).filter(Boolean))].sort((a,b)=>b-a).map(y=>[String(y),String(y)])];}
+function radarYears(){return [["all","All years"],...[...new Set(BOOKS.map(b=>b.year).filter(Boolean))].sort((a,b)=>b-a).map(y=>[String(y),String(y)])];}
 function renderRadar(el,inst,ctx){
   const o=inst.opts,dim=dimOf(o,"spokes"),measure=metricVal(o);
   const list=o.year&&o.year!=="all"?ctx.list.filter(b=>String(b.year)===String(o.year)):ctx.list;
