@@ -781,3 +781,4 @@ td,.ytable td{font-size:14px;font-weight:300}
 .dash-editing .wmap{pointer-events:none}
 .wbody>.colhost{flex:1;min-height:0}   /* a tile table with a column picker: let its scroll area fill the tile */
 .tl-note{position:absolute;left:0;bottom:0;font-size:11px;color:var(--muted)}
+.tgl-ico{font-size:1.1em;line-height:1;margin-right:2px}

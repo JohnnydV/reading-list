@@ -138,7 +138,8 @@ let WORLD=null;
 function worldMap(){if(WORLD)return WORLD;try{WORLD=JSON.parse(document.getElementById("worldmap").textContent);}catch(e){WORLD={w:1000,h:440,c:{}};}return WORLD;}
 function renderWorldMap(el,inst,ctx){
   const o=inst.opts,W=worldMap(),measure=metricVal(o);
-  const groups=groupBy(ctx.list,DIMS.country,measure),by=new Map(groups.map(g=>[g.name,g]));
+  const only=o.only?sharePick(o.only):null,list=only?ctx.list.filter(b=>only.dim.vals(b).includes(only.v)):ctx.list;
+  const groups=groupBy(list,DIMS.country,measure),by=new Map(groups.map(g=>[g.name,g]));
   const max=Math.max(0,...groups.filter(g=>W.c[g.name]).map(g=>g.v));
   const total=groups.reduce((s,g)=>s+g.v,0);
   const off=groups.filter(g=>!W.c[g.name]).sort((a,b)=>b.v-a.v);
@@ -346,7 +347,8 @@ Object.assign(WIDGETS,{
     title:o=>`Timeline by ${o.by==="finished"?"date finished":"publication year"}`,
     render:renderTimeline},
   worldMap:{name:"World map",desc:"Countries shaded by titles, pages or words read (author country of birth)",
-    size:[4,4],defOpts:{metric:"books",color:""},html:true,scoped:true,opts:[MEASURE_OPT,COLOR_OPT],
+    size:[4,4],defOpts:{metric:"books",only:"",color:""},html:true,scoped:true,
+    opts:[MEASURE_OPT,{k:"only",label:"Titles",choices:()=>[["","All titles"],...shareChoices()]},COLOR_OPT],
     title:o=>`${METRIC_NAME[o.metric||"books"]} by author country of birth`,
     render:renderWorldMap},
 });

@@ -225,9 +225,9 @@ function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p
 /* --- in-tile view dropdowns: quick, temporary changes to a tile's settings (memory only; back to the saved
    settings on restart, in Edit Layout, or when the tile is saved under ⚙) --- */
 const TILE_VIEW={};
-const QUICK={stats:["period"],booksYear:["by"],wordsYear:["by"],waffle:["metric","colorBy"],yearVsAvg:["metric"],hlBooks:["count"],
+const QUICK={stats:["period"],booksYear:["by"],wordsYear:["by"],waffle:["metric","colorBy"],worldMap:["metric","only"],yearVsAvg:["metric"],hlBooks:["count"],
   yearTable:["by"],modelFit:["source","colorBy"],modelCalib:["groupBy"],modelShare:["compare"],
-  topGroups:["by","metric"],groupTrend:["split","metric","values"],sharePlane:["x","y"],radar:["spokes","metric","year"],mixYear:["split","metric","scale"],groupTable:["by","sort"],timeline:["colorBy","by"],worldMap:["metric"]};
+  topGroups:["by","metric"],groupTrend:["split","metric","values"],sharePlane:["x","y"],radar:["spokes","metric","year"],mixYear:["split","metric","scale"],groupTable:["by","sort"],timeline:["colorBy","by"]};
 // the options shown as dropdowns in a tile's header: the tile's own pick (⚙ → "Show in tile"), else the defaults above
 function quickKeys(inst){const def=inst.type&&WIDGETS[inst.type];if(!def)return [];
   const ks=Array.isArray(inst.quick)?inst.quick:(QUICK[inst.type]||[]);
@@ -310,7 +310,7 @@ function renderDashboard(){
   // one entry point: Edit layout; while editing, + Add tiles opens the gallery and each tile has its own ✕
   const eb=document.getElementById("dashEditBtn");eb.textContent=DASH_EDIT?"Done":"Edit Layout";eb.classList.toggle("primary",DASH_EDIT);
   document.getElementById("dashAddBtn").hidden=!DASH_EDIT;
-  const zb=document.getElementById("dashZoomBtn");zb.hidden=!DASH_EDIT;zb.textContent=DASH_ZOOM==="overview"?"Show Charts":"Zoom Out";
+  const zb=document.getElementById("dashZoomBtn");zb.hidden=!DASH_EDIT;zb.innerHTML=`<span class="tgl-ico" aria-hidden="true">⇄</span> ${DASH_ZOOM==="overview"?"Show Charts":"Tile Layout"}`;
   document.getElementById("dashEditHint").hidden=!DASH_EDIT;
   host.innerHTML=ws.map(tileHtml).join("")+
     (!ws.length?`<div class="card wcard wempty-card" style="grid-column:1/-1">This tab is empty. <button class="btn sm" data-addtiles>+ Add Tiles</button></div>`:"");
