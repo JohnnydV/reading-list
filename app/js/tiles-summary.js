@@ -105,31 +105,82 @@ function renderMixYear(el,inst,ctx){
 }
 
 /* --- tile: summary table by author / subgenre / … --- */
-const GT_COLS=[
-  {k:"titles",label:"Titles",f:g=>fmt(g.books.length),n:g=>g.books.length},
-  {k:"words",label:"Words",f:g=>fmtK(g.words),n:g=>g.words},
-  {k:"pages",label:"Pages",f:g=>fmt(g.pages),n:g=>g.pages},
-  {k:"avg",label:"Avg. pages",f:g=>g.books.length?fmt(Math.round(g.pages/g.books.length)):"—",n:g=>g.books.length?g.pages/g.books.length:0},
-  {k:"share",label:"Share of words",f:(g,t)=>t.words?Math.round(g.words/t.words*100)+"%":"—",n:g=>g.words},
-  {k:"first",label:"First read",f:g=>g.first||"—",n:g=>g.first||""},
-  {k:"last",label:"Last read",f:g=>g.last||"—",n:g=>g.last||""},
-];
-function renderGroupTable(el,inst,ctx){
-  const o=inst.opts,dim=dimOf(o,"by");
-  const rows=groupBy(ctx.list,dim,()=>0).map(g=>{const ds=g.books.map(b=>String(b.dateFinished||b.dateStarted||"").slice(0,10)).filter(Boolean).sort();
-    return {...g,words:g.books.reduce((s,b)=>s+wordsOf(b),0),pages:g.books.reduce((s,b)=>s+(b.pages||0),0),first:ds[0]||"",last:ds[ds.length-1]||""};});
-  if(!rows.length){el.innerHTML=`<div class="wempty">No titles${scopeWord(ctx)} have a ${dim.label.toLowerCase()} yet.</div>`;return null;}
-  const sortCol=GT_COLS.find(c=>c.k===o.sort)||GT_COLS[0];
-  rows.sort((a,b)=>{const x=sortCol.n(a),y=sortCol.n(b);return (typeof x==="string"?String(y).localeCompare(x):y-x)||a.name.localeCompare(b.name);});
-  const shown=o.top==="all"?rows:rows.slice(0,+o.top||20);
-  const tot={words:rows.reduce((s,g)=>s+g.words,0)};
-  el.innerHTML=`<div class="wscroll wtablescroll"><table class="ytable gtable"><thead><tr><th>${escapeHtml(dim.label)}</th>${GT_COLS.map(c=>`<th class="num">${c.label}</th>`).join("")}</tr></thead><tbody>`+
-    shown.map((g,i)=>`<tr data-gi="${i}" class="clickable" tabindex="0"><td>${dim.cat||dim.color?`<span class="gdot" style="background:${dimColor(dim,g.name,"")}"></span>`:""}${escapeHtml(g.name)}</td>`+
-      GT_COLS.map(c=>`<td class="num">${c.f(g,tot)}</td>`).join("")+`</tr>`).join("")+
-    `</tbody></table>${shown.length<rows.length?`<div class="wempty">${rows.length-shown.length} more ${dim.plural} not shown.</div>`:""}</div>`;
-  const open=tr=>{const g=shown[+tr.dataset.gi];if(g)showBarBooks(g.name,g.books);};
-  el.onclick=e=>{const tr=e.target.closest("tr[data-gi]");if(tr&&!DASH_EDIT)open(tr);};
-  el.onkeydown=e=>{const tr=e.target.closest("tr[data-gi]");if(tr&&e.key==="Enter")open(tr);};
+/* --- tile: Summary table, a pivot table ---
+   Rows: years (read or published) or a category. Columns: summary figures (a checklist), or a second field with a
+   column for each of its values, each cell showing the chosen value. Totals on both sides; select a row or cell to see its titles. */
+const sumOf=(bs,f)=>bs.reduce((s,b)=>s+f(b),0);
+const PIVOT_FIGS=[
+  {k:"books",label:"Titles",n:bs=>bs.length},
+  {k:"words",label:"Words",n:bs=>sumOf(bs,wordsOf)},
+  {k:"pages",label:"Pages",n:bs=>sumOf(bs,b=>b.pages||0)},
+  {k:"avg",label:"Avg. pages",n:bs=>bs.length?Math.round(sumOf(bs,b=>b.pages||0)/bs.length):null},
+  {k:"median",label:"Median pages",n:bs=>bs.length?median(bs.map(b=>b.pages||0)):null},
+  {k:"wpp",label:"Words per page",n:bs=>{const p=sumOf(bs,b=>b.pages||0);return p?Math.round(sumOf(bs,wordsOf)/p):null;}},
+  {k:"fic",label:"Fiction",n:bs=>bs.filter(b=>b.genre==="Fiction").length},
+  {k:"nonfic",label:"Nonfiction",n:bs=>bs.filter(b=>b.genre==="Nonfiction").length},
+  {k:"genders",label:"Author genders (a column for each)",gender:true},
+  {k:"share",label:"Share of words",n:(bs,all)=>{const t=sumOf(all,wordsOf);return t?sumOf(bs,wordsOf)/t*100:null;},pct:true},
+  {k:"first",label:"First read",n:bs=>bs.map(b=>String(b.dateFinished||b.dateStarted||"").slice(0,10)).filter(Boolean).sort()[0]||null,text:true},
+  {k:"last",label:"Last read",n:bs=>bs.map(b=>String(b.dateFinished||b.dateStarted||"").slice(0,10)).filter(Boolean).sort().pop()||null,text:true},
+  {k:"hl",label:"Highlights",n:bs=>{const ks=new Set(bs.map(b=>normTitle(b.title||"")));return HL.filter(h=>ks.has(h.key||normTitle(h.title||""))).length;}}];
+const PIVOT_VALUES=[["books","Titles"],["pages","Pages"],["words","Words"],["avg","Avg. pages"],["rowpct","Share of row (titles)"],["colpct","Share of column (titles)"]];
+const isYearRows=k=>YEAR_ROWS.includes(k||"read");
+function pivotFieldChoices(skip){return [...YEAR_BY_OPT.choices.filter(([k])=>k!==skip).map(([k,l])=>[k,l,"Years"]),
+  ...dimChoices("decade").filter(([k])=>k!==skip).map(([k,l])=>[k,l,"Categories"])];}
+const pivotFieldLabel=k=>isYearRows(k)?{read:"Year read",pubDecade:"Decade published",pubYear:"Year published"}[k]:(DIMS[k]||DIMS.author).label;
+// groups of a field: years keep their order; a category is largest first, its 12 largest values for columns plus "Other"
+function pivotGroups(k,list,ctx,cap){
+  if(isYearRows(k)){const g=yearGroups({...ctx,all:list,by:k});return g.labels.map((l,i)=>({name:String(l),books:g.groups[i]})).filter(x=>x.books.length||k==="pubDecade");}
+  const dim=DIMS[k]||DIMS.author;let gs=groupBy(list,dim,()=>1).sort((a,b)=>b.v-a.v||a.name.localeCompare(b.name));
+  if(cap&&gs.length>cap){const keep=new Set(gs.slice(0,cap-1).map(g=>g.name));gs=gs.slice(0,cap-1);
+    const rest=list.filter(b=>dim.vals(b).some(v=>!keep.has(v)));if(rest.length)gs.push({name:"Other",books:rest,other:true});}
+  return gs;
+}
+function fmtFig(f,v){if(v==null||v==="")return "—";if(f.text)return escapeHtml(String(v));if(f.pct)return Math.round(v)+"%";return fmt(Math.round(v));}
+function renderPivot(el,inst,ctx){
+  const o={...WIDGETS.yearTable.defOpts,...inst.opts},rk=o.by||"read",ck=o.colsBy||"",yr=isYearRows(rk);
+  let list=ctx.all;
+  if(o.only){const pk=sharePick(o.only);list=list.filter(b=>pk.dim.vals(b).includes(pk.v));}
+  let rows=pivotGroups(rk,list,ctx,0);
+  if(!rows.length){el.innerHTML=`<div class="wempty">No titles${scopeWord(ctx)} to summarize.</div>`;return null;}
+  const rowDim=!yr&&(DIMS[rk]||DIMS.author),dot=n=>rowDim&&(rowDim.cat||rowDim.color)?`<span class="gdot" style="background:${dimColor(rowDim,n,"")}"></span>`:"";
+  // columns: [{label, cell(rowBooks) → [text, books|null], n(rowBooks) → sort number}]
+  let cols;
+  if(!ck){
+    const gcols=catList("gender").filter(x=>list.some(b=>hasVal(b,"gender",x)))
+      .map(x=>({label:escapeHtml(x),cell:bs=>{const m=bs.filter(b=>hasVal(b,"gender",x));return [fmt(m.length),m];},n:bs=>bs.filter(b=>hasVal(b,"gender",x)).length}));
+    cols=String(o.cols||"").split(",").flatMap(k=>{const f=PIVOT_FIGS.find(c=>c.k===k);return !f?[]:f.gender?gcols:
+      [{label:f.label,cell:bs=>[fmtFig(f,f.n(bs,list)),null],n:bs=>f.n(bs,list)}];});
+  } else {
+    const cgs=pivotGroups(ck,list,ctx,12),val=o.value||"books";
+    const meas=bs=>val==="pages"?sumOf(bs,b=>b.pages||0):val==="words"?sumOf(bs,wordsOf):val==="avg"?(bs.length?sumOf(bs,b=>b.pages||0)/bs.length:null):bs.length;
+    const show=(v)=>v==null?"—":val==="rowpct"||val==="colpct"?Math.round(v)+"%":val==="words"?fmtK(v):fmt(Math.round(v));
+    const colTot=new Map(cgs.map(c=>[c,c.books.length]));
+    const mk=(label,cbs)=>{const set=cbs&&new Set(cbs);return {label,cell:bs=>{const m=set?bs.filter(b=>set.has(b)):bs;
+      const v=val==="rowpct"?(bs.length?m.length/bs.length*100:null):val==="colpct"?((set?cbs.length:list.length)?m.length/(set?cbs.length:list.length)*100:null):meas(m);
+      return [m.length||val==="avg"?show(v):"—",m.length?m:null];},n:bs=>{const m=set?bs.filter(b=>set.has(b)):bs;return meas(m)||0;}};};
+    cols=[...cgs.map(c=>mk(escapeHtml(c.name),c.books)),{...mk("Total",null),total:true}];
+  }
+  // which rows, in which order
+  if(yr){if(o.order!=="old")rows.reverse();}
+  else{
+    if(o.sort==="name")rows.sort((a,b)=>a.name.localeCompare(b.name));
+    else if(ck)rows.sort((a,b)=>cols[cols.length-1].n(b.books)-cols[cols.length-1].n(a.books));
+    else{const f=PIVOT_FIGS.find(c=>c.k===o.sort&&!c.gender)||PIVOT_FIGS[0];
+      rows.sort((a,b)=>{const x=f.n(a.books,list),y=f.n(b.books,list);return (f.text?String(y||"").localeCompare(String(x||"")):(y||0)-(x||0))||a.name.localeCompare(b.name);});}
+  }
+  const allRows=rows.length;if(!yr&&o.top!=="all")rows=rows.slice(0,+o.top||20);
+  const cells=[];   // books behind each clickable cell
+  const tr=(name,bs,cls,label)=>{const i=cells.push({name,books:bs})-1;
+    return `<tr data-ci="${i}" class="clickable${cls?" "+cls:""}" tabindex="0"><td>${label}</td>`+cols.map(c=>{const [t,m]=c.cell(bs);
+      if(!m||!ck)return `<td${c.total?' class="ptot"':""}>${t}</td>`;const j=cells.push({name:`${name} · ${c.label.replace(/<[^>]+>/g,"")}`,books:m})-1;
+      return `<td data-ci="${j}" class="pcell${c.total?" ptot":""}">${t}</td>`;}).join("")+`</tr>`;};
+  el.innerHTML=`<div class="wscroll wtablescroll"><table class="ytable gtable${ck?" pivot":""}"><thead><tr><th>${escapeHtml(yr&&rk!=="pubDecade"?"Year":yr?"Decade":rowDim.label)}</th>${cols.map(c=>`<th>${c.label}</th>`).join("")}</tr></thead><tbody>`+
+    rows.map(r=>tr(r.name,r.books,"",dot(r.name)+escapeHtml(r.name))).join("")+tr("All titles",yr&&rk!=="read"?list.filter(b=>b.published):list,"total","All")+`</tbody></table>`+
+    (rows.length<allRows?`<div class="wempty">${allRows-rows.length} more ${rowDim.plural} not shown.</div>`:"")+`</div>`;
+  const open=t=>{const c=cells[+t.dataset.ci];if(c&&c.books.length)showBarBooks(c.name,c.books);};
+  el.onclick=e=>{if(DASH_EDIT)return;const t=e.target.closest("[data-ci]");if(t)open(t);};
+  el.onkeydown=e=>{const t=e.target.closest("tr[data-ci]");if(t&&e.key==="Enter")open(t);};
   return null;
 }
 
@@ -335,17 +386,22 @@ Object.assign(WIDGETS,{
       ?`${{year:"",running:"Running total of ",share:"Share of "}[o.values||"year"]}${(o.values||"year")==="year"?METRIC_NAME[o.metric||"books"]:METRIC_NAME[o.metric||"books"].toLowerCase()} by ${dimOf(o,"split").label.toLowerCase()} ${BY_TITLE[o.rows]?BY_TITLE[o.rows].replace(/^by /,"per "):"per year"}`
       :`${dimOf(o,"split").label} mix of ${METRIC_NAME[o.metric||"books"].toLowerCase()} ${BY_TITLE[o.rows]||"by year"}`,
     render:(el,inst,ctx)=>inst.opts.scale==="lines"?renderGroupTrend(el,inst,ctx):renderMixYear(el,inst,ctx)},
-  // Summary table: a row for each year (or decade/year published) or for each author, subgenre, country…
-  // (key kept from the year table; saved category tables become this with their Rows)
-  yearTable:{name:"Summary table",desc:"Tabulate titles, words, pages and more for each year, author, subgenre, country or other category.",
-    size:[4,4],defOpts:{by:"read",order:"new",cols:"books,words,pages,wpp,fic,nonfic,genders,median",sort:"titles",top:"20"},html:true,scoped:true,
-    opts:[{k:"by",label:"Rows",choices:()=>[...YEAR_BY_OPT.choices.map(([k,l])=>[k,l,"Years"]),...dimChoices("decade").map(([k,l])=>[k,l,"Categories"])]},
-      {k:"order",label:"Order",choices:[["new","Newest first"],["old","Oldest first"]],when:o=>YEAR_ROWS.includes(o.by||"read")},
-      {k:"cols",label:"Columns",multi:YT_COLS.map(c=>[c.k,c.gender?"Author genders (a column for each)":c.label]),when:o=>YEAR_ROWS.includes(o.by||"read")},
-      {k:"sort",label:"Sort by",choices:GT_COLS.map(c=>[c.k,c.label]),when:o=>!YEAR_ROWS.includes(o.by||"read")},
-      {...TOP_OPT,when:o=>!YEAR_ROWS.includes(o.by||"read")}],
-    title:o=>YEAR_ROWS.includes(o.by||"read")?(BY_TITLE[o.by]?"Summary "+BY_TITLE[o.by]+pubNote(o):"Reading history by year"):`${dimOf(o,"by").label} summary`,
-    render:(el,inst,ctx)=>YEAR_ROWS.includes(inst.opts.by||"read")?renderYearTableTile(el,inst,ctx):renderGroupTable(el,inst,ctx)},
+  // Summary table: rows, columns and values chosen, like a pivot table (key kept from the year table; saved category tables become this with their Rows)
+  yearTable:{name:"Summary table",desc:"Summarize titles, words, pages and more by year or category, with the rows, columns and values chosen.",
+    size:[4,4],defOpts:{by:"read",colsBy:"",value:"books",order:"new",cols:"books,words,pages,wpp,fic,nonfic,genders,median",sort:"books",top:"20",only:""},html:true,scoped:true,
+    opts:[{k:"by",label:"Rows",choices:()=>pivotFieldChoices()},
+      {k:"colsBy",label:"Columns",choices:o=>[["","Summary figures"],...pivotFieldChoices(o&&o.by)]},
+      {k:"value",label:"Values",choices:PIVOT_VALUES,when:o=>!!o.colsBy},
+      {k:"cols",label:"Figures",multi:PIVOT_FIGS.map(f=>[f.k,f.label]),when:o=>!o.colsBy},
+      {k:"order",label:"Order",choices:[["new","Newest first"],["old","Oldest first"]],when:o=>isYearRows(o.by)},
+      {k:"sort",label:"Sort rows by",choices:o=>o&&o.colsBy?[["books","Largest total first"],["name","A to Z"]]
+        :[...PIVOT_FIGS.filter(f=>!f.gender).map(f=>[f.k,f.label]),["name","A to Z"]],when:o=>!isYearRows(o.by)},
+      {...TOP_OPT,label:"Rows shown",when:o=>!isYearRows(o.by)},
+      {k:"only",label:"Titles",choices:()=>[["","All titles"],...shareChoices()]}],
+    title:o=>{const only=o.only?` (${escapeHtml(sharePick(o.only).v)})`:"";
+      if(o.colsBy)return `${(PIVOT_VALUES.find(v=>v[0]===o.value)||PIVOT_VALUES[0])[1].replace(/ \(.*\)$/,"")} by ${pivotFieldLabel(o.by).toLowerCase()} and ${pivotFieldLabel(o.colsBy).toLowerCase()}${only}`;
+      return (isYearRows(o.by)?(BY_TITLE[o.by]?"Summary "+BY_TITLE[o.by]+pubNote(o):"Reading history by year"):`${pivotFieldLabel(o.by)} summary`)+only;},
+    render:renderPivot},
   timeline:{name:"Timeline dots",desc:"Plot a dot for every title by year published or date finished.",
     size:[4,3],defOpts:{by:"published",colorBy:"genre",legend:"show"},scoped:true,catColors:true,
     opts:[{k:"by",label:"Place titles by",choices:[["published","Publication year"],["finished","Date finished"]]},

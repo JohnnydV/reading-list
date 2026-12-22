@@ -197,7 +197,7 @@ const TILE_MERGED={
   sub:o=>["topGroups",{by:"subgenre",metric:"books",top:"10"}],
   wordsYear:o=>["booksYear",{...o,metric:"words"}],
   groupTrend:o=>["mixYear",{...o,scale:"lines"}],
-  groupTable:o=>["yearTable",{...o,by:o.by||"author"}]};
+  groupTable:o=>["yearTable",{by:o.by||"author",top:o.top||"20",sort:!o.sort||o.sort==="titles"?"books":o.sort,cols:"books,words,pages,avg,share,first,last"}]};
 function mergedTile(x){const m=x&&TILE_MERGED[x.type];if(!m)return x;const [type,opts]=m(x.opts||{});
   const y={...x,type,opts};if(Array.isArray(y.quick))y.quick=y.quick.filter(k=>WIDGETS[type].opts.some(f=>f.k===k));return y;}
 function normTiles(ws){return (Array.isArray(ws)?ws:[]).map(mergedTile).filter(x=>x&&(x.type==null||WIDGETS[x.type])).map(x=>x.type==="yearTable"?{...x,opts:ytGenderCols(x.opts)}:x).map(x=>({id:x.id||wid(),type:x.type||null,
@@ -239,7 +239,7 @@ function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p
    settings on restart, in Edit Layout, or when the tile is saved under ⚙) --- */
 const TILE_VIEW={};
 const QUICK={stats:["period"],genre:["inner","outer"],booksYear:["metric","by"],waffle:["metric","colorBy"],worldMap:["metric","only"],yearVsAvg:["metric"],hlBooks:["count"],
-  yearTable:["by"],modelFit:["source","colorBy"],modelCalib:["source","groupBy"],modelStats:["source"],modelShare:["compare"],
+  yearTable:["by","colsBy","value"],modelFit:["source","colorBy"],modelCalib:["source","groupBy"],modelStats:["source"],modelShare:["compare"],
   topGroups:["by","metric"],sharePlane:["x","y"],radar:["spokes","metric","year"],mixYear:["split","metric","scale","values"],timeline:["colorBy","by"]};
 // the options shown as dropdowns in a tile's header: the tile's own pick (⚙ → "Show in tile"), else the defaults above
 // every option picked to show in the tile, including ones the current chart type doesn't use
@@ -318,8 +318,8 @@ function drawWidget(el,inst,ctx){
   const html=typeof def.html==="function"?def.html(inst.opts||{}):def.html;
   if(!html&&typeof Chart==="undefined"){el.innerHTML=`<div class="wempty">Charts need an internet connection.</div>`;return null;}
   try{const r=def.render(el,inst,ctx)||null;
-    // tables get a column picker, except the year-rows Summary table, which picks its columns under ⚙
-    if(!(inst.type==="yearTable"&&YEAR_ROWS.includes(inst.opts.by||"read"))&&inst.type!=="modelStats")el.querySelectorAll("table").forEach((t,n)=>colToggle(t,`tile:${inst.id}:${n}`));
+    // tables get a column picker, except the pivot table, which picks its columns under ⚙, which picks its columns under ⚙
+    if(inst.type!=="yearTable"&&inst.type!=="modelStats")el.querySelectorAll("table").forEach((t,n)=>colToggle(t,`tile:${inst.id}:${n}`));
     return r;}
   catch(e){console.error(e);el.innerHTML=`<div class="wempty">Couldn’t draw this tile.</div>`;return null;}
 }

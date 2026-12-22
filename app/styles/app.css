@@ -792,3 +792,7 @@ td,.ytable td{font-size:14px;font-weight:300}
 /* Create a Tile: ribbon cells keep the chosen count on one row when they fit, else wrap */
 .rb-cells{grid-template-columns:repeat(auto-fit,minmax(max(140px,calc(100% / var(--rbn) - 8px)),1fr))}
 .rb-cells .rb-text .v{font-size:15px;line-height:1.6}
+/* Pivot table: a total column, and cells that open their titles */
+.gtable.pivot td.pcell:hover{background:var(--surface1)}
+.gtable .ptot{font-weight:700;border-left:2px solid var(--surface1)}
+.gtable td:first-child,.gtable th:first-child{position:sticky;left:0;background:var(--panel);z-index:1}
