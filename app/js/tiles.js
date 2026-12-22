@@ -28,6 +28,7 @@ const COLOR_OPT={k:"color",label:"Color",color:true};
 function tileColor(o){return o&&o.color?resolveCatValue(o.color):"";}
 // colorKey: single-color charts get a Color option that replaces that theme color; the rest are colored by category
 // Per-year charts and the year table can also group books by when they were published.
+const YEAR_ROWS=["read","pubDecade","pubYear"];
 const YEAR_BY_OPT={k:"by",label:"Group by",choices:[["read","Year read"],["pubDecade","Decade published"],["pubYear","Year published"]]};
 const BY_TITLE={pubDecade:"by decade published",pubYear:"by year published"};
 // "· N without a year" note for publication-year groupings
@@ -142,12 +143,7 @@ const WIDGETS={
     opts:[{k:"from",label:"From",choices:[["all","All highlights"],["fav","Favorites only"]]}],
     title:o=>o.from==="fav"?"A favorite passage":"Daily highlight",
     render:renderRandomHl},
-  yearTable:{name:"Year-by-year table",desc:"Tabulate books, words, pages and more for each year.",
-    size:[4,4],defOpts:{by:"read",order:"new",cols:"books,words,pages,wpp,fic,nonfic,genders,median"},html:true,scoped:true,
-    opts:[{...YEAR_BY_OPT,label:"Rows"},{k:"order",label:"Order",choices:[["new","Newest first"],["old","Oldest first"]]},
-          {k:"cols",label:"Columns",multi:YT_COLS.map(c=>[c.k,c.gender?"Author genders (a column for each)":c.label])}],
-    title:o=>BY_TITLE[o&&o.by]?"Summary "+BY_TITLE[o.by]+pubNote(o):"Reading history by year",
-    render:renderYearTableTile},
+  // yearTable: the Summary table, defined with the category tiles (tiles-summary.js), whose options it uses
   modelSummary:{group:"model",name:"Model summary",desc:"Summarize the word-count formula and how accurate it is.",
     size:[4,2],defOpts:{source:"mine"},html:true,opts:[MODEL_SRC],
     title:o=>o.source==="training"?"Word-count model":"Model vs library",render:renderModelSummary},
@@ -200,7 +196,8 @@ const TILE_MERGED={
   region:o=>["topGroups",{by:"region",metric:"books",top:"all"}],
   sub:o=>["topGroups",{by:"subgenre",metric:"books",top:"10"}],
   wordsYear:o=>["booksYear",{...o,metric:"words"}],
-  groupTrend:o=>["mixYear",{...o,scale:"lines"}]};
+  groupTrend:o=>["mixYear",{...o,scale:"lines"}],
+  groupTable:o=>["yearTable",{...o,by:o.by||"author"}]};
 function mergedTile(x){const m=x&&TILE_MERGED[x.type];if(!m)return x;const [type,opts]=m(x.opts||{});
   const y={...x,type,opts};if(Array.isArray(y.quick))y.quick=y.quick.filter(k=>WIDGETS[type].opts.some(f=>f.k===k));return y;}
 function normTiles(ws){return (Array.isArray(ws)?ws:[]).map(mergedTile).filter(x=>x&&(x.type==null||WIDGETS[x.type])).map(x=>x.type==="yearTable"?{...x,opts:ytGenderCols(x.opts)}:x).map(x=>({id:x.id||wid(),type:x.type||null,
@@ -243,7 +240,7 @@ function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p
 const TILE_VIEW={};
 const QUICK={stats:["period"],genre:["inner","outer"],booksYear:["metric","by"],waffle:["metric","colorBy"],worldMap:["metric","only"],yearVsAvg:["metric"],hlBooks:["count"],
   yearTable:["by"],modelFit:["source","colorBy"],modelCalib:["source","groupBy"],modelStats:["source"],modelShare:["compare"],
-  topGroups:["by","metric"],sharePlane:["x","y"],radar:["spokes","metric","year"],mixYear:["split","metric","scale","values"],groupTable:["by","sort"],timeline:["colorBy","by"]};
+  topGroups:["by","metric"],sharePlane:["x","y"],radar:["spokes","metric","year"],mixYear:["split","metric","scale","values"],timeline:["colorBy","by"]};
 // the options shown as dropdowns in a tile's header: the tile's own pick (⚙ → "Show in tile"), else the defaults above
 // every option picked to show in the tile, including ones the current chart type doesn't use
 function quickKeysAll(inst){const def=inst.type&&WIDGETS[inst.type];if(!def)return [];
@@ -321,8 +318,8 @@ function drawWidget(el,inst,ctx){
   const html=typeof def.html==="function"?def.html(inst.opts||{}):def.html;
   if(!html&&typeof Chart==="undefined"){el.innerHTML=`<div class="wempty">Charts need an internet connection.</div>`;return null;}
   try{const r=def.render(el,inst,ctx)||null;
-    // tables get a column picker, except the year table, which picks its columns under ⚙
-    if(inst.type!=="yearTable"&&inst.type!=="modelStats")el.querySelectorAll("table").forEach((t,n)=>colToggle(t,`tile:${inst.id}:${n}`));
+    // tables get a column picker, except the year-rows Summary table, which picks its columns under ⚙
+    if(!(inst.type==="yearTable"&&YEAR_ROWS.includes(inst.opts.by||"read"))&&inst.type!=="modelStats")el.querySelectorAll("table").forEach((t,n)=>colToggle(t,`tile:${inst.id}:${n}`));
     return r;}
   catch(e){console.error(e);el.innerHTML=`<div class="wempty">Couldn’t draw this tile.</div>`;return null;}
 }

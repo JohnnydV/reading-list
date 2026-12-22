@@ -335,11 +335,17 @@ Object.assign(WIDGETS,{
       ?`${{year:"",running:"Running total of ",share:"Share of "}[o.values||"year"]}${(o.values||"year")==="year"?METRIC_NAME[o.metric||"books"]:METRIC_NAME[o.metric||"books"].toLowerCase()} by ${dimOf(o,"split").label.toLowerCase()} ${BY_TITLE[o.rows]?BY_TITLE[o.rows].replace(/^by /,"per "):"per year"}`
       :`${dimOf(o,"split").label} mix of ${METRIC_NAME[o.metric||"books"].toLowerCase()} ${BY_TITLE[o.rows]||"by year"}`,
     render:(el,inst,ctx)=>inst.opts.scale==="lines"?renderGroupTrend(el,inst,ctx):renderMixYear(el,inst,ctx)},
-  groupTable:{name:"Category summary table",desc:"Tabulate titles, words, pages and dates for each author, subgenre, country or other category.",
-    size:[4,3],defOpts:{by:"author",sort:"titles",top:"20"},html:true,scoped:true,
-    opts:[{k:"by",label:"Rows",choices:()=>dimChoices()},{k:"sort",label:"Sort by",choices:GT_COLS.map(c=>[c.k,c.label])},TOP_OPT],
-    title:o=>`${dimOf(o,"by").label} summary`,
-    render:renderGroupTable},
+  // Summary table: a row for each year (or decade/year published) or for each author, subgenre, country…
+  // (key kept from the year table; saved category tables become this with their Rows)
+  yearTable:{name:"Summary table",desc:"Tabulate titles, words, pages and more for each year, author, subgenre, country or other category.",
+    size:[4,4],defOpts:{by:"read",order:"new",cols:"books,words,pages,wpp,fic,nonfic,genders,median",sort:"titles",top:"20"},html:true,scoped:true,
+    opts:[{k:"by",label:"Rows",choices:()=>[...YEAR_BY_OPT.choices.map(([k,l])=>[k,l,"Years"]),...dimChoices("decade").map(([k,l])=>[k,l,"Categories"])]},
+      {k:"order",label:"Order",choices:[["new","Newest first"],["old","Oldest first"]],when:o=>YEAR_ROWS.includes(o.by||"read")},
+      {k:"cols",label:"Columns",multi:YT_COLS.map(c=>[c.k,c.gender?"Author genders (a column for each)":c.label]),when:o=>YEAR_ROWS.includes(o.by||"read")},
+      {k:"sort",label:"Sort by",choices:GT_COLS.map(c=>[c.k,c.label]),when:o=>!YEAR_ROWS.includes(o.by||"read")},
+      {...TOP_OPT,when:o=>!YEAR_ROWS.includes(o.by||"read")}],
+    title:o=>YEAR_ROWS.includes(o.by||"read")?(BY_TITLE[o.by]?"Summary "+BY_TITLE[o.by]+pubNote(o):"Reading history by year"):`${dimOf(o,"by").label} summary`,
+    render:(el,inst,ctx)=>YEAR_ROWS.includes(inst.opts.by||"read")?renderYearTableTile(el,inst,ctx):renderGroupTable(el,inst,ctx)},
   timeline:{name:"Timeline dots",desc:"Plot a dot for every title by year published or date finished.",
     size:[4,3],defOpts:{by:"published",colorBy:"genre",legend:"show"},scoped:true,catColors:true,
     opts:[{k:"by",label:"Place titles by",choices:[["published","Publication year"],["finished","Date finished"]]},
