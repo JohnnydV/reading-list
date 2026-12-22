@@ -227,19 +227,24 @@ function presetOf(w,h){const p=TILE_PRESETS.find(p=>p[2]===w&&p[3]===h);return p
 const TILE_VIEW={};
 const QUICK={stats:["period"],booksYear:["by"],wordsYear:["by"],waffle:["metric","colorBy"],yearVsAvg:["metric"],hlBooks:["count"],
   yearTable:["by"],modelFit:["source","colorBy"],modelCalib:["groupBy"],modelShare:["compare"],
-  topGroups:["by","metric"],groupTrend:["split","metric","values"],mixYear:["split","metric","scale"],groupTable:["by","sort"],timeline:["colorBy","by"],worldMap:["metric"]};
+  topGroups:["by","metric"],groupTrend:["split","metric","values"],sharePlane:["x","y"],radar:["spokes","year"],mixYear:["split","metric","scale"],groupTable:["by","sort"],timeline:["colorBy","by"],worldMap:["metric"]};
 // the options shown as dropdowns in a tile's header: the tile's own pick (⚙ → "Show in tile"), else the defaults above
 function quickKeys(inst){const def=inst.type&&WIDGETS[inst.type];if(!def)return [];
   const ks=Array.isArray(inst.quick)?inst.quick:(QUICK[inst.type]||[]);
   return (def.opts||[]).filter(f=>f.choices&&ks.includes(f.k)).map(f=>f.k);}
 function viewInst(inst){const v=!DASH_EDIT&&TILE_VIEW[inst.id];return v?{...inst,opts:{...inst.opts,...v}}:inst;}
+// <option>s for [value, label, group?] choices; choices with a group are gathered under an <optgroup>
+function optionsHtml(ch,cur){let html="",grp=null;
+  ch.forEach(([v,l,g])=>{if(g!==grp){if(grp)html+="</optgroup>";if(g)html+=`<optgroup label="${escapeHtml(g)}">`;grp=g;}
+    html+=`<option value="${escapeHtml(String(v))}"${String(v)===String(cur)?" selected":""}>${escapeHtml(l)}</option>`;});
+  return html+(grp?"</optgroup>":"");}
 function quickHtml(inst){
   const def=inst.type&&WIDGETS[inst.type],keys=quickKeys(inst);
   if(!def||!keys.length||DASH_EDIT||dashOverview())return "";
   const o=viewInst(inst).opts;
   const sels=keys.map(k=>{const f=def.opts.find(x=>x.k===k);if(!f||!f.choices)return "";
     const ch=typeof f.choices==="function"?f.choices(o):f.choices,cur=String(o[k]??"");
-    return `<select data-qk="${k}" title="${escapeHtml(f.label)}" aria-label="${escapeHtml(f.label)}">${ch.map(([v,l])=>`<option value="${escapeHtml(String(v))}"${String(v)===cur?" selected":""}>${escapeHtml(l)}</option>`).join("")}</select>`;}).join("");
+    return `<select data-qk="${k}" title="${escapeHtml(f.label)}" aria-label="${escapeHtml(f.label)}">${optionsHtml(ch,cur)}</select>`;}).join("");
   const changed=TILE_VIEW[inst.id]&&Object.keys(TILE_VIEW[inst.id]).length;
   return `<div class="wquick">${sels}${changed?`<button type="button" data-qreset title="Back to this tile’s saved view" aria-label="Back to this tile’s saved view">↺</button>`:""}</div>`;
 }

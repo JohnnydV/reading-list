@@ -252,8 +252,7 @@ function wpCatColorsHtml(type,opts){
 }
 function wpForm(){
   const d=wpState.draft, def=d.type&&WIDGETS[d.type], opts=(def&&def.opts)||[];
-  const sel=(k,label,choices,cur)=>`<div class="field"><label>${label}</label><select data-k="${k}">${choices.map(([v,l])=>
-    `<option value="${v}"${String(cur)===String(v)?" selected":""}>${l}</option>`).join("")}</select></div>`;
+  const sel=(k,label,choices,cur)=>`<div class="field"><label>${label}</label><select data-k="${k}">${optionsHtml(choices,cur)}</select></div>`;
   const preset=presetOf(d.w,d.h), body=document.getElementById("wpBody"), keep=body.scrollTop;
   body.innerHTML=`<div class="wp-stage"><div class="wp-scale"><div class="card wcard wp-preview${d.w===1?" w1":""}" data-type="${d.type||""}">`+
       `<div class="whead"><h3 id="wpPrevTitle"></h3></div><div class="wbody" id="wpPrev"></div></div></div></div>`+

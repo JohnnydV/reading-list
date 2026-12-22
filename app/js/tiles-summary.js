@@ -240,7 +240,79 @@ function renderGroupTrend(el,inst,ctx){
         y:{beginAtZero:true,max:mode==="share"?100:undefined,grid:{color:hexToRgba(muted,.12)},border:{display:false},ticks:{color:muted,callback:fmtV,maxTicksLimit:6}}}}});
 }
 
+/* --- tile: share plane — each year is a dot placed by the share of two chosen values (e.g. % fiction, % women authors) --- */
+const SHARE_SKIP=["author"];
+function shareChoices(){   // "dim|value" for the most common values of each category
+  const out=[];dimChoices(...SHARE_SKIP).forEach(([k,label])=>{const d=DIMS[k];
+    const top=groupBy(BOOKS,d,()=>1).sort((a,b)=>b.v-a.v).slice(0,12).map(g=>g.name);
+    const ord=d.cat?[...catList(k==="subgenre"?"subgenre":k),...top].filter((v,i,a)=>top.includes(v)&&a.indexOf(v)===i):top;
+    ord.forEach(v=>out.push([k+"|"+v,v,label]));});
+  return out.length?out:[["genre|Fiction","Fiction","Genre"]];
+}
+function sharePick(code){const i=String(code||"").indexOf("|"),k=code.slice(0,i),v=code.slice(i+1);return {dim:DIMS[k]||DIMS.genre,k,v};}
+function shareOf(books,pick,measure){const tot=books.reduce((t,b)=>t+measure(b),0);
+  return tot?books.filter(b=>pick.dim.vals(b).includes(pick.v)).reduce((t,b)=>t+measure(b),0)/tot*100:0;}
+function renderSharePlane(el,inst,ctx){
+  const o=inst.opts,X=sharePick(o.x),Y=sharePick(o.y),measure=metricVal(o);
+  const {labels,groups}=yearGroups({...ctx,by:o.rows||"read"});
+  const pts=labels.map((l,i)=>({l,books:groups[i]})).filter(p=>p.books.length);
+  if(!pts.length){el.innerHTML=`<div class="wempty">No titles${scopeWord(ctx)} to show.</div>`;return null;}
+  const maxN=Math.max(...pts.map(p=>p.books.length)),base=tileColor(o)||ctx.C.blue,muted=cssVar("--muted"),ink=cssVar("--ink");
+  const data=pts.map((p,i)=>({x:shareOf(p.books,X,measure),y:shareOf(p.books,Y,measure)}));
+  const alpha=i=>pts.length<2?1:.35+.65*i/(pts.length-1);   // older years fade, so the direction of travel reads
+  const yearLabels={id:"yearLabels",afterDatasetsDraw(chart){const g=chart.ctx,meta=chart.getDatasetMeta(0);g.save();
+    g.font=`600 10.5px ${LABEL_FONT}`;g.fillStyle=ink;g.textBaseline="middle";
+    // newest years first, skipping a label that would overlap one already drawn (hover still names every dot)
+    const placed=[];meta.data.map((pt,i)=>[pt,i]).reverse().forEach(([pt,i])=>{const r=pt.options.radius||4,t=String(pts[i].l),w=g.measureText(t).width;
+      const box={x:pt.x+r+3,y:pt.y-7,w,h:14};
+      if(placed.some(q=>box.x<q.x+q.w&&q.x<box.x+box.w&&box.y<q.y+q.h&&q.y<box.y+box.h))return;
+      placed.push(box);g.globalAlpha=alpha(i);g.fillText(t,box.x,pt.y);});g.restore();}};
+  const axis=t=>({min:0,max:100,title:{display:true,text:t,color:muted,font:{size:11}},grid:{color:hexToRgba(muted,.12)},border:{display:false},
+    ticks:{color:muted,stepSize:25,callback:v=>v+"%"}});
+  const name=P=>`% ${P.v} (${P.dim.label.toLowerCase()})`;
+  return new Chart(fillCanvas(el),{type:"scatter",data:{datasets:[{data,showLine:true,borderColor:hexToRgba(muted,.45),borderWidth:1.2,
+      pointRadius:pts.map(p=>4+7*Math.sqrt(p.books.length/maxN)),pointHoverRadius:pts.map(p=>6+7*Math.sqrt(p.books.length/maxN)),
+      pointBackgroundColor:pts.map((p,i)=>hexToRgba(base,alpha(i))),pointBorderColor:"transparent",
+      _books:pts.map(p=>p.books),_labels:pts.map(p=>String(p.l))}]},
+    options:{maintainAspectRatio:false,onClick:barBooksOnClick,onHover:barBooksHover,layout:{padding:{right:24,top:6}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{title:cs=>cs[0]?String(pts[cs[0].dataIndex].l):"",
+        label:c=>{const p=pts[c.dataIndex];return [` ${Math.round(c.parsed.x)}% ${X.v}`,` ${Math.round(c.parsed.y)}% ${Y.v}`,` ${p.books.length} title${p.books.length===1?"":"s"}`];}}}},
+      scales:{x:axis(name(X)),y:axis(name(Y))}},plugins:[yearLabels]});
+}
+
+/* --- tile: radar — the mix of one category (subgenre, region…) across everything in Show, or one year of it --- */
+function radarYears(){return [["all","All selected titles"],...[...new Set(BOOKS.map(b=>b.year).filter(Boolean))].sort((a,b)=>b-a).map(y=>[String(y),String(y)])];}
+function renderRadar(el,inst,ctx){
+  const o=inst.opts,dim=dimOf(o,"spokes"),measure=metricVal(o);
+  const list=o.year&&o.year!=="all"?ctx.list.filter(b=>String(b.year)===String(o.year)):ctx.list;
+  const tot=list.reduce((t,b)=>t+measure(b),0);
+  const groups=groupBy(list,dim,measure).sort((a,b)=>b.v-a.v).slice(0,+o.top||8);
+  const keys=dim.cat?[...catList(o.spokes==="subgenre"?"subgenre":o.spokes),...groups.map(g=>g.name)].filter((v,i,a)=>groups.some(g=>g.name===v)&&a.indexOf(v)===i):groups.map(g=>g.name);
+  if(keys.length<3){el.innerHTML=`<div class="wempty">${keys.length?`Only ${keys.length} ${dim.plural}`:`No titles${scopeWord(ctx)}`}${o.year&&o.year!=="all"?" in "+o.year:""}; a radar needs at least 3.</div>`;return null;}
+  const by=new Map(groups.map(g=>[g.name,g])),vals=keys.map(k=>tot?by.get(k).v/tot*100:0);
+  const max=Math.min(100,Math.max(20,Math.ceil(Math.max(...vals)/20)*20)),base=tileColor(o)||cssVar("--accent")||ctx.C.blue,muted=cssVar("--muted");
+  return new Chart(fillCanvas(el),{type:"radar",data:{labels:keys,datasets:[{data:vals,borderColor:base,backgroundColor:hexToRgba(base,.22),borderWidth:2,
+      pointBackgroundColor:keys.map(k=>dimColor(dim,k,base)),pointBorderColor:"transparent",pointRadius:4,pointHoverRadius:6,
+      _books:keys.map(k=>by.get(k).books),_labels:keys.map(k=>k)}]},
+    options:{maintainAspectRatio:false,onClick:barBooksOnClick,onHover:barBooksHover,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{const g=by.get(keys[c.dataIndex]);return ` ${Math.round(c.parsed.r)}% · ${measureText(o.metric,g.v)}`;}}}},
+      scales:{r:{min:0,max,ticks:{stepSize:max/4,color:muted,backdropColor:"transparent",font:{size:10},callback:v=>v+"%"},
+        grid:{color:hexToRgba(muted,.2)},angleLines:{color:hexToRgba(muted,.2)},pointLabels:{color:cssVar("--ink"),font:{size:11.5}}}}}});
+}
+
 Object.assign(WIDGETS,{
+  sharePlane:{name:"Tendencies by year",desc:"Each year as a dot, placed by the share of two chosen values (e.g. % fiction and % women authors)",
+    size:[2,3],defOpts:{x:"genre|Fiction",y:"gender|Women",metric:"books",rows:"read",color:""},scoped:true,
+    opts:[{k:"x",label:"Across (x)",choices:()=>shareChoices()},{k:"y",label:"Up (y)",choices:()=>shareChoices()},MEASURE_OPT,
+      {...YEAR_BY_OPT,k:"rows",label:"Dots"},COLOR_OPT],
+    title:o=>`% ${sharePick(o.x).v} and % ${sharePick(o.y).v} ${BY_TITLE[o.rows]||"by year"}`,
+    render:renderSharePlane},
+  radar:{name:"Category radar",desc:"The mix of subgenres, regions or another category, as a radar shape",
+    size:[2,3],defOpts:{spokes:"subgenre",metric:"books",year:"all",top:"8",color:""},scoped:true,
+    opts:[{k:"spokes",label:"Spokes",choices:()=>dimChoices("genre","author")},MEASURE_OPT,{k:"year",label:"Year",choices:()=>radarYears()},
+      {k:"top",label:"Spokes shown",choices:[["5","Top 5"],["8","Top 8"],["12","Top 12"]]},COLOR_OPT],
+    title:o=>`${dimOf(o,"spokes").label} mix${o.year&&o.year!=="all"?` in ${o.year}`:""}`,
+    render:renderRadar},
   groupTrend:{name:"Trends by category",desc:"A line for each genre, subgenre, author or other category, year by year",
     size:[4,3],defOpts:{split:"genre",metric:"books",rows:"read",values:"year",top:"6",legend:"show"},scoped:true,catColors:true,
     opts:[{k:"split",label:"Line for each",choices:()=>dimChoices()},MEASURE_OPT,{k:"values",label:"Values",choices:TREND_VALUES},
