@@ -385,6 +385,9 @@ async function autofill(){
   document.getElementById("fGenreSel").value=genre;
   setRowValue(document.getElementById("fSub"),guessSub(subj,genre));
   if(genre)credit(genreSrc,"genre");
+  // original language (the work's, else the author's only writing language)
+  if(!document.getElementById("fLang").value){msg.innerHTML='<span class="spinner"></span> Looking up the original language…';
+    try{const l=await wdLang((doc&&doc.title)||(gb&&gb.title)||(wd&&wd.title)||title,an);if(l){document.getElementById("fLang").value=l.lang;credit("Wikidata","original language");}}catch(e){}}
   // country: where the author was born
   msg.innerHTML='<span class="spinner"></span> Looking up where the author was born…';
   const country=await authorCountry(doc&&doc.author_key&&doc.author_key[0],an);
@@ -434,6 +437,74 @@ async function authorCountry(olKey,name){
   }catch(e){return null;}
 }
 
+// Original language from Wikidata: the work's "language of work" (P407), found by a title search whose author (P50)
+// matches; else the author's writing language (P6886), or languages written (P1412), only when there is exactly one.
+// Returns {lang, from} or null. Only the title and the author's name are sent.
+async function wdLang(title,author){
+  const fold=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const last=fold(String(author||"").trim().split(/\s+/).pop());
+  const ids=(e,p)=>((e.claims||{})[p]||[]).filter(c=>c.rank!=="deprecated"&&c.mainsnak.datavalue).map(c=>c.mainsnak.datavalue.value.id);
+  const labels=async q=>{if(!q.length)return {};const j=await getJson(WD+`action=wbgetentities&ids=${q.join("|")}&props=labels&languages=en`);
+    const o={};for(const k in j.entities)o[k]=((j.entities[k].labels||{}).en||{}).value||"";return o;};
+  const t=String(title||"").replace(/\s*\([^)]*\)/g,"").trim();if(!t)return null;
+  let cands=[];
+  for(const q of [...new Set([t,t.split(":")[0].trim()])]){
+    const j=await getJson(WD+"action=wbsearchentities&type=item&language=en&limit=8&search="+encodeURIComponent(q));cands.push(...(j.search||[]).map(x=>x.id));}
+  cands=[...new Set(cands)].slice(0,12);
+  let authorQ=null;
+  if(cands.length&&last){const j=await getJson(WD+`action=wbgetentities&ids=${cands.join("|")}&props=claims`);
+    const ents=cands.map(c=>j.entities[c]).filter(Boolean),al=await labels([...new Set(ents.flatMap(e=>ids(e,"P50")))].slice(0,50));
+    for(const e of ents){const m=ids(e,"P50").find(q=>fold(al[q]).split(/\s+/).includes(last));if(!m)continue;
+      authorQ=authorQ||m;const L=ids(e,"P407");
+      if(L.length===1){const ll=await labels(L);if(ll[L[0]])return {lang:langName(ll[L[0]]),from:"the work"};}}}
+  if(!authorQ){if(!author)return null;const j=await getJson(WD+"action=wbsearchentities&type=item&language=en&limit=5&search="+encodeURIComponent(author));
+    const hit=(j.search||[]).find(x=>/writer|author|novelist|historian|journalist|poet|philosopher|scientist|economist|anthropologist|scholar|essayist|professor/i.test(x.description||""));
+    authorQ=hit&&hit.id;}
+  if(!authorQ)return null;
+  const e=(await getJson(WD+`action=wbgetentities&ids=${authorQ}&props=claims`)).entities[authorQ];
+  for(const p of ["P6886","P1412"]){const L=ids(e,p);if(L.length>1)return null;
+    if(L.length===1){const ll=await labels(L);return ll[L[0]]?{lang:langName(ll[L[0]]),from:"the author"}:null;}}
+  return null;
+}
+// Wikidata's names for varieties, as the plain language
+const LANG_NORM={Putonghua:"Chinese",Mandarin:"Chinese","Standard Chinese":"Chinese","Modern Standard Mandarin":"Chinese","Written Chinese":"Chinese",
+  "Homeric Greek":"Ancient Greek","Koine Greek":"Ancient Greek","Attic Greek":"Ancient Greek","Modern Greek":"Greek",
+  Castilian:"Spanish","Brazilian Portuguese":"Portuguese","European Portuguese":"Portuguese","Bokmål":"Norwegian","Nynorsk":"Norwegian",
+  "Standard German":"German","Modern Hebrew":"Hebrew","Modern Standard Arabic":"Arabic","Classical Latin":"Latin"};
+const langName=l=>{l=String(l||"").trim();return LANG_NORM[l]||(/^[\w ]+ (English|French|Spanish|German|Portuguese)$/.test(l)?l.split(" ").pop():l);};
+// Fill in a missing original language: from another reading of the same book, else Wikidata (in the background).
+async function fillLang(rec){
+  if(!rec||rec.lang)return;
+  const k=bookKey(rec),other=[...BOOKS,...QUEUE].find(b=>b.lang&&bookKey(b)===k);
+  let l=other?other.lang:null;
+  if(!l){try{const r=await wdLang(rec.title,[rec.authorFirst,rec.authorLast].filter(Boolean).join(" "));l=r&&r.lang;}catch(e){return;}}
+  if(!l||rec.lang||!(BOOKS.includes(rec)||QUEUE.includes(rec)))return;
+  [...BOOKS,...QUEUE].filter(b=>bookKey(b)===k&&!b.lang).forEach(b=>b.lang=l);
+  touchData();persist();render();
+}
+// Settings › Library: look up the original language of every title without one, one at a time (Wikidata limits fast requests)
+let LANG_FILLING=false;
+async function fillMissingLangs(){
+  if(LANG_FILLING)return;if(navigator.onLine===false){toast("Looking up languages requires internet access.");return;}
+  const all=[...BOOKS,...QUEUE],seen=new Set(),todo=[];
+  all.forEach(b=>{const k=bookKey(b);if(!b.title||seen.has(k))return;seen.add(k);if(!all.some(x=>bookKey(x)===k&&x.lang))todo.push(b);});
+  if(!todo.length){toast("Every title has an original language");return;}
+  LANG_FILLING=true;const btn=document.getElementById("langFillBtn"),msg=document.getElementById("langFillMsg");if(btn)btn.disabled=true;
+  let found=0,done=0,failed=0;
+  for(const b of todo){if(msg)msg.textContent=`Looking up ${done+1} of ${todo.length}…`;
+    const look=()=>wdLang(b.title,[b.authorFirst,b.authorLast].filter(Boolean).join(" "));
+    let r=null;await new Promise(z=>setTimeout(z,300));   // gentle on Wikidata
+    try{r=await look();}catch(e){   // busy (too many requests): wait, then try once more
+      if(msg)msg.textContent=`Wikidata is busy. Waiting a minute… (${done} of ${todo.length} done)`;await new Promise(z=>setTimeout(z,60000));
+      try{r=await look();}catch(e2){failed++;}}
+    done++;if(r&&r.lang){const k=bookKey(b);all.filter(x=>bookKey(x)===k&&!x.lang).forEach(x=>x.lang=r.lang);found++;}
+    if(failed>=5&&!found){break;}}
+  LANG_FILLING=false;if(btn)btn.disabled=false;
+  if(found){touchData();persist();render();refreshLangList();}
+  const left=todo.length-found;
+  const t=`Found ${found} of ${todo.length}`+(left?` · ${left} not found${failed?" (Wikidata didn't answer for "+failed+")":""}; set those in Edit details`:"");
+  if(msg)msg.textContent=t;toast(t);
+}
 // First-publication year from Open Library. The author must match, and the most-reprinted edition
 // group wins (so a new translation doesn't hide the original date). Returns a year or null.
 async function lookupPubYear(title,author){
@@ -451,6 +522,7 @@ async function lookupPubYear(title,author){
 }
 // Fill in a missing publication year: from another reading of the same book, else Open Library.
 async function fillPublished(rec){
+  fillLang(rec);   // and the original language
   if(!rec||rec.published)return;
   const k=bookKey(rec), other=[...BOOKS,...QUEUE].find(b=>b.published&&bookKey(b)===k);
   let y=other?other.published:null;

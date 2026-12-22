@@ -265,6 +265,7 @@ document.querySelectorAll(".set-tab").forEach(t=>t.onclick=()=>{
   document.querySelectorAll(".set-pane").forEach(p=>{p.hidden = p.dataset.spane!==pane;});
 });
 // library tab: rename / save-as / switch
+document.getElementById("langFillBtn").onclick=fillMissingLangs;
 document.getElementById("libRenameBtn").onclick=()=>renameLibrary(document.getElementById("libRenameInput").value);
 document.getElementById("libRenameInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();renameLibrary(e.target.value);}});
 document.getElementById("libNewBtn").onclick=openNewLibrary;
